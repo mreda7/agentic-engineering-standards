@@ -10,7 +10,10 @@ tone_instructions: >-
 
 reviews:
   profile: chill
-  request_changes_workflow: true
+  # Request changes on blocking findings; approve once they are resolved, the latest commit is
+  # reviewed and pre-merge checks pass.
+  auto_approvals:
+    enabled: true
   high_level_summary: true
   high_level_summary_in_walkthrough: true
   commit_status: true
