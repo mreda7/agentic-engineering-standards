@@ -8,7 +8,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   PRD, then creates the plan in Linear like `discovery`. Screens are read from
   `docs/design/` by default. New reviewer `prd-reviewer` and checklist `standards/review/prd.md`.
 - `standards/planning.md`: PRD, Linear and report rules shared by `discovery` and `plan-prd`,
-  extracted from `discovery`, which now also records interactive runs with `trace.sh`.
+  extracted from `discovery`. `discovery` now also resumes the open pull request of a PRD, requires
+  an `## Assumptions` section in it, and records interactive runs with `trace.sh`.
 - Workflows: `actions/checkout` v4 → v5 (Node.js 20 is deprecated on GitHub runners), in this
   repository's check and in the `agentic-pr-checks.yml` template.
 - `templates/coderabbit.yaml`: deprecated `reviews.request_changes_workflow` replaced by

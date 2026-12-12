@@ -14,8 +14,9 @@ human).
 
 ## PRD
 
-1. Pick a short kebab-case slug. The PRD is `docs/prd-<slug>.md`; if it exists, update it instead
-   of creating another.
+1. Pick a short kebab-case slug. The PRD is `docs/prd-<slug>.md`. If the need already has a PRD, on
+   the default branch or on the branch of an open pull request (`docs/prd-*`), keep its slug and
+   update that PRD, in its most recent version, instead of creating another.
 2. Read the existing product documents, PRDs and the code, and the Linear project's milestones
    (`list_milestones`) and issues (`list_issues`), so that numbering and scope continue the
    existing plan. A PRD that another one declares superseded (`Supersedes:` line) is history, not a
@@ -27,9 +28,17 @@ human).
    journey. Mark dependencies between tickets. Separate deterministic logic from any AI component,
    and give AI components their evaluation tests. End with `## Assumptions` (table of
    `autonomy.md`).
-4. On branch `docs/prd-<slug>`, created from the default branch before the first commit: commit
-   (`docs(prd): add <slug> PRD`), push, open a pull request to the default branch with the PRD
-   summary and its assumptions. Never merge it.
+4. Before the first commit, switch to the PRD branch:
+   - `docs/prd-<slug>` has an open pull request: check it out, up to date with its remote, and
+     update that pull request; never recreate the branch;
+   - otherwise create `docs/prd-<slug>` from the up-to-date default branch. If the name is taken by
+     a branch whose pull request is merged or closed, add a number (`docs/prd-<slug>-2`).
+
+   Never stash, discard or commit the user's other changes: if they prevent switching, work in a
+   separate Git worktree.
+5. Commit (`docs(prd): add <slug> PRD`, or `update`), push, and open the pull request to the default
+   branch, or update its description. The description has the PRD summary and a section titled
+   exactly `## Assumptions` (the table of `autonomy.md`, or `None.`), which CI checks. Never merge it.
 
 ## Linear
 

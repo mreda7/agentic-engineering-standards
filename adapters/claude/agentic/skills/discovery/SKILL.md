@@ -25,5 +25,6 @@ Create the plan in Linear: `planning.md` § Linear.
 ## Step 3: Report
 
 End with the report of `planning.md` § Report.
-If you were not started by `run-agent.sh`, record the run:
-`${CLAUDE_PLUGIN_ROOT}/scripts/trace.sh --agent claude --skill "discovery <slug>" --result <success|blocked>`.
+If you were not started by `run-agent.sh` and the run has its pull request, record it, blocked or
+not: `${CLAUDE_PLUGIN_ROOT}/scripts/trace.sh --pr <pr> --agent claude --skill "discovery <slug>" --result <success|blocked>`.
+Without a pull request, record nothing: `trace.sh` would pick the one of the user's branch.
