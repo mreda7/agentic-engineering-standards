@@ -14,7 +14,10 @@ reviews:
   # chill: Critical, Major and Minor findings, no trivial ones. /coderabbit stops when no
   # Critical or Major thread is open on the reviewed head.
   profile: chill
-  request_changes_workflow: true
+  # Request changes on blocking findings; approve once they are resolved, the latest commit is
+  # reviewed and pre-merge checks pass.
+  auto_approvals:
+    enabled: true
   high_level_summary: true
   # Summary in the walkthrough comment, never in the description (it becomes the squash commit).
   high_level_summary_in_walkthrough: true
