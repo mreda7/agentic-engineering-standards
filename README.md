@@ -44,8 +44,9 @@ Details: [standards/delivery.md](standards/delivery.md).
 | `ci`              | Diagnoses failed CI jobs from their logs, reproduces, fixes (3 rounds)               |
 | `coderabbit`      | Triages and answers CodeRabbit on pull requests to the default branch (5 rounds)     |
 | `discovery`       | Turns an idea into a PRD pull request and Backlog tickets in Linear                  |
+| `plan-prd`        | Reviews your PRD and app screens, writes the final PRD, then plans it like `discovery` |
 
-Reviewers (read-only subagents): `spec-reviewer`, `code-reviewer`, `security-reviewer`,
+Reviewers (read-only subagents): `prd-reviewer`, `spec-reviewer`, `code-reviewer`, `security-reviewer`,
 `ui-reviewer`, `ux-reviewer`, and `checklist-reviewer` for a project's own checklists.
 
 ## Use it in a project
@@ -80,7 +81,7 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
 
 | Path          | What                                                                        | Edited by hand |
 | ------------- | --------------------------------------------------------------------------- | -------------- |
-| `standards/`  | Rules: autonomy, delivery, guardrails, budgets, identity, traceability, review checklists | yes |
+| `standards/`  | Rules: autonomy, planning, delivery, guardrails, budgets, identity, traceability, review checklists | yes |
 | `skills/`     | Skills in the Agent Skills format, with `{{TOKENS}}` for agent-specific paths | yes         |
 | `roles/`      | Reviewer subagents in a neutral format                                      | yes            |
 | `scripts/`    | Guard, launcher, trace, CI and CodeRabbit plumbing, build and install tools | yes            |
@@ -103,4 +104,6 @@ settings, hook and headless formats; Codex skills (`.agents/skills`), custom age
 (`.codex/agents/*.toml`), rules (`.codex/rules`) and `codex exec --json`. Two points are
 assumptions to confirm on first use with Codex: the `.codex/hooks.json` schema (written in the
 Claude-compatible shape the Codex hooks page describes), and the sandbox settings `codex exec`
-needs for network access (pass them through `AGENTIC_CODEX_ARGS`).
+needs for network access (pass them through `AGENTIC_CODEX_ARGS`). Also unverified: whether a Codex
+custom agent can open image files (`plan-prd` gives `prd-reviewer` a written inventory of the
+screens in case it cannot).

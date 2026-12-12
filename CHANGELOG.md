@@ -4,6 +4,11 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- Skill `plan-prd`: reviews a human-written PRD and the screens of the app to build, writes the final
+  PRD, then creates the plan in Linear like `discovery`. New reviewer `prd-reviewer` and checklist
+  `standards/review/prd.md`.
+- `standards/planning.md`: PRD, Linear and report rules shared by `discovery` and `plan-prd`,
+  extracted from `discovery` (same behavior).
 - Workflows: `actions/checkout` v4 → v5 (Node.js 20 is deprecated on GitHub runners), in this
   repository's check and in the `agentic-pr-checks.yml` template.
 - `templates/coderabbit.yaml`: deprecated `reviews.request_changes_workflow` replaced by
