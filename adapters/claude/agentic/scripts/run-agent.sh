@@ -15,6 +15,8 @@
 #
 # Environment:
 #   AGENTIC_GH_APP_*      optional GitHub App identity (standards/identity.md)
+#   AGENTIC_PR_FILE       set by this script for the agent: a skill may write its pull request number
+#                         there; without it, the trace goes to the pull request of <workdir>'s branch
 #   AGENTIC_CODEX_ARGS    extra arguments for `codex exec` (for example sandbox settings)
 set -uo pipefail
 
@@ -29,7 +31,7 @@ while (($#)); do
     --context-file) context="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --workdir) workdir="$2"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "run-agent.sh: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -71,6 +73,8 @@ if [[ -n "${AGENTIC_GH_APP_ID:-}" ]]; then
   fi
 fi
 export AGENTIC_AGENT="$agent"
+export AGENTIC_PR_FILE="$out/pr-number"
+rm -f "$AGENTIC_PR_FILE"
 
 run_id=$(uuidgen 2>/dev/null | tr 'A-Z' 'a-z' || date +%s)
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -146,5 +150,8 @@ jq -n --arg id "$run_id" --arg agent "$agent" --arg model "$model" --arg skill "
    duration_s: $d, turns: $turns, cost_usd: $cost, tokens: $tokens, assumptions: null,
    result: $result, standards: $v}' >"$out/trace.json"
 
-"$here/trace.sh" --record "$out/trace.json" >/dev/null || echo "run-agent.sh: trace not posted" >&2
+# The pull request the skill named, if any: it may have worked outside this checkout's branch.
+pr=$(head -n 1 "$AGENTIC_PR_FILE" 2>/dev/null | tr -d '[:space:]' || true)
+[[ "$pr" =~ ^[0-9]+$ ]] || pr=""
+"$here/trace.sh" --record "$out/trace.json" ${pr:+--pr "$pr"} >/dev/null || echo "run-agent.sh: trace not posted" >&2
 exit "$rc"

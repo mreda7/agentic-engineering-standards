@@ -29,16 +29,20 @@ human).
    and give AI components their evaluation tests. End with `## Assumptions` (table of
    `autonomy.md`).
 4. Before the first commit, switch to the PRD branch:
-   - `docs/prd-<slug>` has an open pull request: check it out, up to date with its remote, and
-     update that pull request; never recreate the branch;
-   - otherwise create `docs/prd-<slug>` from the up-to-date default branch. If the name is taken by
-     a branch whose pull request is merged or closed, add a number (`docs/prd-<slug>-2`).
+   - look first for an open pull request among all the branches of this PRD: `docs/prd-<slug>` and
+     its numbered variants (`docs/prd-<slug>-2`…). One is open: check out its branch, up to date
+     with its remote, and update that pull request; never recreate the branch. Several are open:
+     take the most recent;
+   - none is open: create `docs/prd-<slug>` from the up-to-date default branch, or the first unused
+     numbered variant if that name is taken.
 
    Never stash, discard or commit the user's other changes: if they prevent switching, work in a
    separate Git worktree.
 5. Commit (`docs(prd): add <slug> PRD`, or `update`), push, and open the pull request to the default
    branch, or update its description. The description has the PRD summary and a section titled
    exactly `## Assumptions` (the table of `autonomy.md`, or `None.`), which CI checks. Never merge it.
+   If the environment variable `AGENTIC_PR_FILE` is set, write the pull request number, alone, to
+   the file it names: `run-agent.sh` then records the run on that pull request.
 
 ## Linear
 

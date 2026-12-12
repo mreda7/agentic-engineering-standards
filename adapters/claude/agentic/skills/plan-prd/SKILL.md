@@ -59,8 +59,15 @@ project's `AGENTS.md` and `agentic.config.json`.
 1. Copy the source PRD and the screens used, as you read them, to a temporary directory outside the
    repository, then switch to the PRD branch (`planning.md` § PRD, item 4): files that exist only on
    the user's branch, or with uncommitted changes, are not on it.
-2. Compare each copy with the PRD branch, withheld files excepted. Restore and commit, alone, every
-   file that is missing or different there, at the same path. A file that came from outside the
+2. Compare each copy with the PRD branch, withheld files excepted, and commit the result alone:
+   - missing there: restore it at the same path;
+   - different there, on a branch just created: the copy replaces it;
+   - different there, on the branch of an open pull request: never replace it as a whole. Keep the
+     changes made on the pull request and add those the human made in the copy; where both changed
+     the same passage, the pull request wins, with an assumption. An image cannot be merged: keep
+     the most recent one, and say so in the pull request.
+
+   A file that came from outside the
    repository goes to `docs/prd-<slug>-source.md` for the PRD, or `docs/design/<slug>/` for a
    screen. Use only repository paths from here on.
 3. Write the final PRD as `planning.md` § PRD describes, with these additions:

@@ -30,7 +30,9 @@ attribution lines, `delivery.md` § Commits).
 - **Ticket:** the skill's own Linear comment links the pull request, where the record lives.
 
 `scripts/run-agent.sh` writes the record to `<out-dir>/trace.json` and calls `scripts/trace.sh`,
-which finds the pull request of the run's branch and posts the label and comment. An interactive
+which finds the pull request of the run's branch and posts the label and comment. A skill that may
+work outside that branch writes its pull request number to the file named by `AGENTIC_PR_FILE`,
+and the record goes there. An interactive
 run (not started by `run-agent.sh`) ends its skill by calling `trace.sh` with the fields it knows.
 
 ## What is never recorded
