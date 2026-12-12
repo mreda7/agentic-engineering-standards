@@ -2,6 +2,11 @@
 
 Versions follow semantic versioning. Projects pin a tag and upgrade when they choose.
 
+## Unreleased
+
+- Workflows: `actions/checkout` v4 → v5 (Node.js 20 is deprecated on GitHub runners), in this
+  repository's check and in the `agentic-pr-checks.yml` template.
+
 ## 0.1.0 - 2026-12-12
 
 First version, extracted and generalized from the Payli tooling.
