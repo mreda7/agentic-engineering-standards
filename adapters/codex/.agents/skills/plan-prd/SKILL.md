@@ -30,20 +30,39 @@ project's `AGENTS.md` and `agentic.config.json`.
    included, except those listed in the `## Screens` section of the PRD of another product or
    feature; plus the images the PRD references. None found: continue from the text alone, and say
    so in the pull request and the report.
-3. Open every screen yourself and write an inventory: file path, purpose of the screen, data shown,
-   inputs and actions, states visible, where each action leads. Mark what you infer as inferred.
-4. Look for secrets and real personal data in the source PRD and the screens. A file that contains
-   any is **withheld**: never commit it, quote the sensitive value or copy it into the final PRD, a
-   ticket or the pull request. Name the file and the kind of data in the report; if the file is
-   already tracked, say so.
-5. Read the existing plan and code: `planning.md` § PRD, items 1 and 2.
+3. Open each of these files and look for secrets and real personal data. A file that contains any is
+   **withheld**: never commit it, copy it, or pass it to another agent, and never write the sensitive
+   value anywhere. Write now, while you can read it, what replaces it for the rest of the run: a
+   redacted text of the PRD, or the inventory entry (item 6) of the screen. Name the file and the kind of data in the report; if the file is already
+   tracked, say so.
+4. Read the existing plan and code: `planning.md` § PRD, items 1 and 2.
+5. Bring the inputs to the PRD branch, before the review, so that what is reviewed is what is
+   published:
+   - copy the files that are not withheld, as you read them, to a temporary directory outside the
+     repository, then switch to the PRD branch (`planning.md` § PRD, item 4): files that exist only
+     on the user's branch, or with uncommitted changes, are not on it;
+   - compare each copy with the PRD branch. Missing there: restore it at the same path. Different
+     there, on a branch just created: the copy replaces it. Different there, on the branch of an
+     open pull request: never replace it as a whole; keep the changes made on the pull request and
+     add those the human made in the copy. Where both changed the same passage, the pull request
+     wins, with an assumption. An image cannot be merged: keep the most recent one, and say so in
+     the pull request;
+   - a file that came from outside the repository goes to `docs/prd-<slug>-source.md` for the PRD, or
+     `docs/design/<slug>/` for a screen. Use only repository paths from here on;
+   - repeat item 3 on every file whose content now differs from what you read, and on the PRD to
+     update if there is one, then commit the inputs alone and delete the temporary directory.
+6. Write an inventory of the screens as they are on the PRD branch: file path, purpose of the
+   screen, data shown, inputs and actions, states visible, where each action leads. Mark what you
+   infer as inferred.
 
 ### Review
 
 1. Launch `prd-reviewer` with a fresh context. Its prompt says this is a **PRD review**
    (`.agents/standards/review/format.md` § PRD review) and contains: the repository path, the path
-   of the source PRD, the paths of the screens and your inventory, the paths of the related product
-   documents and code, and the existing milestones and issues.
+   of the source PRD, the paths of the screens and your inventory, the path of the PRD to update if
+   there is one, the paths of the related product documents and code, and the existing milestones
+   and issues. For a withheld file, it contains the redacted text or the inventory entry instead of
+   the path, and says which files are withheld and must not be opened.
 2. Check each finding against the PRD, the screens and the code. Dismiss those without evidence;
    resolve every other blocking and must-fix finding in the final PRD, with an assumption when it
    required a choice. Suggestions are optional.
@@ -54,21 +73,7 @@ project's `AGENTS.md` and `agentic.config.json`.
 
 ### Writing
 
-1. Copy the source PRD and the screens used, as you read them, to a temporary directory outside the
-   repository, then switch to the PRD branch (`planning.md` § PRD, item 4): files that exist only on
-   the user's branch, or with uncommitted changes, are not on it.
-2. Compare each copy with the PRD branch, withheld files excepted, and commit the result alone:
-   - missing there: restore it at the same path;
-   - different there, on a branch just created: the copy replaces it;
-   - different there, on the branch of an open pull request: never replace it as a whole. Keep the
-     changes made on the pull request and add those the human made in the copy; where both changed
-     the same passage, the pull request wins, with an assumption. An image cannot be merged: keep
-     the most recent one, and say so in the pull request.
-
-   A file that came from outside the
-   repository goes to `docs/prd-<slug>-source.md` for the PRD, or `docs/design/<slug>/` for a
-   screen. Use only repository paths from here on.
-3. Write the final PRD as `planning.md` § PRD describes, with these additions:
+1. Write the final PRD as `planning.md` § PRD describes, with these additions:
    - under the title, `Supersedes: <link to the source PRD>`, unless they are the same file. For a
      withheld source, write its repository path without a link, or nothing if it came from outside
      the repository;
@@ -77,10 +82,12 @@ project's `AGENTS.md` and `agentic.config.json`.
 
    For a withheld screen, write its inventory entry, without the sensitive values, instead of the
    image link or path.
-4. Leave the source PRD unchanged. If it already has the final PRD's path, edit it in place after
-   the commit of item 2, so that the pull request history shows what changed; if it is withheld,
+2. Leave the source PRD unchanged. If it already has the final PRD's path, edit it in place after
+   the commit of the inputs, so that the pull request history shows what changed; if it is withheld,
    remove the sensitive values before its first commit.
-5. Open the pull request (`planning.md` § PRD, item 5). Its description also has a **Review**
+3. The inputs change on the PRD branch before you push (a human pushed to it): repeat the checks of
+   § Inputs, item 3, and § Review on what changed before going on.
+4. Open the pull request (`planning.md` § PRD, item 5). Its description also has a **Review**
    section: findings resolved, findings dismissed and why.
 
 ## Step 2: Linear
