@@ -18,7 +18,8 @@ human).
    of creating another.
 2. Read the existing product documents, PRDs and the code, and the Linear project's milestones
    (`list_milestones`) and issues (`list_issues`), so that numbering and scope continue the
-   existing plan.
+   existing plan. A PRD that another one declares superseded (`Supersedes:` line) is history, not a
+   source of scope, unless it is the input of the run.
 3. Content: problem, users, scope and non-goals, milestones, stories with measurable
    acceptance criteria, and for each story its tickets: one ticket = one pull request within the
    size rule (`delivery.md` § Size), with testable criteria and expected tests (never a separate
@@ -26,8 +27,9 @@ human).
    journey. Mark dependencies between tickets. Separate deterministic logic from any AI component,
    and give AI components their evaluation tests. End with `## Assumptions` (table of
    `autonomy.md`).
-4. Branch `docs/prd-<slug>`, commit (`docs(prd): add <slug> PRD`), push, open a pull request to the
-   default branch with the PRD summary and its assumptions. Never merge it.
+4. On branch `docs/prd-<slug>`, created from the default branch before the first commit: commit
+   (`docs(prd): add <slug> PRD`), push, open a pull request to the default branch with the PRD
+   summary and its assumptions. Never merge it.
 
 ## Linear
 

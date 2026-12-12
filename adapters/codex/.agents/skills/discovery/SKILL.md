@@ -23,3 +23,5 @@ Create the plan in Linear: `planning.md` § Linear.
 ## Step 3: Report
 
 End with the report of `planning.md` § Report.
+If you were not started by `run-agent.sh`, record the run:
+`.agents/scripts/trace.sh --agent codex --skill "discovery <slug>" --result <success|blocked>`.

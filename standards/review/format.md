@@ -25,7 +25,8 @@ PRD, the screens and their inventory; they stand for the diff and the ticket. Th
 `prd.md` and reports each gap, ambiguity or contradiction as a finding with **File** = the PRD or
 the screen, and **Line** = the PRD line or section, or the area of the screen. **Blocking** means
 that the product intent cannot be planned without resolving it. Without screens, the items that
-need them are unverified points.
+need them are unverified points. Base and head do not apply: their absence does not stop the
+reviewer, and the report without findings is `No findings (checklist prd, <PRD path>).`
 
 ## A finding
 
