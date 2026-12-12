@@ -1,0 +1,12 @@
+{
+  "name": "agentic-engineering-standards",
+  "description": "Agentic engineering standards: shared skills, reviewers, guardrails, budgets and traces for autonomous coding agents.",
+  "owner": { "name": "mreda7" },
+  "plugins": [
+    {
+      "name": "agentic",
+      "source": "./adapters/claude/agentic",
+      "description": "Autonomous spec, implement, review, CI and CodeRabbit loops with guardrails, budgets and traces."
+    }
+  ]
+}

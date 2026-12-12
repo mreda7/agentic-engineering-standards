@@ -1,0 +1,18 @@
+# Changelog
+
+Versions follow semantic versioning. Projects pin a tag and upgrade when they choose.
+
+## 0.1.0 - 2026-12-12
+
+First version, extracted and generalized from the Payli tooling.
+
+- Standards: autonomy (closed list of blocking cases, assumptions), delivery (CodeRabbit only on
+  pull requests to the default branch, Definition of Ready), project contract, guardrails, budgets,
+  agent identity (GitHub App), traceability; review checklists for code, security, UI, UX and spec.
+- Skills: `spec`, `implement`, `implement-story`, `review`, `ci`, `coderabbit`, `discovery`.
+- Reviewers: `spec-reviewer`, `code-reviewer`, `security-reviewer`, `ui-reviewer`, `ux-reviewer`,
+  `checklist-reviewer`.
+- Scripts: `guard.sh` (pre-tool hook with self-test), `run-agent.sh` (headless runs with budgets,
+  identity and trace), `trace.sh`, `gh-app-token.sh`, `ci.sh`, `coderabbit.sh`, `lock.sh`,
+  `build_adapters.py`, `install-codex.sh`, `init-project.sh`, `check.sh`.
+- Adapters: Claude Code plugin `agentic` (marketplace in this repository) and Codex files.

@@ -1,0 +1,31 @@
+# Budgets
+
+Every autonomous run has limits on turns, cost, time and tokens. Limits are enforced while the run
+is going, by the launcher, not read afterwards on a dashboard: an agent that loops is stopped while
+there is still something to save.
+
+## Where the limits come from
+
+`agentic.config.json` § `budgets` holds one budget per kind of run: `spec`, `ticket`, `story`.
+`scripts/run-agent.sh --budget <kind>` applies it. Starting values are in
+`templates/agentic.config.json`; tune them from the traces (`traceability.md`).
+
+## How each agent enforces them
+
+| Limit      | Claude Code                         | Codex                                                  |
+| ---------- | ----------------------------------- | ------------------------------------------------------ |
+| Turns      | `--max-turns`                       | not available: covered by tokens and time              |
+| Cost (USD) | `--max-budget-usd` (client estimate, subagents included) | not available: covered by tokens        |
+| Tokens     | not needed (cost covers it)         | `run-agent.sh` sums `usage` from `--json` events and stops the run |
+| Time       | `run-agent.sh` watchdog             | `run-agent.sh` watchdog                                |
+
+## When a limit is reached
+
+The run stops. This is a blocking case (`autonomy.md`, case 6): the launcher records
+`result: budget_exhausted` in the trace, and the orchestrator reports it with the work already
+pushed. Nothing restarts automatically with a larger budget.
+
+## Loop limits inside skills
+
+Skills keep their own round limits, which are budgets too: `/review` 3 rounds, `/ci` 3 rounds,
+`/coderabbit` 5 rounds. Reaching one ends the loop with a report, as each skill describes.

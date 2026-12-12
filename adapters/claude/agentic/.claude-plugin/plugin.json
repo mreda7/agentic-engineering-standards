@@ -1,0 +1,10 @@
+{
+  "name": "agentic",
+  "version": "0.1.0",
+  "description": "Agentic engineering standards: autonomous spec, implement, review, CI and CodeRabbit loops, with guardrails, budgets and traces.",
+  "author": {
+    "name": "mreda7"
+  },
+  "repository": "https://github.com/mreda7/agentic-engineering-standards",
+  "license": "UNLICENSED"
+}

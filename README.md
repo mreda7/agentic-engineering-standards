@@ -1,0 +1,106 @@
+# Agentic engineering standards
+
+Shared standards, skills and reviewer agents for delivering software with autonomous coding
+agents, across projects and across agents (Claude Code and Codex today). One source of truth,
+generated into each agent's native format.
+
+## What it gives a project
+
+- **An autonomous delivery flow.** `/spec` makes a story ready, `/implement` and `/implement-story`
+  deliver it ticket by ticket, `/review` has independent reviewers check each change, `/ci` makes CI
+  green, `/coderabbit` handles CodeRabbit on pull requests to the default branch. Agents never stop
+  to ask: they record their decisions as assumptions in the pull request and stop only on a closed
+  list of blocking cases ([standards/autonomy.md](standards/autonomy.md)).
+- **Guardrails enforced by tools**: no force push, no merge into the default branch, no reading
+  secrets, destructive migrations gated in CI ([standards/guardrails.md](standards/guardrails.md)).
+- **Budgets enforced during the run**: turns, cost, time, tokens ([standards/budgets.md](standards/budgets.md)).
+- **An agent identity** through a GitHub App ([standards/identity.md](standards/identity.md)).
+- **A trace of every run** on its pull request ([standards/traceability.md](standards/traceability.md)).
+
+## The flow
+
+```
+Backlog ──/spec──▶ Todo ──/implement-story──▶ ticket PRs ──(review + CI)──▶ story branch
+                                                                                 │
+                         human review and merge ◀── CodeRabbit + CI ◀── final PR to main
+```
+
+| Pull request                  | Reviewed by                      | Merged by  |
+| ----------------------------- | -------------------------------- | ---------- |
+| Ticket → story branch         | `/review` reviewers, CI          | the agent  |
+| Story branch → default branch | CodeRabbit, CI, a human          | a human    |
+| Standalone ticket → default   | `/review`, CodeRabbit, CI, human | a human    |
+
+Details: [standards/delivery.md](standards/delivery.md).
+
+## Skills and reviewers
+
+| Skill             | Does                                                                                 |
+| ----------------- | ------------------------------------------------------------------------------------ |
+| `spec`            | Completes a story's specification with the spec reviewer, writes it to Linear, moves Backlog → Todo |
+| `implement`       | Delivers one ticket end to end; runs `spec` first if it is still in Backlog          |
+| `implement-story` | Orchestrates a story: one headless session per ticket, parallel when independent, final pull request |
+| `review`          | Picks reviewers from the changed files, runs them in parallel, verifies and fixes findings |
+| `ci`              | Diagnoses failed CI jobs from their logs, reproduces, fixes (3 rounds)               |
+| `coderabbit`      | Triages and answers CodeRabbit on pull requests to the default branch (5 rounds)     |
+| `discovery`       | Turns an idea into a PRD pull request and Backlog tickets in Linear                  |
+
+Reviewers (read-only subagents): `spec-reviewer`, `code-reviewer`, `security-reviewer`,
+`ui-reviewer`, `ux-reviewer`, and `checklist-reviewer` for a project's own checklists.
+
+## Use it in a project
+
+```bash
+git clone https://github.com/mreda7/agentic-engineering-standards ~/dev/agentic-engineering-standards
+~/dev/agentic-engineering-standards/scripts/init-project.sh <project-dir> --agent both
+```
+
+`init-project.sh` creates, without overwriting anything: `AGENTS.md` and `agentic.config.json`
+(the project contract: [standards/project-contract.md](standards/project-contract.md)),
+`.coderabbit.yaml`, the pull request template, the `agentic-pr-checks` workflow, and per agent:
+
+- **Claude Code:** `.claude/settings.json` registers this repository as a plugin marketplace,
+  pinned to a tag, and enables the `agentic` plugin. Each contributor installs it once:
+  `claude plugin install agentic@agentic-engineering-standards --scope project`. Skills are invoked
+  as `/agentic:implement ABC-42`.
+- **Codex:** `scripts/install-codex.sh` copies the Codex adapter into the project (`.agents/` for
+  skills, standards and scripts; `.codex/` for reviewer agents, hooks and rules), to commit. Skills
+  are invoked as `$implement ABC-42`. Re-run it to upgrade.
+
+The repository is private: each contributor needs read access, and CI jobs that install the plugin
+need a token with read access (`GH_TOKEN`, then `gh auth setup-git`).
+
+Headless runs (used by `implement-story`, usable from CI):
+
+```bash
+scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC-42
+```
+
+## Repository layout
+
+| Path          | What                                                                        | Edited by hand |
+| ------------- | --------------------------------------------------------------------------- | -------------- |
+| `standards/`  | Rules: autonomy, delivery, guardrails, budgets, identity, traceability, review checklists | yes |
+| `skills/`     | Skills in the Agent Skills format, with `{{TOKENS}}` for agent-specific paths | yes         |
+| `roles/`      | Reviewer subagents in a neutral format                                      | yes            |
+| `scripts/`    | Guard, launcher, trace, CI and CodeRabbit plumbing, build and install tools | yes            |
+| `templates/`  | Files `init-project.sh` places in a project                                 | yes            |
+| `adapters/`   | Generated Claude Code plugin and Codex files                                | **no**         |
+
+## Change the standards
+
+1. Edit `standards/`, `skills/`, `roles/`, `scripts/` or `templates/`.
+2. `scripts/build_adapters.py` to regenerate `adapters/`, then `scripts/check.sh`.
+3. Pull request with both the sources and the regenerated adapters; CI fails if they differ.
+4. After merge: bump `VERSION`, add a `CHANGELOG.md` entry, tag `vX.Y.Z`. Projects move to the new
+   tag when they choose (Claude: the `ref` in `.claude/settings.json`; Codex: re-run
+   `install-codex.sh` from the tag).
+
+## Verified and unverified
+
+Checked against the official documentation on 2026-12-12: the Claude Code plugin, marketplace,
+settings, hook and headless formats; Codex skills (`.agents/skills`), custom agents
+(`.codex/agents/*.toml`), rules (`.codex/rules`) and `codex exec --json`. Two points are
+assumptions to confirm on first use with Codex: the `.codex/hooks.json` schema (written in the
+Claude-compatible shape the Codex hooks page describes), and the sandbox settings `codex exec`
+needs for network access (pass them through `AGENTIC_CODEX_ARGS`).

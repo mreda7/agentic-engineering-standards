@@ -1,0 +1,17 @@
+{
+  "description": "Agentic guardrails (standards/guardrails.md)",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Edit|MultiEdit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "${CLAUDE_PLUGIN_ROOT}/scripts/guard.sh",
+            "args": []
+          }
+        ]
+      }
+    ]
+  }
+}
