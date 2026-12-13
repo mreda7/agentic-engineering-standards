@@ -17,7 +17,7 @@ attribution lines, `delivery.md` § Commits).
 | `duration_s`  | Wall-clock duration                                                      |
 | `turns`       | Agent turns, when the agent reports them                                 |
 | `cost_usd`    | Cost estimate, when the agent reports it                                 |
-| `tokens`      | Input + output tokens, when the agent reports them                       |
+| `tokens`      | Input (cached included) + output tokens, when the agent reports them     |
 | `assumptions` | Number of rows in the pull request's `## Assumptions` section            |
 | `result`      | `success`, `awaiting_validation`, `blocked`, `budget_exhausted`, `failed` |
 | `standards`   | Version of these standards (plugin version or installed tag)             |

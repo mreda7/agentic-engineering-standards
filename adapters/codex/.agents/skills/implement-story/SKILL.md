@@ -98,7 +98,7 @@ Start the next group only when every ticket of the current one is merged or bloc
    - Description, in English: `Closes <STORY-ID>` and one `Closes` line per delivered ticket; a
      table of tickets (id, pull request, merge commit, assumptions count, result); every assumption
      of every ticket, grouped by ticket; blocked tickets with their question; screenshots to
-     review; the traces' total cost and duration.
+     review; the traces' total cost, tokens and duration, and the tokens of each ticket session.
 4. Move the story to `inReview`, with a comment linking the pull request.
 5. Run `$ci` and `$coderabbit` on it as `/implement` Step 6 (standalone mode)
    describes. Their commits go on the story branch with `Refs <STORY-ID>`. Never merge.
@@ -106,5 +106,6 @@ Start the next group only when every ticket of the current one is merged or bloc
 ## Step 5: Report
 
 End with: the final pull request link and state, each check, the CodeRabbit outcome, the ticket
-table, blocked tickets and their questions (`BLOCKED: …` first line if any), and the total cost and
-duration from the traces. A human reviews and merges the final pull request.
+table, blocked tickets and their questions (`BLOCKED: …` first line if any), and the total cost,
+tokens and duration from the traces (a run without a count is listed as `n/a`, not as 0). A human
+reviews and merges the final pull request.

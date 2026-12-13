@@ -16,8 +16,16 @@ there is still something to save.
 | ---------- | ----------------------------------- | ------------------------------------------------------ |
 | Turns      | `--max-turns`                       | not available: covered by tokens and time              |
 | Cost (USD) | `--max-budget-usd` (client estimate, subagents included) | not available: covered by tokens        |
-| Tokens     | not needed (cost covers it)         | `run-agent.sh` sums `usage` from `--json` events and stops the run |
+| Tokens     | recorded, not limited (cost covers it) | `run-agent.sh` sums `usage` from `--json` events and stops the run |
 | Time       | `run-agent.sh` watchdog             | `run-agent.sh` watchdog                                |
+
+## Tokens consumed
+
+Every run records the tokens it consumed in its trace (`traceability.md`, field `tokens`), for both
+agents: input and output, cached input included. For Claude Code the count includes its subagents,
+such as the reviewers of `/review`. Compare it with `cost_usd`, not alone: cached input is often most
+of the total and costs much less. It is `n/a` when the agent stopped before reporting it, for
+example on the time limit, and for interactive runs.
 
 ## When a limit is reached
 

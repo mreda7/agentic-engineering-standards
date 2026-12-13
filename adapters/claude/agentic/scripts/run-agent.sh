@@ -129,7 +129,13 @@ if [[ "$agent" == claude ]]; then
   jq -r '.result // ""' "$raw" >"$out/last-message.txt" 2>/dev/null || true
   turns=$(jq '.num_turns // null' "$raw" 2>/dev/null || echo null)
   cost=$(jq '.total_cost_usd // null' "$raw" 2>/dev/null || echo null)
+  # modelUsage includes the subagents; usage does not. Empty or zeroed (crash): unknown, not 0.
+  tokens=$(jq '[.modelUsage // {} | .[] | (.inputTokens // 0) + (.outputTokens // 0)
+                + (.cacheReadInputTokens // 0) + (.cacheCreationInputTokens // 0)]
+               | add // 0 | if . == 0 then null else . end' "$raw" 2>/dev/null || true)
   model=$(jq -r '(.modelUsage // {} | keys | first) // "unknown"' "$raw" 2>/dev/null || echo unknown)
+  # A run killed before its JSON result leaves an empty file: jq then prints nothing, without error.
+  turns=${turns:-null} cost=${cost:-null} tokens=${tokens:-null} model=${model:-unknown}
   subtype=$(jq -r '.subtype // ""' "$raw" 2>/dev/null || true)
   [[ "$subtype" == *max_turns* || "$subtype" == *budget* ]] && killed="${killed:-$subtype}"
 else
