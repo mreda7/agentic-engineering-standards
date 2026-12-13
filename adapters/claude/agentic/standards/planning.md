@@ -8,8 +8,9 @@ human).
 
 - Never ask the user. Ambiguity → assumption, recorded in the PRD's `## Assumptions` section
   (`autonomy.md`).
-- Human review happens on the PRD pull request. Tickets are created in `backlog`: nothing is
-  implemented before `/spec` makes them ready, and a human can still edit them.
+- Human review happens on the PRD pull request, or on the file itself for a local PRD (§ Local PRD).
+  Tickets are created in `backlog`: nothing is implemented before `/spec` makes them ready, and a
+  human can still edit them.
 - Never rewrite or reopen a `done` ticket: changes to delivered work become follow-up tickets.
 
 ## PRD
@@ -44,6 +45,20 @@ human).
    If the environment variable `AGENTIC_PR_FILE` is set, write the pull request number, alone, to
    the file it names: `run-agent.sh` then records the run on that pull request.
 
+## Local PRD
+
+A PRD is local when `/plan-prd` writes it, or when Git ignores its path
+(`git check-ignore -q docs/prd-<slug>.md`). Items 4 and 5 of § PRD do not apply: write the file in
+the user's checkout, with no branch, commit or pull request, and never force-add it. Then:
+
+- Under the title, a line `Status: awaiting validation`. Writing or changing the PRD sets it back to
+  that value, except when adding Linear identifiers; the human's explicit validation changes it to
+  `Status: validated (<date>)`.
+- Nothing is created in Linear before that validation. The run ends there, with a report that gives
+  the path of the PRD; the Linear plan is a later run, or the rest of the same conversation.
+- The file has no history: when you remove an item that has a Linear identifier, record it in
+  `## Assumptions` so that it can be reported as an orphan.
+
 ## Linear
 
 1. Match planned items to existing issues by their planning identifier, not by title; reuse and
@@ -51,13 +66,14 @@ human).
 2. Create milestones, then stories, then tickets (with `parentId`, milestone, criteria, expected
    tests, one label), all in the `backlog` status; then "blocked by" relations, blocking tickets
    first, using only identifiers Linear returned, never creating a cycle.
-3. Add the Linear identifiers to the PRD in a new commit on the same pull request.
+3. Add the Linear identifiers to the PRD in a new commit on the same pull request, or in the file
+   for a local PRD.
 4. Look for orphans: milestones, stories and tickets that an earlier run created for this PRD (their
    identifiers are in an earlier version of the PRD, or they carry its planning identifiers) and
    that the PRD no longer contains. Never delete, close or move them: list those that are not
-   `done` in the pull request and the report, for a human to decide.
+   `done` in the pull request, if there is one, and the report, for a human to decide.
 
 ## Report
 
-The pull request link, the Linear project link, the issues created per milestone, the orphans, the
-main assumptions, and the next step: `/spec <story>` then `/implement-story <story>`.
+The pull request link (or the path of a local PRD), the Linear project link, the issues created per
+milestone, the orphans, the main assumptions, and the next step: `/spec <story>` then `/implement-story <story>`.

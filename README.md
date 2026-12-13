@@ -44,7 +44,7 @@ Details: [standards/delivery.md](standards/delivery.md).
 | `ci`              | Diagnoses failed CI jobs from their logs, reproduces, fixes (3 rounds)               |
 | `coderabbit`      | Triages and answers CodeRabbit on pull requests to the default branch (5 rounds)     |
 | `discovery`       | Turns an idea into a PRD pull request and Backlog tickets in Linear                  |
-| `plan-prd`        | Reviews your PRD and app screens, writes the final PRD, then plans it like `discovery` |
+| `plan-prd`        | Reviews your PRD and app screens, writes the final PRD, stops for your validation, then plans it in Linear |
 
 Reviewers (read-only subagents): `prd-reviewer`, `spec-reviewer`, `code-reviewer`, `security-reviewer`,
 `ui-reviewer`, `ux-reviewer`, and `checklist-reviewer` for a project's own checklists.

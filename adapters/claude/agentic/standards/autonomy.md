@@ -2,7 +2,8 @@
 
 Agents run to completion without interrupting a human. They never wait for an answer in the middle
 of a task: they decide, record the decision, and keep going. They stop only for a blocking case of
-the closed list below.
+the closed list below. One stop is planned: a local PRD is validated by a human before it becomes
+tickets (`planning.md` § Local PRD). The run ends there; it is not a blocking case.
 
 ## Default rule: decide, record, continue
 
