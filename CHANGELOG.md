@@ -4,6 +4,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.3.0 - 2026-12-13
+
 - Skill `review`: no longer ends after 3 reviews whatever remains, and never stops for a human
   decision. From review 3 on, severity decides: a blocking or must-fix finding is fixed and
   re-reviewed; suggestions go under **Not fixed**, as does a finding whose fixes make no progress. A
@@ -14,6 +16,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   total, and keeps the traces of every launch of a ticket.
 - `run-agent.sh`: gives the agent its time limit in `AGENTIC_DEADLINE`; `review` starts no fix in the
   last 30 minutes and stops waiting for reviewers in the last 10, so that it can report.
+- Skill `review`: its report starts with `Review complete.` or `Review incomplete: <reviewers>.`.
+  `implement` does not merge a ticket into its story after an incomplete review, and blocks instead.
 - `run-agent.sh`: a Claude Code run stopped before its JSON result (time limit) now leaves a trace;
   `trace.json` was empty.
 
