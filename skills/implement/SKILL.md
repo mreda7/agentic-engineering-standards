@@ -102,7 +102,8 @@ failing command, its decisive output and your hypothesis.
    - **story mode**: apply {{INVOKE:ci}} only. CodeRabbit does not review pull requests to a story
      branch (`delivery.md` § Review and merge flow).
 2. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
-   `all_required_passed: true` and `/review` reported no blocking finding left unfixed:
+   `all_required_passed: true` and `/review` reported a complete review with no blocking finding
+   left unfixed (incomplete: do not merge, block with case 6):
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head sha>`. Check the merge
    (`gh pr view <pr> --json state,baseRefName`), then move the ticket to `done` and comment with the
    merge commit. On a conflict with the story branch, merge `origin/<base>` into the ticket branch

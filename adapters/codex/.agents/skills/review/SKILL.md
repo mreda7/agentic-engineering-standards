@@ -123,7 +123,7 @@ When a round has nothing left to fix, go to Step 5.
 - less than 30 minutes before it, start no fix: the kept findings go under **Not fixed**, then
   Step 5;
 - less than 10 minutes before it, stop waiting for reviewers: stop those still running, and go to
-  Step 5 with the findings already received. Name the reviewers that did not finish.
+  Step 5 with the findings already received. The review is then **incomplete**.
 
 A fix counts as **fixed** only once the next round has reviewed it. A committed fix whose review did
 not finish goes under **Not fixed**, with its severity, its commit and "not re-reviewed".
@@ -135,9 +135,11 @@ reported with the reason.
 
 A short report, in English, that the caller copies into the pull request:
 
+- first line: `Review complete.`, or `Review incomplete: <reviewers that did not finish>.`;
 - the selection table of each round;
 - findings **fixed** (checklist, `file:line`, commit sha), **dismissed** (reason) and **not fixed**
-  (severity, reason): the caller does not merge while one is blocking;
+  (severity, reason): the caller does not merge while one is blocking,
+  or after an incomplete review;
 - assumptions added during the review (the table of `autonomy.md` § Assumptions);
 - unverified points;
 - number of rounds and commits created.

@@ -101,10 +101,10 @@ Start the next group only when every ticket of the current one is merged or bloc
    - Description, in English: `Closes <STORY-ID>` and one `Closes` line per delivered ticket; a
      table of tickets (id, pull request, merge commit, assumptions count, result); every assumption
      of every ticket, grouped by ticket; blocked tickets with their question; screenshots to
-     review; the traces' total cost, tokens and duration, and the tokens of each ticket session
-     (every `run-<n>`). For a session of an earlier run, read its `trace.json` if it is still
-     there, otherwise the `<!-- agentic-trace -->` comment of its ticket's pull request; with
-     neither, its figures are `n/a`.
+     review; the traces' total cost, tokens and duration, and the tokens of each ticket. A ticket's
+     figures add up its records, each `run_id` once: every local `run-<n>/trace.json`, and the
+     `<!-- agentic-trace -->` comments of its pull request (sessions of an earlier run). A session
+     without a record cannot be counted: say that the total is partial.
 4. Move the story to `inReview`, with a comment linking the pull request.
 5. Run {{INVOKE:ci}} and {{INVOKE:coderabbit}} on it as `/implement` Step 6 (standalone mode)
    describes. Their commits go on the story branch with `Refs <STORY-ID>`. Never merge.
