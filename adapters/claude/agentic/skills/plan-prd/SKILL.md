@@ -47,8 +47,9 @@ docs/design/
 
 Add also the PRD file and the screens directory given as arguments, when they are inside the
 repository and these lines do not cover them: one line each, as a path from the root starting with
-`/` (`/specs/product.md`, `/mockups/`). Never add the root itself: if it is the screens directory,
-add each image instead.
+`/` (`/specs/product.md`, `/mockups/`). Add the directory only if it contains nothing but screen
+images, subdirectories included; otherwise, or if it is the root, add each image instead, so that no
+other file is hidden from Git.
 
 Leave the change uncommitted, and say so in the report. Git keeps following a file that is already
 tracked (`git ls-files -- 'docs/prd*.md' docs/design .mcp.json`, plus the paths given): list those
