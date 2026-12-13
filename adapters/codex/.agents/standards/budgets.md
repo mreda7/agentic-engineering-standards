@@ -41,6 +41,6 @@ finding remains and its fixes make progress. Reaching a limit ends the loop with
 skill describes.
 
 `run-agent.sh` gives the agent its time limit in `AGENTIC_DEADLINE` (Unix time, in seconds), so that
-a loop can end and report before the watchdog stops the run. `/review` starts no new round when less
-than 30 minutes remain. The agent cannot see the other limits coming (turns, cost, tokens): reaching
+a loop can end and report before the watchdog stops the run. `/review` starts no fix when less than
+30 minutes remain, and stops waiting for its reviewers when less than 10 remain. The agent cannot see the other limits coming (turns, cost, tokens): reaching
 one still ends the run without a report. Interactive runs have no deadline.
