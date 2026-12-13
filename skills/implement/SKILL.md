@@ -76,7 +76,8 @@ On the final branch, everything green:
    changed or deleted, nothing added inside an existing test). **Locked tests:** `git diff <base>`
    touches no locked test (`delivery.md` § Locked tests) except the allowed enabling.
 4. Apply {{INVOKE:review}} with `--base origin/<base>` and the screenshot paths. It commits its own
-   fixes. If it committed, run points 1 to 3 again.
+   fixes. If it committed, run points 1 to 3 again. If it reports a locked test that looks wrong:
+   block (case 4).
 
 A check you cannot make green after three attempts at the root cause: block (case 5) with the
 failing command, its decisive output and your hypothesis.
@@ -101,7 +102,8 @@ failing command, its decisive output and your hypothesis.
    - **story mode**: apply {{INVOKE:ci}} only. CodeRabbit does not review pull requests to a story
      branch (`delivery.md` § Review and merge flow).
 2. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
-   `all_required_passed: true` and `/review` reported no blocking finding left unfixed:
+   `all_required_passed: true` and `/review` reported a complete review with no blocking finding
+   left unfixed (incomplete: do not merge, block with case 6):
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head sha>`. Check the merge
    (`gh pr view <pr> --json state,baseRefName`), then move the ticket to `done` and comment with the
    merge commit. On a conflict with the story branch, merge `origin/<base>` into the ticket branch

@@ -49,7 +49,8 @@ An agent stops only in these cases. Anything not on this list is decided by an a
    and no convention breaks the tie.
 4. **Locked artifact that looks wrong:** a locked acceptance test or a reference case appears
    incorrect. The agent never edits the test that judges its own work (`delivery.md` § Locked
-   tests).
+   tests). Found during `/review`, it does not cut the review short: the review finishes and reports
+   it as blocking, then the skill that called it blocks.
 5. **Broken environment:** a tool or service is still unavailable after the retries a skill allows.
 6. **Budget exhausted:** the run reached a limit of `budgets.md`.
 

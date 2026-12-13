@@ -16,8 +16,16 @@ there is still something to save.
 | ---------- | ----------------------------------- | ------------------------------------------------------ |
 | Turns      | `--max-turns`                       | not available: covered by tokens and time              |
 | Cost (USD) | `--max-budget-usd` (client estimate, subagents included) | not available: covered by tokens        |
-| Tokens     | not needed (cost covers it)         | `run-agent.sh` sums `usage` from `--json` events and stops the run |
+| Tokens     | recorded, not limited (cost covers it) | `run-agent.sh` sums `usage` from `--json` events and stops the run |
 | Time       | `run-agent.sh` watchdog             | `run-agent.sh` watchdog                                |
+
+## Tokens consumed
+
+Every run records the tokens it consumed in its trace (`traceability.md`, field `tokens`), for both
+agents: input and output, cached input included. For Claude Code the count includes its subagents,
+such as the reviewers of `/review`. Compare it with `cost_usd`, not alone: cached input is often most
+of the total and costs much less. It is `n/a` when the agent stopped before reporting it, for
+example on the time limit, and for interactive runs.
 
 ## When a limit is reached
 
@@ -27,5 +35,12 @@ pushed. Nothing restarts automatically with a larger budget.
 
 ## Loop limits inside skills
 
-Skills keep their own round limits, which are budgets too: `/review` 3 rounds, `/ci` 3 rounds,
-`/coderabbit` 5 rounds. Reaching one ends the loop with a report, as each skill describes.
+Skills keep their own round limits, which are budgets too: `/ci` 3 rounds, `/coderabbit` 5 rounds.
+`/review` has no fixed maximum: from review 3 on, it continues only while a blocking or must-fix
+finding remains and its fixes make progress. Reaching a limit ends the loop with a report, as each
+skill describes.
+
+`run-agent.sh` gives the agent its time limit in `AGENTIC_DEADLINE` (Unix time, in seconds), so that
+a loop can end and report before the watchdog stops the run. `/review` starts no fix when less than
+30 minutes remain, and stops waiting for its reviewers when less than 10 remain. The agent cannot see the other limits coming (turns, cost, tokens): reaching
+one still ends the run without a report. Interactive runs have no deadline.

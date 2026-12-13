@@ -72,9 +72,10 @@ For each group of the plan, in order, and for each ticket of the group in parall
    {{SCRIPTS_DIR}}/run-agent.sh --agent {{AGENT}} --budget ticket \
      --skill implement --args <TICKET-ID> \
      --context-file <scratch>/<story-id>/<ticket-id>/context.md \
-     --out <scratch>/<story-id>/<ticket-id>
+     --out <scratch>/<story-id>/<ticket-id>/run-<n>
    ```
 
+   `<n>` is the first number without a directory: relaunching a ticket keeps its earlier traces.
    It applies the ticket budget, the agent identity and the trace (`run-agent.sh --help`).
 4. **When a session ends:** read `<out>/result.json` (`result`), `<out>/last-message.txt` (the
    session's report) and `<out>/trace.json`. Verify on GitHub that
@@ -100,7 +101,10 @@ Start the next group only when every ticket of the current one is merged or bloc
    - Description, in English: `Closes <STORY-ID>` and one `Closes` line per delivered ticket; a
      table of tickets (id, pull request, merge commit, assumptions count, result); every assumption
      of every ticket, grouped by ticket; blocked tickets with their question; screenshots to
-     review; the traces' total cost and duration.
+     review; the traces' total cost, tokens and duration, and the tokens of each ticket. A ticket's
+     figures add up its records, each `run_id` once: every local `run-<n>/trace.json`, and the
+     `<!-- agentic-trace -->` comments of its pull request (sessions of an earlier run). A session
+     without a record cannot be counted: say that the total is partial.
 4. Move the story to `inReview`, with a comment linking the pull request.
 5. Run {{INVOKE:ci}} and {{INVOKE:coderabbit}} on it as `/implement` Step 6 (standalone mode)
    describes. Their commits go on the story branch with `Refs <STORY-ID>`. Never merge.
@@ -108,5 +112,6 @@ Start the next group only when every ticket of the current one is merged or bloc
 ## Step 5: Report
 
 End with: the final pull request link and state, each check, the CodeRabbit outcome, the ticket
-table, blocked tickets and their questions (`BLOCKED: …` first line if any), and the total cost and
-duration from the traces. A human reviews and merges the final pull request.
+table, blocked tickets and their questions (`BLOCKED: …` first line if any), and the total cost,
+tokens and duration from the traces (a run without a count is listed as `n/a`, not as 0). A human
+reviews and merges the final pull request.

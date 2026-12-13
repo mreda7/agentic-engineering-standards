@@ -19,6 +19,7 @@
 #   AGENTIC_PR_FILE       set by this script for the agent: a skill may write its pull request number
 #                         there; without it, the trace goes to the pull request of <workdir>'s branch.
 #                         `none`: the run has no pull request, the trace is not posted
+#   AGENTIC_DEADLINE      set by this script for the agent: Unix time at which the watchdog stops the run
 #   AGENTIC_CODEX_ARGS    extra arguments for `codex exec` (for example sandbox settings)
 set -uo pipefail
 
@@ -33,7 +34,7 @@ while (($#)); do
     --context-file) context="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --workdir) workdir="$2"; shift 2 ;;
-    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
     *) echo "run-agent.sh: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -81,6 +82,7 @@ rm -f "$AGENTIC_PR_FILE"
 run_id=$(uuidgen 2>/dev/null | tr 'A-Z' 'a-z' || date +%s)
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 start=$(date +%s)
+export AGENTIC_DEADLINE=$((start + max_minutes * 60))
 
 if [[ "$agent" == claude ]]; then
   prompt="/agentic:$skill${args:+ $args}"
@@ -129,7 +131,13 @@ if [[ "$agent" == claude ]]; then
   jq -r '.result // ""' "$raw" >"$out/last-message.txt" 2>/dev/null || true
   turns=$(jq '.num_turns // null' "$raw" 2>/dev/null || echo null)
   cost=$(jq '.total_cost_usd // null' "$raw" 2>/dev/null || echo null)
+  # modelUsage includes the subagents; usage does not. Empty or zeroed (crash): unknown, not 0.
+  tokens=$(jq '[.modelUsage // {} | .[] | (.inputTokens // 0) + (.outputTokens // 0)
+                + (.cacheReadInputTokens // 0) + (.cacheCreationInputTokens // 0)]
+               | add // 0 | if . == 0 then null else . end' "$raw" 2>/dev/null || true)
   model=$(jq -r '(.modelUsage // {} | keys | first) // "unknown"' "$raw" 2>/dev/null || echo unknown)
+  # A run killed before its JSON result leaves an empty file: jq then prints nothing, without error.
+  turns=${turns:-null} cost=${cost:-null} tokens=${tokens:-null} model=${model:-unknown}
   subtype=$(jq -r '.subtype // ""' "$raw" 2>/dev/null || true)
   [[ "$subtype" == *max_turns* || "$subtype" == *budget* ]] && killed="${killed:-$subtype}"
 else

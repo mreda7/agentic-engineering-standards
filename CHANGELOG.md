@@ -4,6 +4,19 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- Skill `review`: no longer ends after 3 reviews whatever remains, and never stops for a human
+  decision. From review 3 on, severity decides: a blocking or must-fix finding is fixed and
+  re-reviewed; suggestions go under **Not fixed**, as does a finding whose fixes make no progress. A
+  locked test that looks wrong is reported there too: the review finishes, then `implement` blocks
+  (`autonomy.md`, case 4).
+- `run-agent.sh`: the trace now records the tokens consumed by Claude Code runs, subagents included
+  (it was always empty; Codex runs already had it). `implement-story` reports them per ticket and in
+  total, and keeps the traces of every launch of a ticket.
+- `run-agent.sh`: gives the agent its time limit in `AGENTIC_DEADLINE`; `review` starts no fix in the
+  last 30 minutes and stops waiting for reviewers in the last 10, so that it can report.
+- `run-agent.sh`: a Claude Code run stopped before its JSON result (time limit) now leaves a trace;
+  `trace.json` was empty.
+
 ## 0.2.0 - 2026-12-13
 
 - Skill `plan-prd`: reviews a human-written PRD and the screens of the app to build, writes the final
