@@ -39,3 +39,8 @@ Skills keep their own round limits, which are budgets too: `/ci` 3 rounds, `/cod
 `/review` has no fixed maximum: from review 3 on, it continues only while a blocking or must-fix
 finding remains and its fixes make progress. Reaching a limit ends the loop with a report, as each
 skill describes.
+
+`run-agent.sh` gives the agent its time limit in `AGENTIC_DEADLINE` (Unix time, in seconds), so that
+a loop can end and report before the watchdog stops the run. `/review` starts no new round when less
+than 30 minutes remain. The agent cannot see the other limits coming (turns, cost, tokens): reaching
+one still ends the run without a report. Interactive runs have no deadline.

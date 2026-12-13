@@ -100,7 +100,8 @@ Start the next group only when every ticket of the current one is merged or bloc
      table of tickets (id, pull request, merge commit, assumptions count, result); every assumption
      of every ticket, grouped by ticket; blocked tickets with their question; screenshots to
      review; the traces' total cost, tokens and duration, and the tokens of each ticket session
-     (every `run-<n>`).
+     (every `run-<n>`). A session of an earlier run has its record in the `<!-- agentic-trace -->`
+     comment of its ticket's pull request; without one, its figures are `n/a`.
 4. Move the story to `inReview`, with a comment linking the pull request.
 5. Run `$ci` and `$coderabbit` on it as `/implement` Step 6 (standalone mode)
    describes. Their commits go on the story branch with `Refs <STORY-ID>`. Never merge.

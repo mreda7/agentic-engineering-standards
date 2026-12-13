@@ -12,6 +12,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 - `run-agent.sh`: the trace now records the tokens consumed by Claude Code runs, subagents included
   (it was always empty; Codex runs already had it). `implement-story` reports them per ticket and in
   total, and keeps the traces of every launch of a ticket.
+- `run-agent.sh`: gives the agent its time limit in `AGENTIC_DEADLINE`; `review` starts no new round
+  when less than 30 minutes remain, so that it can report.
 - `run-agent.sh`: a Claude Code run stopped before its JSON result (time limit) now leaves a trace;
   `trace.json` was empty.
 

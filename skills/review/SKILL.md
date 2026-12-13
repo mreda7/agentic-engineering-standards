@@ -99,7 +99,9 @@ No kept finding to fix: go to Step 5.
 3. One commit per round, in the format of `delivery.md` § Commits:
    `fix(<scope>): address review findings (round <n>)`, one line per finding, `Refs <ID>`.
 4. Next round: back to Step 0.3 with base = previous head and head = this commit (the branch base
-   does not change). Selection uses only the files of this diff.
+   does not change). Selection uses only the files of this diff. In its Step 3, also check again,
+   yourself, the evidence of every finding fixed in the previous round: the reviewers do not know
+   them. A finding that still holds is kept again.
 
 **From review 3 on, severity decides.** Every fix is re-reviewed, so fixing means running another
 review. Reviews 1 and 2: fix and continue as above. From review 3 on, decide alone for each kept
@@ -107,13 +109,16 @@ finding, from its severity as verified in Step 3 (`format.md` § Severity):
 
 - **Blocking or must-fix:** fix it and run the next review. There is no fixed maximum: only the
   run's budget (`budgets.md`) bounds a review that keeps finding new ones. Exception: after two
-  failed fix attempts (the next review still keeps the finding), or if its fix brings back a finding
-  already fixed, put it under **Not fixed** with its severity and the attempts made, and go on with the
-  other findings.
+  failed fix attempts, or if its fix brings back a finding already fixed, put it under **Not fixed**
+  with its severity and the attempts made, and go on with the other findings. An attempt fails when
+  the commands stay red because of it (discard its uncommitted changes) or when the next round keeps
+  the finding again.
 - **Suggestion:** never starts a round alone. Fix it only if it is quick, in scope, and the round
   already fixes a blocking or must-fix finding; otherwise put it under **Not fixed**.
 
-When a round has nothing left to fix, go to Step 5.
+When a round has nothing left to fix, go to Step 5. Go there too, with the kept findings under
+**Not fixed**, when `AGENTIC_DEADLINE` is set and less than 30 minutes remain before it (`budgets.md`
+§ Loop limits inside skills): a run stopped by its time limit reports nothing.
 
 Never lower a severity to avoid a fix, or raise one to justify it. A severity you change is
 reported with the reason.
