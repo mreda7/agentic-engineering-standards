@@ -35,6 +35,8 @@ work outside that branch writes its pull request number to the file named by `AG
 and the record goes there. A skill whose run has no pull request (a local PRD, `planning.md`
 § Local PRD) writes `none`: the record stays in `<out-dir>/trace.json`. An interactive
 run (not started by `run-agent.sh`) ends its skill by calling `trace.sh` with the fields it knows.
+The exception is an interactive run without a pull request: it is not recorded, because a human
+follows it in the conversation and `trace.sh` would pick the pull request of the user's branch.
 
 ## What is never recorded
 

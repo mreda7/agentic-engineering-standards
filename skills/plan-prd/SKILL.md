@@ -45,9 +45,14 @@ docs/design/
 .mcp.json
 ```
 
+Add also the PRD file and the screens directory given as arguments, when they are inside the
+repository and these lines do not cover them: one line each, as a path from the root starting with
+`/` (`/specs/product.md`, `/mockups/`). Never add the root itself: if it is the screens directory,
+add each image instead.
+
 Leave the change uncommitted, and say so in the report. Git keeps following a file that is already
-tracked (`git ls-files -- 'docs/prd*.md' docs/design .mcp.json`): list those files in the report,
-without untracking them.
+tracked (`git ls-files -- 'docs/prd*.md' docs/design .mcp.json`, plus the paths given): list those
+files in the report, without untracking them.
 
 When you add lines, the report also names their effects on the project once `.gitignore` is
 committed, and says to remove the line when the effect is no longer wanted:
@@ -131,9 +136,10 @@ with the same report.
 
 1. Final PRD: the file given; otherwise the one this conversation just submitted; otherwise the only
    `docs/prd-*.md` whose status is `awaiting validation` or `validated` (an interrupted plan). None,
-   or several: blocking case 3, with the list of candidates. A file given without a `Status:` line,
-   or with the status `superseded`, is not a reviewed PRD: blocking case 3, naming the final PRD
-   that supersedes it if there is one, or the command that reviews it.
+   or several: blocking case 3, with the list of candidates. A file given is accepted only
+   with the status `awaiting validation`, `validated` or `planned`. Any other status, or none, means
+   that it is not a reviewed PRD: blocking case 3, naming the final PRD that supersedes it if there
+   is one, or the command that reviews it.
 2. Read it again in full: the human may have edited it, and their version wins. If it now contains a
    secret, real personal data or a contradiction that prevents planning, make no change in Linear,
    and stop as in Step 3 with the precise point to correct.

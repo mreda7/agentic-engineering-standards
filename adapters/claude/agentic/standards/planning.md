@@ -74,8 +74,10 @@ the user's checkout, with no branch, commit or pull request, and never force-add
 2. Create milestones, then stories, then tickets (with `parentId`, milestone, criteria, expected
    tests, one label), all in the `backlog` status; then "blocked by" relations, blocking tickets
    first, using only identifiers Linear returned, never creating a cycle.
-3. Add the Linear identifiers to the PRD in a new commit on the same pull request, or in the file
-   for a local PRD.
+3. Write each Linear identifier in the PRD file as soon as Linear returns it, before creating the
+   next item: an interrupted run then leaves no item the PRD does not know. Commit them together on
+   the same pull request at the end, or before stopping if the creation is interrupted; a local PRD
+   is not committed.
 4. Look for orphans: milestones, stories and tickets that an earlier run created for this PRD (their
    identifiers are in an earlier version of the PRD, or they carry its planning identifiers) and
    that the PRD no longer contains. Never delete, close or move them: list those that are not
