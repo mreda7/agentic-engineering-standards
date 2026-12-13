@@ -34,7 +34,8 @@ The skill has two phases, separated by the human's validation:
 
 ## Step 1: .gitignore
 
-Before anything else, make sure the `.gitignore` at the root of the repository contains these lines.
+First, if `AGENTIC_PR_FILE` is set, declare that the run has no pull request (`planning.md`
+§ Local PRD). Then make sure the `.gitignore` at the root of the repository contains these lines.
 Create the file if it does not exist; otherwise append only the missing lines, and change nothing
 else:
 
@@ -47,6 +48,14 @@ docs/design/
 Leave the change uncommitted, and say so in the report. Git keeps following a file that is already
 tracked (`git ls-files -- 'docs/prd*.md' docs/design .mcp.json`): list those files in the report,
 without untracking them.
+
+When you add lines, the report also names their effects on the project once `.gitignore` is
+committed, and says to remove the line when the effect is no longer wanted:
+
+- `docs/prd*.md`: `/agentic:discovery` no longer opens a pull request for a new PRD; it keeps it
+  local and waits for validation;
+- `.mcp.json`: a project MCP configuration is no longer shared or reviewed in a pull request, which
+  `${CLAUDE_PLUGIN_ROOT}/standards/guardrails.md` § MCP servers expects.
 
 ## Step 2: Final PRD
 
@@ -98,8 +107,10 @@ Some search tools skip ignored files: find these files with `ls` or `find`.
    image path.
 2. Leave the source PRD unchanged. If it already has the final PRD's path, Git does not keep its
    previous version: copy it first to `docs/prd-<slug>-source.md`, or to the first unused
-   `docs/prd-<slug>-source-<n>.md`, then edit it in place. If it is withheld, make no copy: write
-   the final PRD to the first unused `docs/prd-<slug>-<n>.md` instead.
+   `docs/prd-<slug>-source-<n>.md`, then edit it in place, with `Supersedes: <path of the copy>`
+   under the title. If it is withheld, make no copy: write the final PRD to the first unused
+   `docs/prd-<slug>-<n>.md` instead. In both cases, the old version must not pass for a current PRD:
+   set its `Status:` line, in the copy or in the withheld file, to `superseded`.
 
 ## Step 3: Stop for validation
 
@@ -119,14 +130,17 @@ with the same report.
 ## Step 4: Linear
 
 1. Final PRD: the file given; otherwise the one this conversation just submitted; otherwise the only
-   `docs/prd-*.md` whose status is `awaiting validation`. None, or several: blocking case 3.
+   `docs/prd-*.md` whose status is `awaiting validation` or `validated` (an interrupted plan). None,
+   or several: blocking case 3, with the list of candidates. A file given without a `Status:` line,
+   or with the status `superseded`, is not a reviewed PRD: blocking case 3, naming the final PRD
+   that supersedes it if there is one, or the command that reviews it.
 2. Read it again in full: the human may have edited it, and their version wins. If it now contains a
    secret, real personal data or a contradiction that prevents planning, make no change in Linear,
    and stop as in Step 3 with the precise point to correct.
 3. Set its status to `validated` (`planning.md` § Local PRD).
 4. Create the plan in Linear: `planning.md` § Linear. The images are only on this machine: the
    description of a ticket that builds a screen includes the inventory entry of the screen, plus the
-   path of its image unless it is withheld.
+   path of its image unless it is withheld. Then set the status to `planned`.
 
 ## Step 5: Report
 

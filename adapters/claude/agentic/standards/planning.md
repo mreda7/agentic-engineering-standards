@@ -16,12 +16,14 @@ human).
 ## PRD
 
 1. Pick a short kebab-case slug. The PRD is `docs/prd-<slug>.md`. If the need already has a PRD, on
-   the default branch or on the branch of an open pull request (`docs/prd-*`), keep its slug and
+   the default branch, on the branch of an open pull request or in the user's checkout
+   (`docs/prd-*`; use `ls`, since some search tools skip the files Git ignores), keep its slug and
    update that PRD, in its most recent version, instead of creating another.
 2. Read the existing product documents, PRDs and the code, and the Linear project's milestones
    (`list_milestones`) and issues (`list_issues`), so that numbering and scope continue the
-   existing plan. A PRD that another one declares superseded (`Supersedes:` line) is history, not a
-   source of scope, unless it is the input of the run.
+   existing plan. A PRD that another one declares superseded (`Supersedes:` line), or
+   whose status is `superseded`, is history, not a source of scope, unless it is the input of the
+   run.
 3. Content: problem, users, scope and non-goals, milestones, stories with measurable
    acceptance criteria, and for each story its tickets: one ticket = one pull request within the
    size rule (`delivery.md` § Size), with testable criteria and expected tests (never a separate
@@ -53,9 +55,15 @@ the user's checkout, with no branch, commit or pull request, and never force-add
 
 - Under the title, a line `Status: awaiting validation`. Writing or changing the PRD sets it back to
   that value, except when adding Linear identifiers; the human's explicit validation changes it to
-  `Status: validated (<date>)`.
-- Nothing is created in Linear before that validation. The run ends there, with a report that gives
-  the path of the PRD; the Linear plan is a later run, or the rest of the same conversation.
+  `Status: validated (<date>)`. Once everything is created in Linear and the identifiers are in the
+  file, it becomes `Status: planned (<date>)`: a PRD left at `validated` is an interrupted plan, to
+  resume.
+- Nothing is created in Linear before that validation. The run ends there, with a report whose first
+  line is `AWAITING VALIDATION: <path of the PRD>`; the Linear plan is a later run,
+  or the rest of the same conversation.
+- If the environment variable `AGENTIC_PR_FILE` is set, write `none` to the file it names as soon as
+  you know the PRD is local: `run-agent.sh` then posts no trace on the pull request of the user's
+  branch.
 - The file has no history: when you remove an item that has a Linear identifier, record it in
   `## Assumptions` so that it can be reported as an orphan.
 

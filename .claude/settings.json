@@ -1,4 +1,12 @@
 {
+  "extraKnownMarketplaces": {
+    "agentic-engineering-standards": {
+      "source": {
+        "source": "github",
+        "repo": "mreda7/agentic-engineering-standards"
+      }
+    }
+  },
   "enabledPlugins": {
     "agentic@agentic-engineering-standards": true
   }
