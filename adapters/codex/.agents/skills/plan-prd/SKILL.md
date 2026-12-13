@@ -93,13 +93,14 @@ project's `AGENTS.md` and `agentic.config.json`.
 
 Someone else may push to the PRD branch during the run. Fetch it before each push and before
 Step 2: if its remote has commits you have not read, merge them and do Step 1 again from § Inputs,
-item 3, with the files of the branch as inputs: checks, inventory, review and final PRD.
+item 3: checks, inventory, review and final PRD. The inputs are then the files of the branch, plus
+the redacted text and inventory entries already written for withheld files, which are not on it.
 
 ## Step 2: Linear
 
 Check that the PRD branch has not moved (Step 1, § If the PRD branch moves), then create the plan in
-Linear: `planning.md` § Linear. The description of a ticket that builds a screen
-includes the repository path of its image, or the inventory entry of a withheld screen.
+Linear: `planning.md` § Linear. The description of a ticket that builds a screen includes the
+repository path of its image, or the inventory entry of a withheld screen.
 
 ## Step 3: Report
 

@@ -52,8 +52,12 @@ human).
    tests, one label), all in the `backlog` status; then "blocked by" relations, blocking tickets
    first, using only identifiers Linear returned, never creating a cycle.
 3. Add the Linear identifiers to the PRD in a new commit on the same pull request.
+4. Look for orphans: milestones, stories and tickets that an earlier run created for this PRD (their
+   identifiers are in an earlier version of the PRD, or they carry its planning identifiers) and
+   that the PRD no longer contains. Never delete, close or move them: list those that are not
+   `done` in the pull request and the report, for a human to decide.
 
 ## Report
 
-The pull request link, the Linear project link, the issues created per milestone, the main
-assumptions, and the next step: `/spec <story>` then `/implement-story <story>`.
+The pull request link, the Linear project link, the issues created per milestone, the orphans, the
+main assumptions, and the next step: `/spec <story>` then `/implement-story <story>`.

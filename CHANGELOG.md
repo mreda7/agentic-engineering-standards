@@ -9,7 +9,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   `docs/design/` by default. New reviewer `prd-reviewer` and checklist `standards/review/prd.md`.
 - `standards/planning.md`: PRD, Linear and report rules shared by `discovery` and `plan-prd`,
   extracted from `discovery`. `discovery` now also resumes the open pull request of a PRD, requires
-  an `## Assumptions` section in it, and records interactive runs with `trace.sh`.
+  an `## Assumptions` section in it, lists the Linear items a PRD no longer contains, and records interactive runs with
+  `trace.sh`.
 - `run-agent.sh`: sets `AGENTIC_PR_FILE`, where a skill can write its pull request number so that the
   run is recorded there. Without it, nothing changes.
 - Workflows: `actions/checkout` v4 → v5 (Node.js 20 is deprecated on GitHub runners), in this
