@@ -85,14 +85,20 @@ project's `AGENTS.md` and `agentic.config.json`.
 2. Leave the source PRD unchanged. If it already has the final PRD's path, edit it in place after
    the commit of the inputs, so that the pull request history shows what changed; if it is withheld,
    remove the sensitive values before its first commit.
-3. The inputs change on the PRD branch before you push (a human pushed to it): repeat the checks of
-   § Inputs, item 3, and § Review on what changed before going on.
-4. Open the pull request (`planning.md` § PRD, item 5). Its description also has a **Review**
-   section: findings resolved, findings dismissed and why.
+3. Check that the PRD branch has not moved (§ If the PRD branch moves), then open the pull request
+   (`planning.md` § PRD, item 5). Its description also has a **Review** section: the commit
+   reviewed, findings resolved, findings dismissed and why.
+
+### If the PRD branch moves
+
+Someone else may push to the PRD branch during the run. Fetch it before each push and before
+Step 2: if its remote has commits you have not read, merge them and do Step 1 again from § Inputs,
+item 3, with the files of the branch as inputs: checks, inventory, review and final PRD.
 
 ## Step 2: Linear
 
-Create the plan in Linear: `planning.md` § Linear. The description of a ticket that builds a screen
+Check that the PRD branch has not moved (Step 1, § If the PRD branch moves), then create the plan in
+Linear: `planning.md` § Linear. The description of a ticket that builds a screen
 includes the repository path of its image, or the inventory entry of a withheld screen.
 
 ## Step 3: Report
