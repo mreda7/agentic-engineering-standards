@@ -1,6 +1,6 @@
 ---
 name: review
-description: Pre-push review of the current branch. Picks reviewers from the changed files, runs them in parallel with fresh contexts, aggregates and verifies their findings, fixes them in one pass and has the fixes re-reviewed; from review 3 on, continues only while a blocking finding remains. Never pushes, never asks.
+description: Pre-push review of the current branch. Picks reviewers from the changed files, runs them in parallel with fresh contexts, aggregates and verifies their findings, fixes them in one pass and has the fixes re-reviewed; from review 3 on, continues only while a blocking or must-fix finding remains. Never pushes, never asks.
 argument-hint: "[--base <branch>] [screenshot paths...]"
 ---
 
@@ -105,13 +105,13 @@ No kept finding to fix: go to Step 5.
 review. Reviews 1 and 2: fix and continue as above. From review 3 on, decide alone for each kept
 finding, from its severity as verified in Step 3 (`format.md` § Severity):
 
-- **Blocking:** fix it and run the next review. There is no fixed maximum: only the run's budget
-  (`budgets.md`) bounds a review that keeps finding new ones. Exception: after two failed fix
-  attempts (the next review still keeps the finding), or if its fix brings back a finding already
-  fixed, put it under **Not fixed** as blocking, with the attempts made, and go on with the other
-  findings.
-- **Must-fix or suggestion:** fix it only if the round already fixes a blocking finding; otherwise
-  put it under **Not fixed**, with its severity.
+- **Blocking or must-fix:** fix it and run the next review. There is no fixed maximum: only the
+  run's budget (`budgets.md`) bounds a review that keeps finding new ones. Exception: after two
+  failed fix attempts (the next review still keeps the finding), or if its fix brings back a finding
+  already fixed, put it under **Not fixed** with its severity and the attempts made, and go on with the
+  other findings.
+- **Suggestion:** never starts a round alone. Fix it only if it is quick, in scope, and the round
+  already fixes a blocking or must-fix finding; otherwise put it under **Not fixed**.
 
 When a round has nothing left to fix, go to Step 5.
 

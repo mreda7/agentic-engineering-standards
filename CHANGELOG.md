@@ -5,9 +5,9 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 ## Unreleased
 
 - Skill `review`: no longer ends after 3 reviews whatever remains, and never stops for a human
-  decision. From review 3 on, severity decides: a blocking finding is fixed and re-reviewed, the
-  others go under **Not fixed**, as does a blocking finding whose fixes make no progress. A locked
-  test that looks wrong is reported there too: the review finishes, then `implement` blocks
+  decision. From review 3 on, severity decides: a blocking or must-fix finding is fixed and
+  re-reviewed; suggestions go under **Not fixed**, as does a finding whose fixes make no progress. A
+  locked test that looks wrong is reported there too: the review finishes, then `implement` blocks
   (`autonomy.md`, case 4).
 - `run-agent.sh`: the trace now records the tokens consumed by Claude Code runs, subagents included
   (it was always empty; Codex runs already had it). `implement-story` reports them per ticket and in
