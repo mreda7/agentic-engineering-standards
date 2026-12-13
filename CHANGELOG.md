@@ -4,16 +4,19 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.2.0 - 2026-12-13
+
 - Skill `plan-prd`: reviews a human-written PRD and the screens of the app to build, writes the final
   PRD, stops until a human validates it, then creates the plan in Linear
   (`plan-prd approved <prd>` from another session). Screens are read from `docs/design/` by default.
   It starts by adding `docs/prd*.md`, `docs/design/` and `.mcp.json` to the project's `.gitignore`:
-  the PRD stays local, without a pull request. New reviewer `prd-reviewer` and checklist `standards/review/prd.md`.
+  the PRD stays local, without a pull request. New reviewer `prd-reviewer` and checklist
+  `standards/review/prd.md`.
 - `standards/planning.md`: PRD, Linear and report rules shared by `discovery` and `plan-prd`,
   extracted from `discovery`. A PRD that Git ignores is local: no pull request, and a human validates
-  it before anything is created in Linear, with `discovery` too. `discovery` now also resumes the open pull request of a PRD, requires
-  an `## Assumptions` section in it, lists the Linear items a PRD no longer contains, and records interactive runs with
-  `trace.sh`.
+  it before anything is created in Linear, with `discovery` too. `discovery` now also resumes the
+  open pull request of a PRD, requires an `## Assumptions` section in it, lists the Linear items a
+  PRD no longer contains, and records interactive runs with `trace.sh`.
 - `run-agent.sh`: sets `AGENTIC_PR_FILE`, where a skill can write its pull request number so that the
   run is recorded there, or `none` when it has no pull request. Without it, nothing changes. New
   result `awaiting_validation` (exit code 5) for a run that stops for a human's validation.
