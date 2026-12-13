@@ -1,8 +1,8 @@
 # Review checklists: finding format
 
 Common format for every review checklist (`code.md`, `security.md`, `ui.md`, `ux.md`, `spec.md`,
-and a project's own `review-*.md`), whatever agent reviews. A checklist says **what** to check;
-this file says **how to report** what it finds.
+`prd.md`, and a project's own `review-*.md`), whatever agent reviews. A checklist says **what** to
+check; this file says **how to report** what it finds.
 
 ## What the reviewer receives
 
@@ -20,6 +20,14 @@ tickets; they stand for the diff. The reviewer applies `spec.md` and its own che
 make sense on a specification, and reports each gap, ambiguity or contradiction as a finding with
 **File** = the ticket identifier and **Line** = the ticket section.
 
+**PRD review** (`/plan-prd`): there is no code and no ticket yet. The prompt says so and provides the
+PRD, the screens and their inventory; they stand for the diff and the ticket. The reviewer applies
+`prd.md` and reports each gap, ambiguity or contradiction as a finding with **File** = the PRD or
+the screen, and **Line** = the PRD line or section, or the area of the screen. **Blocking** means
+that the product intent cannot be planned without resolving it. Without screens, the items that
+need them are unverified points. Base and head do not apply: their absence does not stop the
+reviewer, and the report without findings is `No findings (checklist prd, <PRD path>).`
+
 ## A finding
 
 ```markdown
@@ -28,7 +36,7 @@ make sense on a specification, and reports each gap, ambiguity or contradiction 
 - **File:** `src/invoices/routes.ts`
 - **Line:** 42 (or 42-48)
 - **Severity:** blocking | must-fix | suggestion
-- **Checklist:** code | security | ui | ux | spec | <project checklist>
+- **Checklist:** code | security | ui | ux | spec | prd | <project checklist>
 - **Rule:** <file and section that carry the rule, e.g. `AGENTS.md` § Rules>
 - **Evidence:** <see below>
 - **Proposed fix:** <one or two sentences; optional>
@@ -50,14 +58,15 @@ A finding without evidence is dismissed. Accepted evidence:
 - **Failing test:** the test path (or its full code if not committed) and its failure output.
 - **Reasoning on the code:** the `file:line` references and the chain that leads to the defect,
   with no unverifiable assumption.
-- **Quote (spec review only):** the sentence of the ticket; for a gap, the checklist item that
-  requires the information and the ticket section where it is missing.
+- **Quote (spec and PRD reviews only):** the sentence of the ticket or PRD, or the element of the
+  screen; for a gap, the checklist item that requires the information and the section where it is
+  missing.
 
 ## The report
 
 - Findings sorted by severity (blocking first), then by file.
 - No duplicates: a defect that belongs to two checklists is reported once, in the first of this
-  order: project checklists, security, code, ux, ui, spec.
+  order: project checklists, security, code, ux, ui, spec, prd.
 - No personal data or secret in evidence. Use the repository's fixtures.
 - Without findings, the report is one line, followed if needed by unverified points:
   `No findings (checklist <name>, diff <base>..<head>).`

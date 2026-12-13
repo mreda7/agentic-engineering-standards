@@ -19,7 +19,7 @@ attribution lines, `delivery.md` § Commits).
 | `cost_usd`    | Cost estimate, when the agent reports it                                 |
 | `tokens`      | Input + output tokens, when the agent reports them                       |
 | `assumptions` | Number of rows in the pull request's `## Assumptions` section            |
-| `result`      | `success`, `blocked`, `budget_exhausted`, `failed`                       |
+| `result`      | `success`, `awaiting_validation`, `blocked`, `budget_exhausted`, `failed` |
 | `standards`   | Version of these standards (plugin version or installed tag)             |
 
 ## Where it goes
@@ -30,8 +30,13 @@ attribution lines, `delivery.md` § Commits).
 - **Ticket:** the skill's own Linear comment links the pull request, where the record lives.
 
 `scripts/run-agent.sh` writes the record to `<out-dir>/trace.json` and calls `scripts/trace.sh`,
-which finds the pull request of the run's branch and posts the label and comment. An interactive
+which finds the pull request of the run's branch and posts the label and comment. A skill that may
+work outside that branch writes its pull request number to the file named by `AGENTIC_PR_FILE`,
+and the record goes there. A skill whose run has no pull request (a local PRD, `planning.md`
+§ Local PRD) writes `none`: the record stays in `<out-dir>/trace.json`. An interactive
 run (not started by `run-agent.sh`) ends its skill by calling `trace.sh` with the fields it knows.
+The exception is an interactive run without a pull request: it is not recorded, because a human
+follows it in the conversation and `trace.sh` would pick the pull request of the user's branch.
 
 ## What is never recorded
 

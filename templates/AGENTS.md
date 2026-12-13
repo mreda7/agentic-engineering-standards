@@ -3,7 +3,8 @@
 <One paragraph: what the product is, for whom, and the stack.>
 
 Agentic workflow: [agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards)
-(skills `spec`, `implement`, `implement-story`, `review`, `ci`, `coderabbit`, `discovery`).
+(skills `spec`, `implement`, `implement-story`, `review`, `ci`, `coderabbit`, `discovery`,
+`plan-prd`).
 Machine settings: `agentic.config.json`.
 
 ## Map

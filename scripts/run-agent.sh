@@ -9,12 +9,16 @@
 # Writes to <out> (default: a new temporary directory, printed on stderr):
 #   agent-output.*   the agent's raw output (claude: JSON; codex: JSONL events)
 #   last-message.txt the agent's final message (its report)
-#   result.json      {"result": success|blocked|budget_exhausted|failed, "exit_code": n}
-#   trace.json       the run record, also posted on the run's pull request by trace.sh
-# Exit code: 0 success, 3 blocked, 4 budget exhausted, 1 failed.
+#   result.json      {"result": success|awaiting_validation|blocked|budget_exhausted|failed,
+#                     "exit_code": n}
+#   trace.json       the run record, also posted on the run's pull request, if any, by trace.sh
+# Exit code: 0 success, 3 blocked, 4 budget exhausted, 5 awaiting a human's validation, 1 failed.
 #
 # Environment:
 #   AGENTIC_GH_APP_*      optional GitHub App identity (standards/identity.md)
+#   AGENTIC_PR_FILE       set by this script for the agent: a skill may write its pull request number
+#                         there; without it, the trace goes to the pull request of <workdir>'s branch.
+#                         `none`: the run has no pull request, the trace is not posted
 #   AGENTIC_CODEX_ARGS    extra arguments for `codex exec` (for example sandbox settings)
 set -uo pipefail
 
@@ -29,7 +33,7 @@ while (($#)); do
     --context-file) context="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --workdir) workdir="$2"; shift 2 ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,20p' "$0"; exit 0 ;;
     *) echo "run-agent.sh: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -71,6 +75,8 @@ if [[ -n "${AGENTIC_GH_APP_ID:-}" ]]; then
   fi
 fi
 export AGENTIC_AGENT="$agent"
+export AGENTIC_PR_FILE="$out/pr-number"
+rm -f "$AGENTIC_PR_FILE"
 
 run_id=$(uuidgen 2>/dev/null | tr 'A-Z' 'a-z' || date +%s)
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
@@ -133,6 +139,7 @@ fi
 first_line=$(head -n 1 "$out/last-message.txt" 2>/dev/null || true)
 if [[ -n "$killed" ]]; then result=budget_exhausted; rc=4
 elif [[ "$first_line" == BLOCKED:* ]]; then result=blocked; rc=3
+elif ((code == 0)) && [[ "$first_line" == "AWAITING VALIDATION:"* ]]; then result=awaiting_validation; rc=5
 elif ((code == 0)); then result=success; rc=0
 else result=failed; rc=1
 fi
@@ -146,5 +153,12 @@ jq -n --arg id "$run_id" --arg agent "$agent" --arg model "$model" --arg skill "
    duration_s: $d, turns: $turns, cost_usd: $cost, tokens: $tokens, assumptions: null,
    result: $result, standards: $v}' >"$out/trace.json"
 
-"$here/trace.sh" --record "$out/trace.json" >/dev/null || echo "run-agent.sh: trace not posted" >&2
+# The pull request the skill named, if any: it may have worked outside this checkout's branch.
+pr=$(head -n 1 "$AGENTIC_PR_FILE" 2>/dev/null | tr -d '[:space:]' || true)
+if [[ "$pr" == none ]]; then
+  echo "run-agent.sh: run without a pull request, trace kept in $out/trace.json" >&2
+else
+  [[ "$pr" =~ ^[0-9]+$ ]] || pr=""
+  "$here/trace.sh" --record "$out/trace.json" ${pr:+--pr "$pr"} >/dev/null || echo "run-agent.sh: trace not posted" >&2
+fi
 exit "$rc"
