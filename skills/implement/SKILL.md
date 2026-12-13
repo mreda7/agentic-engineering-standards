@@ -76,7 +76,8 @@ On the final branch, everything green:
    changed or deleted, nothing added inside an existing test). **Locked tests:** `git diff <base>`
    touches no locked test (`delivery.md` § Locked tests) except the allowed enabling.
 4. Apply {{INVOKE:review}} with `--base origin/<base>` and the screenshot paths. It commits its own
-   fixes. If it committed, run points 1 to 3 again.
+   fixes. If it committed, run points 1 to 3 again. If it reports a locked test that looks wrong:
+   block (case 4).
 
 A check you cannot make green after three attempts at the root cause: block (case 5) with the
 failing command, its decisive output and your hypothesis.

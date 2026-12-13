@@ -72,9 +72,10 @@ For each group of the plan, in order, and for each ticket of the group in parall
    {{SCRIPTS_DIR}}/run-agent.sh --agent {{AGENT}} --budget ticket \
      --skill implement --args <TICKET-ID> \
      --context-file <scratch>/<story-id>/<ticket-id>/context.md \
-     --out <scratch>/<story-id>/<ticket-id>
+     --out <scratch>/<story-id>/<ticket-id>/run-<n>
    ```
 
+   `<n>` is the first number without a directory: relaunching a ticket keeps its earlier traces.
    It applies the ticket budget, the agent identity and the trace (`run-agent.sh --help`).
 4. **When a session ends:** read `<out>/result.json` (`result`), `<out>/last-message.txt` (the
    session's report) and `<out>/trace.json`. Verify on GitHub that
@@ -100,7 +101,8 @@ Start the next group only when every ticket of the current one is merged or bloc
    - Description, in English: `Closes <STORY-ID>` and one `Closes` line per delivered ticket; a
      table of tickets (id, pull request, merge commit, assumptions count, result); every assumption
      of every ticket, grouped by ticket; blocked tickets with their question; screenshots to
-     review; the traces' total cost, tokens and duration, and the tokens of each ticket session.
+     review; the traces' total cost, tokens and duration, and the tokens of each ticket session
+     (every `run-<n>`).
 4. Move the story to `inReview`, with a comment linking the pull request.
 5. Run {{INVOKE:ci}} and {{INVOKE:coderabbit}} on it as `/implement` Step 6 (standalone mode)
    describes. Their commits go on the story branch with `Refs <STORY-ID>`. Never merge.
