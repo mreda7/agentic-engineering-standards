@@ -27,5 +27,6 @@ pushed. Nothing restarts automatically with a larger budget.
 
 ## Loop limits inside skills
 
-Skills keep their own round limits, which are budgets too: `/review` 3 rounds, `/ci` 3 rounds,
-`/coderabbit` 5 rounds. Reaching one ends the loop with a report, as each skill describes.
+Skills keep their own round limits, which are budgets too: `/ci` 3 rounds, `/coderabbit` 5 rounds.
+`/review` has no fixed maximum: from review 3 on, it continues only while a blocking finding remains
+and its fixes make progress. Reaching a limit ends the loop with a report, as each skill describes.
