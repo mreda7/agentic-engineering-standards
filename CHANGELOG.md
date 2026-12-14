@@ -6,6 +6,20 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 - `run-agent.sh`, `trace.sh`: the trace splits the tokens by type (`tokens_input`,
   `tokens_cache_read`, `tokens_cache_write`, `tokens_output`); `tokens` stays their total.
+- Skill `review`: severity decides from the first round (it did from the third). Only a blocking or
+  must-fix finding starts another round; a suggestion alone goes under **Not fixed**.
+- Skill `review`: end-to-end tests run in parallel with the reviewers; a failure is a blocking finding.
+  `implement` no longer runs them before the review, nor repeats commands already green on its head.
+- Skill `review`: for a small screen change, `ui-reviewer` applies both `ui.md` and `ux.md`. Security
+  always keeps its own reviewer.
+- Skill `implement`: CI fixes and CodeRabbit run in a fresh headless session (new budget kind
+  `delivery`: add it to the project's `agentic.config.json`, or the launcher's defaults apply). In
+  story mode a green CI starts no session. Commits that session pushes are reviewed before the merge.
+- New subagent `screen-checker`: looks at screens for `implement`, so that page trees and screenshots
+  stay out of the main session.
+- New script `quiet.sh` and rule `delivery.md` § Command output: one line on success, the end of the
+  output on failure. `ci.sh failed-log` prints 80 lines per job by default (was 150).
+- `run-agent.sh`: a run started by another run ends 5 minutes before it at the latest.
 
 ## 0.3.0 - 2026-12-13
 

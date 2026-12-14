@@ -104,8 +104,8 @@ Start the next group only when every ticket of the current one is merged or bloc
      `<!-- agentic-trace -->` comments of its pull request (sessions of an earlier run). A session
      without a record cannot be counted: say that the total is partial.
 4. Move the story to `inReview`, with a comment linking the pull request.
-5. Run `$ci` and `$coderabbit` on it as `/implement` Step 6 (standalone mode)
-   describes. Their commits go on the story branch with `Refs <STORY-ID>`. Never merge.
+5. Run `$ci` and `$coderabbit` on it in a delivery session, as `/implement` Step 6
+   (points 1 and 2, standalone mode) describes; its record counts in the total of the story. Their commits go on the story branch with `Refs <STORY-ID>`. Never merge.
 
 ## Step 5: Report
 

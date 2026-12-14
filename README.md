@@ -47,7 +47,8 @@ Details: [standards/delivery.md](standards/delivery.md).
 | `plan-prd`        | Reviews your PRD and app screens, writes the final PRD, stops for your validation, then plans it in Linear |
 
 Reviewers (read-only subagents): `prd-reviewer`, `spec-reviewer`, `code-reviewer`, `security-reviewer`,
-`ui-reviewer`, `ux-reviewer`, and `checklist-reviewer` for a project's own checklists.
+`ui-reviewer`, `ux-reviewer`, and `checklist-reviewer` for a project's own checklists. `screen-checker`
+is not a reviewer: it looks at screens for `implement` and returns a summary.
 
 ## Use it in a project
 

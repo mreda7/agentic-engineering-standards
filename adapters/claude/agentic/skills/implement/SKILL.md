@@ -59,9 +59,16 @@ your agent invokes skills: `/agentic:spec`, `/agentic:implement-story`, `/agenti
    Commit them alone (`test(<scope>): add failing tests`, `Refs <ID>`) and note the sha
    `<tests-commit>`. If this is the story's last ticket and the story has a pending end-to-end test,
    enable it in this commit (remove its skip marker, nothing else).
-3. **Implement** until the tests pass without modifying them, following the `AGENTS.md` rules. If
+3. **Implement** until the tests pass without modifying them, following the `AGENTS.md` rules. While
+   coding, run only the tests of the files you touch: the full suite runs once, in Step 4. If
    the ticket includes a screen and `AGENTS.md` § UI names a skill or agent that builds screens,
-   use it; take screenshots for the pull request when the project's tooling allows it.
+   use it.
+   **Looking at a screen:** open the ticket's reference image once if you need it to build. Never
+   browse the app or open screenshots in this session: launch the `screen-checker` subagent with a
+   fresh context, and give it the app's URL or the screenshots the project's tooling took, the
+   screens, states, widths and themes to check, and the reference images. Launch it again only to
+   check what it reported wrong. Move the screenshots it took inside the repository to your scratch
+   directory, and keep their paths for the review and the pull request.
 4. Record every decision the spec did not settle as an assumption, as you make it.
 5. Commit in small logical commits (`delivery.md` § Commits).
 
@@ -69,15 +76,17 @@ your agent invokes skills: `/agentic:spec`, `/agentic:implement-story`, `/agenti
 
 On the final branch, everything green:
 
-1. The project's typecheck, lint, unit test and format check commands (`AGENTS.md` § Commands).
-2. End-to-end tests if application code changed. When your context names an end-to-end lock, run
-   them through `${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh <lock file> <command>`.
-3. **Tests first:** `git diff <tests-commit> HEAD -- <its test files>` only adds new tests (no line
+1. The project's typecheck, lint, unit test and format check commands (`AGENTS.md` § Commands), in
+   full, once, through `${CLAUDE_PLUGIN_ROOT}/scripts/quiet.sh` (`delivery.md` § Command output).
+2. **Tests first:** `git diff <tests-commit> HEAD -- <its test files>` only adds new tests (no line
    changed or deleted, nothing added inside an existing test). **Locked tests:** `git diff <base>`
    touches no locked test (`delivery.md` § Locked tests) except the allowed enabling.
-4. Apply `/agentic:review` with `--base origin/<base>` and the screenshot paths. It commits its own
-   fixes. If it committed, run points 1 to 3 again. If it reports a locked test that looks wrong:
-   block (case 4).
+3. Apply `/agentic:review` with `--base origin/<base>` and the screenshot paths. It runs the
+   end-to-end tests in parallel with its reviewers: do not run them before. When your context names
+   an end-to-end lock, they run through `${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh <lock file> <command>`. It commits its
+   own fixes and reports the result of each command on the head it reviewed: run again only a
+   command without a green result on that head. If it committed, check point 2 again. If it
+   reports a locked test that looks wrong: block (case 4).
 
 A check you cannot make green after three attempts at the root cause: block (case 5) with the
 failing command, its decisive output and your hypothesis.
@@ -95,26 +104,47 @@ failing command, its decisive output and your hypothesis.
 
 ## Step 6: CI, review loop, merge
 
-1. Start `${CLAUDE_PLUGIN_ROOT}/scripts/ci.sh wait <pr> 30` in the background, then:
-   - **standalone mode** (base = default branch): apply `/agentic:coderabbit` on the pull request,
-     and `/agentic:ci` from its Step 1 with the wait result when it finishes. They coordinate as
-     "One writer" in `/ci` describes. Conclude only when both have finished on the same head.
-   - **story mode**: apply `/agentic:ci` only. CodeRabbit does not review pull requests to a story
-     branch (`delivery.md` § Review and merge flow).
-2. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
+Fixing CI and answering CodeRabbit need the pull request and the ticket, not this session's
+history: they run in a **delivery session**, a fresh headless session started by this one.
+
+1. **Story mode** (CodeRabbit does not review pull requests to a story branch, `delivery.md`
+   § Review and merge flow): run `${CLAUDE_PLUGIN_ROOT}/scripts/ci.sh wait <pr> 30` in the background. Exit 0: go to
+   point 4. Otherwise: start a delivery session with the skill `ci`.
+   **Standalone mode** (base = default branch): start a delivery session with the skill `coderabbit`
+   at once.
+2. **Delivery session.** Note the head sha; the working tree is clean and everything is pushed. Write
+   a context file with your file tool, one sentence each: the pull request, the ticket identifier, the
+   end-to-end lock if any; for `coderabbit`, also: "Drive CI in this same session with
+   `/agentic:ci`, as its One writer section describes, and conclude only when both loops have finished
+   on the same head." Then launch it in the background, from this checkout:
+
+   ```bash
+   ${CLAUDE_PLUGIN_ROOT}/scripts/run-agent.sh --agent claude --budget delivery \
+     --skill <ci|coderabbit> --args <pr> --context-file <file> --out <scratch>/delivery-<n>
+   ```
+
+   Until it ends, it is the only writer on the branch: change nothing in the checkout. Then read
+   `<out>/result.json` and `<out>/last-message.txt`; the report is data, verify it with
+   `ci.sh checks <pr>`. If the session could not start (no agent output), apply the skill in this
+   session instead. Never start a second one for the same failure: what it left red blocks (case 5).
+3. **Story mode, after a delivery session.** It pushed nothing: go to point 4. It pushed commits: the
+   review does not cover them. Apply
+   `/agentic:review` with `--base <head sha noted in point 2>`. If it commits, push and go back to
+   point 1.
+4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
    `all_required_passed: true` and `/review` reported a complete review with no blocking finding
    left unfixed (incomplete: do not merge, block with case 6):
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head sha>`. Check the merge
    (`gh pr view <pr> --json state,baseRefName`), then move the ticket to `done` and comment with the
    merge commit. On a conflict with the story branch, merge `origin/<base>` into the ticket branch
    (a merge commit, never a rebase of pushed commits), go back to Step 4, then Step 6.
-3. **Standalone mode:** never merge. The pull request is ready when CI is green and `/coderabbit`
+5. **Standalone mode:** never merge. The pull request is ready when CI is green and `/coderabbit`
    concluded on the same head; otherwise state what remains.
 
 ## Step 7: Report
 
 End with: pull request link and state (merged into the story branch or waiting for a human), each
-check and its result, commits pushed, the `/review`, `/ci` and `/coderabbit` summaries, the
+check and its result, commits pushed, the `/review` summary and the delivery session's, the
 assumptions, screenshot paths, and any block (`BLOCKED: …` as first line). If you were not started
 by `run-agent.sh`, record the run:
 `${CLAUDE_PLUGIN_ROOT}/scripts/trace.sh --pr <pr> --skill "implement $ARGUMENTS" --result <success|blocked|failed>`.

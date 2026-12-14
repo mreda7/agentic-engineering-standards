@@ -3,7 +3,7 @@
 # identity.md, traceability.md). The agent cannot ask questions: there is nobody to answer.
 #
 # Usage:
-#   run-agent.sh --agent <claude|codex> --budget <spec|ticket|story> --skill <name>
+#   run-agent.sh --agent <claude|codex> --budget <spec|ticket|story|delivery> --skill <name>
 #                [--args "<arguments>"] [--context-file <file>] [--out <dir>] [--workdir <dir>]
 #
 # Writes to <out> (default: a new temporary directory, printed on stderr):
@@ -19,7 +19,8 @@
 #   AGENTIC_PR_FILE       set by this script for the agent: a skill may write its pull request number
 #                         there; without it, the trace goes to the pull request of <workdir>'s branch.
 #                         `none`: the run has no pull request, the trace is not posted
-#   AGENTIC_DEADLINE      set by this script for the agent: Unix time at which the watchdog stops the run
+#   AGENTIC_DEADLINE      set by this script for the agent: Unix time at which the watchdog stops the run.
+#                         Already set (run started by another run): the earlier limit applies
 #   AGENTIC_CODEX_ARGS    extra arguments for `codex exec` (for example sandbox settings)
 set -uo pipefail
 
@@ -82,7 +83,13 @@ rm -f "$AGENTIC_PR_FILE"
 run_id=$(uuidgen 2>/dev/null | tr 'A-Z' 'a-z' || date +%s)
 started_at=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 start=$(date +%s)
-export AGENTIC_DEADLINE=$((start + max_minutes * 60))
+deadline=$((start + max_minutes * 60))
+# Started by another run: end before it does, so that it can still report.
+parent_deadline="${AGENTIC_DEADLINE:-}"
+if [[ "$parent_deadline" =~ ^[0-9]+$ ]] && ((parent_deadline - 300 < deadline)); then
+  deadline=$((parent_deadline - 300))
+fi
+export AGENTIC_DEADLINE="$deadline"
 
 if [[ "$agent" == claude ]]; then
   prompt="/agentic:$skill${args:+ $args}"
@@ -123,8 +130,7 @@ codex_types() {
 }
 while kill -0 "$pid" 2>/dev/null; do
   sleep 5
-  elapsed=$(($(date +%s) - start))
-  if ((elapsed > max_minutes * 60)); then killed="time"; fi
+  if (($(date +%s) > deadline)); then killed="time"; fi
   if [[ "$agent" == codex && -z "$killed" ]] && (($(tokens_of) > max_tokens)); then killed="tokens"; fi
   if [[ -n "$killed" ]]; then
     echo "run-agent.sh: budget exhausted ($killed), stopping the run" >&2

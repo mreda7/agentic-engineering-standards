@@ -6,7 +6,8 @@ there is still something to save.
 
 ## Where the limits come from
 
-`agentic.config.json` § `budgets` holds one budget per kind of run: `spec`, `ticket`, `story`.
+`agentic.config.json` § `budgets` holds one budget per kind of run: `spec`, `ticket`, `story`,
+`delivery` (the CI and CodeRabbit loops `/implement` starts in their own session).
 `scripts/run-agent.sh --budget <kind>` applies it. Starting values are in
 `templates/agentic.config.json`; tune them from the traces (`traceability.md`).
 
@@ -37,11 +38,15 @@ pushed. Nothing restarts automatically with a larger budget.
 ## Loop limits inside skills
 
 Skills keep their own round limits, which are budgets too: `/ci` 3 rounds, `/coderabbit` 5 rounds.
-`/review` has no fixed maximum: from review 3 on, it continues only while a blocking or must-fix
-finding remains and its fixes make progress. Reaching a limit ends the loop with a report, as each
-skill describes.
+`/review` has no fixed maximum: it starts another round only for a blocking or must-fix
+finding, and only while its fixes make progress. Reaching a limit ends the loop with a report, as
+each skill describes.
 
 `run-agent.sh` gives the agent its time limit in `AGENTIC_DEADLINE` (Unix time, in seconds), so that
 a loop can end and report before the watchdog stops the run. `/review` starts no fix when less than
 30 minutes remain, and stops waiting for its reviewers when less than 10 remain. The agent cannot see the other limits coming (turns, cost, tokens): reaching
 one still ends the run without a report. Interactive runs have no deadline.
+
+A session started by another one (a ticket of a story, a delivery session) has its own turns, cost and
+trace, but not more time: `run-agent.sh` ends it at least 5 minutes before the deadline of the session
+that started it, which can then report.

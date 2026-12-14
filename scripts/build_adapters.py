@@ -24,7 +24,7 @@ ROLE_TOOLS = {"read-only", "read-only+browser"}
 ROLE_MODELS = {"strong": "opus", "standard": "sonnet"}
 # Scripts shipped with the adapters (build and check tooling stays in this repository).
 SHIPPED_SCRIPTS = [
-    "ci.sh", "coderabbit.sh", "lock.sh", "guard.sh", "trace.sh", "run-agent.sh", "gh-app-token.sh",
+    "ci.sh", "coderabbit.sh", "lock.sh", "quiet.sh", "guard.sh", "trace.sh", "run-agent.sh", "gh-app-token.sh",
 ]
 PLAYWRIGHT_MCP = "@playwright/mcp@0.0.86"
 

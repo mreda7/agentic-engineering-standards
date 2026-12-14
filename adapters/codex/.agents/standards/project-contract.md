@@ -42,6 +42,7 @@ Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` an
   "budgets": {
     "spec": { "maxTurns": 60, "maxUsd": 8, "maxMinutes": 30, "maxTokens": 2000000 },
     "ticket": { "maxTurns": 200, "maxUsd": 30, "maxMinutes": 120, "maxTokens": 8000000 },
+    "delivery": { "maxTurns": 100, "maxUsd": 10, "maxMinutes": 90, "maxTokens": 4000000 },
     "story": { "maxTurns": 150, "maxUsd": 20, "maxMinutes": 600, "maxTokens": 4000000 }
   },
   "migrations": {
@@ -56,7 +57,8 @@ Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` an
 - `reviewChecklists`: optional directory of project checklists (`review-*.md`), added to the
   standard ones (`review/`). Each checklist states in its first paragraph which files trigger it.
 - `budgets`: see `budgets.md`. The story budget covers the orchestrator only; each ticket session
-  it starts gets the ticket budget.
+  it starts gets the ticket budget. `delivery` covers the session in which `/implement` runs CI and
+  CodeRabbit; a kind that is missing gets the defaults of `run-agent.sh`.
 - `migrations`: used by the CI template to require human approval of destructive migrations
   (`guardrails.md`).
 
