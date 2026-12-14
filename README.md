@@ -74,7 +74,7 @@ git clone https://github.com/mreda7/agentic-engineering-standards ~/dev/agentic-
 **CI review** (optional, Claude Code only): `init-project.sh <project-dir> --ci-review` also places
 `.github/workflows/agentic-review.yml`, an independent code reviewer for ticket pull requests
 ([standards/delivery.md](standards/delivery.md) § CI review). Add the repository secrets
-`LINEAR_API_KEY`, and `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`). To
+`LINEAR_API_KEY` (restricted to the Read permission and to the project's team), and `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`). To
 turn it off, delete the workflow on the default branch.
 
 The skill and the workflow come with `v0.5.0`. Before that tag exists, replace two refs in the project

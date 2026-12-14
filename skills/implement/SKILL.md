@@ -120,24 +120,29 @@ Fixing CI and answering CodeRabbit need the pull request and the ticket, not thi
 history: they run in a **delivery session**, a fresh headless session started by this one.
 
 **CI review** (`delivery.md` § CI review), only when the project has it: answering it needs this
-session's history, so {{INVOKE:ci-review}} runs here, where the points below say so.
+session's history, so {{INVOKE:ci-review}} runs here, where the points below say "answer the CI review":
+
+- note the head sha, then apply {{INVOKE:ci-review}};
+- if it pushed commits, the `/review` report does not cover them: apply the **incremental review**,
+  {{INVOKE:review}} with `--base origin/<base> --since <that sha> --without code`, and push what it
+  commits. If it committed, answer the CI review again, on the new head.
+
+Any incremental review that reports a locked test that looks wrong: block (case 4) before going on.
 
 1. **Story mode** (CodeRabbit does not review pull requests to a story branch, `delivery.md`
    § Review and merge flow): run `{{SCRIPTS_DIR}}/ci.sh wait <pr> <minutes>` in the background, with 30
    minutes, or fewer so that it ends 10 minutes before `AGENTIC_DEADLINE` when that is set:
-   - exit 0: with the CI review, note the head sha and apply {{INVOKE:ci-review}}. If it pushed commits,
-     the `/review` report does not cover them: apply {{INVOKE:review}} with `--base origin/<base>
-     --since <that sha> --without code`, push what it commits, and start this point again. Otherwise
-     go to point 4;
+   - exit 0: with the CI review, answer it; if that pushed commits, start this point again. Then go to
+     point 4;
    - exit 3 (a check failed): start a delivery session with the skill `ci`;
    - exit 8 (checks still pending): with a deadline, wait again until those last 10 minutes, then
      block (case 6). Without one (interactive run), wait once more, then go to Step 7 without merging
      and list the pending checks;
    - exit 1 (checks cannot be read): retry once, then block (case 5).
 
-   **Standalone mode** (base = default branch): with the CI review, apply {{INVOKE:ci-review}} first. Then
-   start a delivery session with the skill `coderabbit`. If that session pushed commits, apply
-   {{INVOKE:ci-review}} again; if this pushed too, start one last `coderabbit` session.
+   **Standalone mode** (base = default branch): with the CI review, answer it first. Then
+   start a delivery session with the skill `coderabbit`. If that session pushed commits, answer the CI
+   review again; if this pushed too, start one last `coderabbit` session.
 2. **Delivery session.** Note the head sha; the working tree is clean and everything is pushed. Write
    a context file with your file tool, one sentence each: the pull request, the ticket identifier, the
    end-to-end lock if any; for `coderabbit`, also: "Drive CI in this same session with

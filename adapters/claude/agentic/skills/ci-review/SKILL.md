@@ -30,7 +30,8 @@ Be on the pull request's branch, up to date, with a clean tree. Run
 - **Exit 3:** not clean → Step 2. If `open` is empty, `workflow_changed` is the reason: a human
   must look at the workflows. Into a story branch: block (case 2). Into the default branch, a human
   merges anyway: Step 3, and say it in the report.
-- **Exit 4:** the review did not complete. Read why (`ci.sh failed-log <check.run_id>`), run
+- **Exit 4:** the review did not complete, or the target branch changed since. Read why
+  (`ci.sh failed-log <check.run_id>`, if the check failed), run
   `ci-review.sh rerun <pr>` once for the whole loop, and wait again. Second time: block (case 5; case 1
   if a secret is missing).
 - **Exit 8:** no review in time. A conflict with the base keeps the workflow from starting: merge the

@@ -45,9 +45,11 @@ and standalone pull request, in CI.
 - **Merge:** besides its other checks, a pull request needs a review complete on its head, with no
   blocking or must-fix finding open. A review that did not complete is never a pass, and a branch that
   changes anything in `.github/workflows/` or `.github/actions/` needs a human.
+  Changing the target branch of the pull request makes its review incomplete: run it again.
 - **Trust:** a branch runs its own version of the workflows, with their secrets, and every workflow
   writes as `github-actions[bot]`. So the agent's GitHub App never gets the Workflows permission
-  (`identity.md`), and no workflow that runs the code of a branch gets `pull-requests: write`.
+  (`identity.md`), and no workflow that runs the code of a branch gets `pull-requests: write`. The branch name chooses
+  the ticket that the reviewer reads, only in the team of `agentic.config.json` at the base.
 
 ## Definition of Ready
 

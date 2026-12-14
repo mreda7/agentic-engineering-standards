@@ -1,7 +1,8 @@
 # Independent review of ticket pull requests, from agentic-engineering-standards
 # (templates/github/workflows/agentic-review.yml, standards/delivery.md § CI review).
 #
-# Secrets: LINEAR_API_KEY (read-only is enough), and ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.
+# Secrets: LINEAR_API_KEY (restrict it to the Read permission and to the project's team: what the
+# reviewer reads can appear on the pull request), and ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN.
 # The final pull request of a story is skipped: CodeRabbit and a human review it. So are drafts.
 name: Agentic review
 
