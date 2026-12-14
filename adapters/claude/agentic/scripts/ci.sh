@@ -9,6 +9,7 @@
 #                                           exit 0: all passed, 3: at least one failed or
 #                                           was cancelled, 8: timeout
 #   ci.sh failed-log <run_id> [lines]       tail of the failed steps of a run, per job
+#                                           (default: 80 lines)
 #   ci.sh rerun      <run_id>               rerun the failed jobs of a run (infra errors only)
 #
 # The "CodeRabbit" check is listed by `checks` but ignored by `wait`: /coderabbit owns it.
@@ -144,7 +145,7 @@ case "$cmd" in
     # `gh run view --log-failed` prints "job<TAB>step<TAB>timestamp line". Strip the
     # timestamps and ANSI colours, then keep the last <lines> lines of each failed job:
     # the failing step and its error are at the end.
-    run="$1"; lines="${2:-150}"
+    run="$1"; lines="${2:-80}"
     gh run view "$run" --log-failed |
       sed -E $'s/\x1b\\[[0-9;]*m//g; s/^\xef\xbb\xbf//' |
       jq -R -s --argjson n "$lines" '

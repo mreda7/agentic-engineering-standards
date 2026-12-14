@@ -60,7 +60,7 @@ A verdict is valid only for its head (`head` in the output). If the head changed
 For each entry of `summary.failed`:
 
 1. `${CLAUDE_PLUGIN_ROOT}/scripts/ci.sh failed-log <run_id>`: last lines of each failed job. Ask for more lines
-   (`failed-log <run_id> 400`) when the original error is higher: the last error is often a
+   (`failed-log <run_id> 300`) when the original error is higher: the last error is often a
    consequence.
 2. Find the **root cause**: the first error in execution order, not the final symptom.
 3. Classify it: **infrastructure** (one rerun allowed, then Step 1) or **code or configuration**
@@ -75,7 +75,7 @@ For each entry of `summary.failed`:
    A cause out of scope (failure on the default branch, another feature's flaky test): do not fix
    it; create a Linear issue for it (same team and project as the ticket) and report it.
 2. Verify locally: the project's typecheck, lint and unit tests (`AGENTS.md` § Commands), plus the
-   failed job's command. Everything green before committing.
+   failed job's command, through `${CLAUDE_PLUGIN_ROOT}/scripts/quiet.sh`. Everything green before committing.
 3. **One commit per round**, even for several causes:
    `fix(<scope>): fix failing CI (<job>[, <job>])`, one line per root cause, `Refs <ID>`.
 4. `git push`, once per round, respecting "One writer". Back to Step 1.
