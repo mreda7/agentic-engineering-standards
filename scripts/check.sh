@@ -20,6 +20,10 @@ scripts/coderabbit.sh --self-test
 echo "== CI review"
 scripts/ci-review.sh --self-test
 
+echo "== review inputs, delivery"
+scripts/review-inputs.sh --self-test
+scripts/deliver.sh --self-test
+
 echo "== JSON files"
 find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty
 

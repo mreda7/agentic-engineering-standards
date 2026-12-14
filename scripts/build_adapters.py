@@ -24,7 +24,8 @@ ROLE_TOOLS = {"read-only", "read-only+browser"}
 ROLE_MODELS = {"strong": "opus", "standard": "sonnet"}
 # Scripts shipped with the adapters (build and check tooling stays in this repository).
 SHIPPED_SCRIPTS = [
-    "ci.sh", "ci-review.sh", "coderabbit.sh", "lock.sh", "quiet.sh", "guard.sh", "trace.sh", "run-agent.sh", "gh-app-token.sh",
+    "ci.sh", "ci-review.sh", "review-inputs.sh", "deliver.sh", "coderabbit.sh",
+    "lock.sh", "quiet.sh", "guard.sh", "trace.sh", "run-agent.sh", "gh-app-token.sh",
 ]
 PLAYWRIGHT_MCP = "@playwright/mcp@0.0.86"
 
@@ -62,6 +63,15 @@ def render(text: str, tokens: dict, where: str) -> str:
         return tokens[name]
 
     return TOKEN_RE.sub(sub, text)
+
+
+def write_references(name: str, target: Path, invoke):
+    """Files of skills/<name>/references/, read only when the skill says so. Agents substitute path
+    variables in SKILL.md, not in the files it points to: INVOKE is the only token allowed there."""
+    for md in sorted((ROOT / "skills" / name / "references").glob("*.md")):
+        (target / "references").mkdir(exist_ok=True)
+        text = render(md.read_text(), {"INVOKE": invoke}, f"skills/{name}/references/{md.name}")
+        (target / "references" / md.name).write_text(text)
 
 
 def frontmatter(meta: dict) -> str:
@@ -117,6 +127,7 @@ def build_claude(out: Path, skills, roles, version):
         target = plugin / "skills" / name
         target.mkdir(parents=True)
         (target / "SKILL.md").write_text(frontmatter(meta) + render(body, tokens, f"skills/{name}"))
+        write_references(name, target, tokens["INVOKE"])
     (plugin / "agents").mkdir()
     for name, meta, body in roles:
         agent_meta = {"name": name, "description": meta["description"]}
@@ -187,6 +198,7 @@ def build_codex(out: Path, skills, roles, version):
         # Codex documents only name and description in SKILL.md frontmatter.
         codex_meta = {"name": meta["name"], "description": meta["description"]}
         (target / "SKILL.md").write_text(frontmatter(codex_meta) + render(body, tokens, f"skills/{name}"))
+        write_references(name, target, tokens["INVOKE"])
     copy_shared(agents_dir, version)
     (agents_dir / "VERSION").write_text(version + "\n")
     role_tokens = {

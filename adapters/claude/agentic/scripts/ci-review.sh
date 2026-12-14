@@ -111,12 +111,11 @@ fetch_ticket() {
 }
 
 prepare() {
-  local pr="$1" repo="$2" dir="$3" meta head base branch cfg prefix team id since rounds findings f sha files
-  mkdir -p "$dir/base-rules"; dir=$(cd "$dir" && pwd); repo=$(cd "$repo" && pwd)
+  local pr="$1" repo="$2" dir="$3" meta base branch cfg prefix team id since rounds findings inputs
+  mkdir -p "$dir"; dir=$(cd "$dir" && pwd); repo=$(cd "$repo" && pwd)
   meta=$(gh api "repos/{owner}/{repo}/pulls/$pr")
   branch=$(jq -r .head.ref <<<"$meta")
-  head=$(git -C "$repo" rev-parse HEAD)
-  base=$(git -C "$repo" merge-base "origin/$(jq -r .base.ref <<<"$meta")" "$head")
+  base=$(git -C "$repo" merge-base "origin/$(jq -r .base.ref <<<"$meta")" HEAD)
 
   # Settings as they are at the base: a branch cannot relax its own review.
   cfg=$(git -C "$repo" show "$base:agentic.config.json" 2>/dev/null || echo '{}')
@@ -135,40 +134,18 @@ prepare() {
     echo "This pull request has no ticket. Items that need one are unverified points." >"$dir/ticket.md"
   fi
 
-  git -C "$repo" -c core.quotePath=false diff "$base" "$head" >"$dir/full.patch"
-  set -- . ':(exclude,glob)**/package-lock.json' ':(exclude,glob)**/pnpm-lock.yaml' \
-    ':(exclude,glob)**/yarn.lock' ':(exclude,glob)**/bun.lock' ':(exclude,glob)**/*.lock' ':(exclude,glob)**/go.sum'
-  git -C "$repo" diff "$base" "$head" -- "$@" >"$dir/diff.patch"
-
   findings=$(list "$pr/comments?per_page=100" | findings_of)
   jq '[.[] | select(.open)]' <<<"$findings" >"$dir/open.json"
   rounds=$(list "$pr/reviews?per_page=100" | rounds_of)
   since=$(jq -r 'last | .commit // ""' <<<"$rounds")
-  if [[ -n "$since" ]] && git -C "$repo" merge-base --is-ancestor "$since" "$head" 2>/dev/null; then
-    git -C "$repo" diff "$since" "$head" -- "$@" >"$dir/since.patch"
-  else
-    since=""
-  fi
+  # Rewritten history: the last reviewed commit is gone, so the whole diff is new.
+  git -C "$repo" merge-base --is-ancestor "${since:-none}" HEAD 2>/dev/null || since=""
+  inputs=$("$here/review-inputs.sh" "$dir" "$base" --repo "$repo" ${since:+--since "$since"})
 
-  # Rule files that the branch changes, as they are at the base: that version applies.
-  git -C "$repo" -c core.quotePath=false diff --no-renames --name-only "$base" "$head" |
-    grep -E '(^|/)(AGENTS|CLAUDE)\.md$|(^|/)review-[^/]*\.md$' | while IFS= read -r f; do
-      git -C "$repo" cat-file -e "$base:$f" 2>/dev/null || continue
-      mkdir -p "$dir/base-rules/$(dirname "$f")"; git -C "$repo" show "$base:$f" >"$dir/base-rules/$f"
-    done || true
-
-  : >"$dir/tests-first.txt"
-  for sha in $(git -C "$repo" log --reverse --format='%H %s' "$base..$head" | awk '$2 ~ /^test/ && /add failing tests/ {print $1}'); do
-    files=$(git -C "$repo" -c core.quotePath=false diff-tree --no-commit-id --name-only -r "$sha")
-    { echo "### Test files of $sha: commits since, then diff to the head"
-      tr '\n' '\0' <<<"$files" | (cd "$repo" && xargs -0 git log --format='%h %s%n%b' "$sha..$head" --)
-      tr '\n' '\0' <<<"$files" | (cd "$repo" && xargs -0 git diff "$sha" "$head" --); } >>"$dir/tests-first.txt"
-  done
-
-  jq -n --arg head "$head" --arg base "$base" --arg since "$since" --arg repo "$repo" \
+  jq --arg repo "$repo" \
     --argjson round "$(jq 'length + 1' <<<"$rounds")" --argjson cfg "$cfg" \
-    '{head: $head, base: $base, since: $since, repo: $repo, round: $round,
-      budget: ({maxTurns: 80, maxUsd: 5} + ($cfg.budgets.ciReview // {}))}' >"$dir/meta.json"
+    '{head, base, since, repo: $repo, round: $round,
+      budget: ({maxTurns: 80, maxUsd: 5} + ($cfg.budgets.ciReview // {}))}' <<<"$inputs" >"$dir/meta.json"
   write_prompt "$dir"
   echo "skip=false"
 }
@@ -262,7 +239,7 @@ comments_of() {
 post() {
   local pr="$1" dir="$2" head repo comments files c n v open
   head=$(jq -r .head "$dir/meta.json"); repo=$(jq -r .repo "$dir/meta.json")
-  diff_lines <"$dir/full.patch" >"$dir/lines.txt"
+  diff_lines <"$dir/diff.patch" >"$dir/lines.txt"
   files=$(git -C "$repo" -c core.quotePath=false diff --name-only "$(jq -r .base "$dir/meta.json")" "$head" | jq -R . | jq -s .)
   comments=$(comments_of "$dir/result.json" "$dir/lines.txt" "$files")
   n=$(jq length <<<"$comments")
@@ -381,6 +358,32 @@ self_test() {
   check "mention" "$(jq '[.[] | select(.body | contains("@bot"))] | length' <<<"$s")" 0
   check "unreadable inputs" "$(echo '{"permission_denials": [{"tool_input": {"file_path": "/s/review/code.md"}},
     {"tool_input": {"file_path": "/etc/hosts"}}, {"tool_input": {"pattern": "x"}}]}' | unreadable /s /i)" /s/review/code.md
+
+  # prepare, on a real repository; GitHub is a function. The branch has no ticket: no call to Linear.
+  (
+    mkdir "$tmp/repo"; cd "$tmp/repo"; git init -q -b main
+    commit() { git add -A; git -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -qm "$1"; }
+    echo '{"budgets": {"ciReview": {"maxUsd": 2}}}' >agentic.config.json; echo a >a.ts; commit init
+    git update-ref refs/remotes/origin/main HEAD; echo b >a.ts; commit one; echo c >b.ts; commit two
+  )
+  local from=fix reviewed=""
+  write_prompt() { :; }  # needs the generated role, which the sources do not have
+  gh() {
+    case "$*" in
+      *comments*) echo '[]' ;;
+      *reviews*) [[ -z "$reviewed" ]] && echo '[]' || jq -n --arg c "$reviewed" '[{user: {login: "github-actions[bot]"},
+        body: "<!-- agentic-review complete -->", commit_id: $c, submitted_at: "1"}]' ;;
+      *) jq -n --arg b "$from" '{head: {ref: $b}, base: {ref: "main"}}' ;;
+    esac
+  }
+  check "prepare" "$(prepare 1 "$tmp/repo" "$tmp/in")" "skip=false"
+  check "first round" "$(jq -c '[.round, .since, .budget.maxUsd, .budget.maxTurns]' "$tmp/in/meta.json")" '[1,"",2,80]'
+  reviewed=$(git -C "$tmp/repo" rev-parse HEAD~1); prepare 1 "$tmp/repo" "$tmp/in" >/dev/null
+  check "second round" "$(jq -c '[.round, .since]' "$tmp/in/meta.json")$(grep -c '^diff' "$tmp/in/since.patch")" "[2,\"$reviewed\"]1"
+  reviewed=0123456789012345678901234567890123456789; prepare 1 "$tmp/repo" "$tmp/in" >/dev/null
+  check "rewritten history" "$(jq -c '[.round, .since]' "$tmp/in/meta.json")" '[2,""]'
+  from=story/abc-1-x
+  check "story pull request" "$(prepare 1 "$tmp/repo" "$tmp/in" 2>/dev/null)" "skip=true"
   rm -rf "$tmp"
   (( fails == 0 )) || { echo "ci-review self-test: $fails failure(s)"; exit 1; }
   echo "ci-review self-test: all cases pass"
