@@ -100,6 +100,7 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
 ## Change the standards
 
 1. Edit `standards/`, `skills/`, `roles/`, `scripts/` or `templates/`.
+   A `SKILL.md` has 1300 words at most, so that a human can review it (`scripts/check.sh` enforces it).
 2. `scripts/build_adapters.py` to regenerate `adapters/`, then `scripts/check.sh`.
 3. Pull request with both the sources and the regenerated adapters; CI fails if they differ.
 4. After merge: bump `VERSION`, add a `CHANGELOG.md` entry, tag `vX.Y.Z`. Projects move to the new

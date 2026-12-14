@@ -24,6 +24,7 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 - Skills `implement`, `review` and `coderabbit` are shorter, with the same rules. Rare cases are in
   `references/`, read only when they happen. New scripts: `deliver.sh` (wait for CI, delivery session,
   merge conditions) and `review-inputs.sh` (inputs of a review, shared with the CI review).
+- `check.sh` limits the size of the skills: 1300 words for a `SKILL.md`, 500 for a file of `references/`.
 
 ## 0.4.0 - 2026-12-14
 
