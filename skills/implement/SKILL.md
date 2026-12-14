@@ -119,15 +119,18 @@ failing command, its decisive output and your hypothesis.
 Fixing CI and answering CodeRabbit need the pull request and the ticket, not this session's
 history: they run in a **delivery session**, a fresh headless session started by this one.
 
+**Incremental review:** commits pushed after `/review` are not covered by its report. Apply
+{{INVOKE:review}} with `--base origin/<base> --since <reviewed head of the last complete review>` (and
+`--without code` with the CI review), and push what it commits. Never start from a later commit: the
+range of an incomplete review would stay unreviewed. No complete review yet: leave out `--since`. If it
+reports a locked test that looks wrong: block (case 4) before going on.
+
 **CI review** (`delivery.md` § CI review), only when the project has it: answering it needs this
 session's history, so {{INVOKE:ci-review}} runs here, where the points below say "answer the CI review":
 
-- note the head sha, then apply {{INVOKE:ci-review}};
-- if it pushed commits, the `/review` report does not cover them: apply the **incremental review**,
-  {{INVOKE:review}} with `--base origin/<base> --since <that sha> --without code`, and push what it
-  commits. If it committed, answer the CI review again, on the new head.
-
-Any incremental review that reports a locked test that looks wrong: block (case 4) before going on.
+- apply {{INVOKE:ci-review}};
+- if it pushed commits, apply the incremental review. If that one committed, answer the CI review
+  again, on the new head.
 
 1. **Story mode** (CodeRabbit does not review pull requests to a story branch, `delivery.md`
    § Review and merge flow): run `{{SCRIPTS_DIR}}/ci.sh wait <pr> <minutes>` in the background, with 30
@@ -162,22 +165,21 @@ Any incremental review that reports a locked test that looks wrong: block (case 
    `budget_exhausted` is never that case, even without output: block (case 6). Never start a second
    session for the same failure: what is still red after the rounds of `/ci` blocks
    (case 6: they are a budget, `budgets.md` § Loop limits inside skills).
-3. **After a delivery session.** If it pushed commits, the review does not cover them: apply
-   {{INVOKE:review}} with `--base origin/<base> --since <head sha noted in point 2>` (and `--without code`
-   with the CI review), and push what it commits. Then:
+3. **After a delivery session.** If it pushed commits, apply the incremental review. Then:
    - story mode: in every case, go back to point 1. A new failure gets its own delivery session, the
      same failure blocks (point 2);
    - standalone mode: if the session pushed commits, answer the CI review, when the project has it.
 4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
-   `all_required_passed: true` and `/review` reported a complete review with no blocking finding
-   left unfixed, and, with the CI review, `ci-review.sh state <pr>` gives `clean_on_head: true` (otherwise do not merge: block with case 2 if `workflow_changed` is the only reason, else case 6):
+   `all_required_passed: true` and the last `/review` is complete, up to this head, with no
+   blocking finding left unfixed, and, with the CI review, `ci-review.sh state <pr>` gives `clean_on_head: true` (otherwise do not merge: block with case 2 if `workflow_changed` is the only reason, else case 6):
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head sha>`. Check the merge
    (`gh pr view <pr> --json state,baseRefName`), then move the ticket to `done` and comment with the
    merge commit. On a conflict with the story branch, merge `origin/<base>` into the ticket branch
    (a merge commit, never a rebase of pushed commits), go back to Step 4, then Step 6.
 5. **Standalone mode:** never merge. The pull request is ready when CI is green, the last `/review`,
-   incremental ones included, is complete with no blocking finding left unfixed, `/coderabbit` concluded
-   and, with the CI review, `clean_on_head` is true, all on the same head; otherwise state what remains.
+   incremental ones included, is complete, up to this head, with no blocking finding left unfixed,
+   `/coderabbit` concluded and, with the CI review, `clean_on_head` is true, all on the same head;
+   otherwise state what remains.
 
 ## Step 7: Report
 
