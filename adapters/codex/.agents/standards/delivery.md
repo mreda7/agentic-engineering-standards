@@ -28,7 +28,8 @@ branch are reviewed by `/review` (independent reviewer agents) and CI only.
 
 ## CI review
 
-Optional, per project: it is on when the repository has `.github/workflows/agentic-review.yml`. A
+Optional, per project: it is on when the base of the pull request has
+`.github/workflows/agentic-review.yml`: a branch that deletes the file does not turn it off. A
 reviewer that has seen neither the session nor the description of its author then reviews each ticket
 and standalone pull request, in CI.
 
@@ -43,7 +44,10 @@ and standalone pull request, in CI.
   defects in the new commits. 3 rounds of fixes at most, then a human decides.
 - **Merge:** besides its other checks, a pull request needs a review complete on its head, with no
   blocking or must-fix finding open. A review that did not complete is never a pass, and a branch that
-  changes the workflow file needs a human.
+  changes anything in `.github/workflows/` or `.github/actions/` needs a human.
+- **Trust:** a branch runs its own version of the workflows, with their secrets, and every workflow
+  writes as `github-actions[bot]`. So the agent's GitHub App never gets the Workflows permission
+  (`identity.md`), and no workflow that runs the code of a branch gets `pull-requests: write`.
 
 ## Definition of Ready
 

@@ -125,8 +125,10 @@ session's history, so `/agentic:ci-review` runs here, where the points below say
 1. **Story mode** (CodeRabbit does not review pull requests to a story branch, `delivery.md`
    § Review and merge flow): run `${CLAUDE_PLUGIN_ROOT}/scripts/ci.sh wait <pr> <minutes>` in the background, with 30
    minutes, or fewer so that it ends 10 minutes before `AGENTIC_DEADLINE` when that is set:
-   - exit 0: with the CI review, apply `/agentic:ci-review`; if it pushed commits, start this point again.
-     Then go to point 4;
+   - exit 0: with the CI review, note the head sha and apply `/agentic:ci-review`. If it pushed commits,
+     the `/review` report does not cover them: apply `/agentic:review` with `--base origin/<base>
+     --since <that sha> --without code`, push what it commits, and start this point again. Otherwise
+     go to point 4;
    - exit 3 (a check failed): start a delivery session with the skill `ci`;
    - exit 8 (checks still pending): with a deadline, wait again until those last 10 minutes, then
      block (case 6). Without one (interactive run), wait once more, then go to Step 7 without merging
@@ -161,7 +163,7 @@ session's history, so `/agentic:ci-review` runs here, where the points below say
    session, the same failure blocks (point 2).
 4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
    `all_required_passed: true` and `/review` reported a complete review with no blocking finding
-   left unfixed, and, with the CI review, `ci-review.sh state <pr>` gives `clean_on_head: true` (incomplete: do not merge, block with case 6):
+   left unfixed, and, with the CI review, `ci-review.sh state <pr>` gives `clean_on_head: true` (otherwise do not merge: block with case 2 if `workflow_changed` is the only reason, else case 6):
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head sha>`. Check the merge
    (`gh pr view <pr> --json state,baseRefName`), then move the ticket to `done` and comment with the
    merge commit. On a conflict with the story branch, merge `origin/<base>` into the ticket branch

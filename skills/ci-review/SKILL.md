@@ -27,8 +27,9 @@ Be on the pull request's branch, up to date, with a clean tree. Run
 `{{SCRIPTS_DIR}}/ci-review.sh wait <pr> 30` in the background.
 
 - **Exit 0:** clean → Step 3.
-- **Exit 3:** not clean → Step 2. If `open` is empty, `workflow_changed` is the reason: block (case 6),
-  a human must look at the workflow.
+- **Exit 3:** not clean → Step 2. If `open` is empty, `workflow_changed` is the reason: a human
+  must look at the workflows. Into a story branch: block (case 2). Into the default branch, a human
+  merges anyway: Step 3, and say it in the report.
 - **Exit 4:** the review did not complete. Read why (`ci.sh failed-log <check.run_id>`), run
   `ci-review.sh rerun <pr>` once for the whole loop, and wait again. Second time: block (case 5; case 1
   if a secret is missing).
@@ -42,10 +43,11 @@ Be on the pull request's branch, up to date, with a clean tree. Run
    - **Fix:** the claim holds. Fix its root cause, and nothing else.
    - **Dispute:** the claim does not hold. Prepare the proof: `file:line` references, a passing test, or the
      rule that says otherwise. Only once per finding: after a `maintained` verdict, fix it. If the fix
-     would break the ticket or a rule, block (case 6) with both positions: a human decides.
+     would break the ticket or a rule, block (case 3) with both positions: a human decides.
 2. If you fixed something: run the typecheck, lint, unit test and format check commands through
    `{{SCRIPTS_DIR}}/quiet.sh`, everything green, then make **one commit**:
    `fix(<scope>): address CI review (round <n>)`, one line per finding, `Refs <ID>`.
+   A wrong test is corrected in its own commit (`delivery.md` § Tests first).
 3. Answer every open finding before the push, because the push starts the next review:
    `ci-review.sh reply <pr> <id> <file>`, with what changed and the commit's short sha, or the proof.
 4. Push. Nothing to push (disputes only): `ci-review.sh rerun <pr>`. Back to Step 1.

@@ -43,6 +43,8 @@ An agent stops only in these cases. Anything not on this list is decided by an a
      change that loses data);
    - rewriting published history (`git push --force`, rebasing a pushed branch);
    - merging into the default branch, or deploying to production;
+   - with the CI review, merging a branch that changes the repository's workflows (`delivery.md`
+     § CI review);
    - deleting a resource (repository, branch with unmerged work, cloud resource, tracker issue);
    - spending money or sending a message outside the team (email, customer, public post).
 3. **Missing or contradictory input:** the ticket does not exist, or two sources of truth disagree

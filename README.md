@@ -75,10 +75,14 @@ git clone https://github.com/mreda7/agentic-engineering-standards ~/dev/agentic-
 `.github/workflows/agentic-review.yml`, an independent code reviewer for ticket pull requests
 ([standards/delivery.md](standards/delivery.md) § CI review). Add the repository secrets
 `LINEAR_API_KEY`, and `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`). To
-turn it off, delete the workflow.
+turn it off, delete the workflow on the default branch.
 
-The repository is private: each contributor needs read access, and CI jobs that install the plugin
-need a token with read access (`GH_TOKEN`, then `gh auth setup-git`).
+The skill and the workflow come with `v0.5.0`. Before that tag exists, replace two refs in the project
+with the full sha of the same commit of this repository: `ref: v0.5.0` in `agentic-review.yml`, and the
+plugin's `ref` (`v0.4.0`) in `.claude/settings.json` (a sha needs Claude Code 2.1.324 or later).
+
+The repository is public: contributors and CI jobs need no token to read it. From a private copy, they
+need one with read access, also as the `token` of the standards checkout in `agentic-review.yml`.
 
 Headless runs (used by `implement-story`, usable from CI):
 
@@ -110,9 +114,9 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
 
 CI review, checked on 2026-12-14: the Claude Code flags that `ci-review.sh run` uses (`--restricted`
 from the help of version 2.1.346), the install script with a pinned version, the Linear `issue` query
-and key header, and the GitHub comment, reply and re-run documentation. `prepare`, `run`, `post`,
-`reply` and `state` ran for two rounds with the real reviewer on a sample project, with GitHub and
-Linear simulated. Unverified until the pilot: the workflow on GitHub, `wait` and `rerun`, the real
+and key header, the GitHub comment, reply and re-run documentation, and a commit sha as the `ref` of a
+marketplace. `prepare`, `run`, `post`, `reply` and `state` ran for two rounds with the real reviewer on
+a sample project, with GitHub and Linear simulated. Unverified until the pilot: the workflow on GitHub, `wait` and `rerun`, the real
 Linear call, and that `pull-requests: write` is enough to post.
 
 Checked on 2026-12-14: the Claude Code settings `run-agent.sh` passes with `--settings`

@@ -22,7 +22,6 @@
 set -euo pipefail
 
 CHECK="agentic-review"
-WORKFLOW=".github/workflows/agentic-review.yml"
 here=$(cd "$(dirname "$0")" && pwd)
 die() { echo "ci-review.sh: $*" >&2; exit 1; }
 
@@ -55,16 +54,20 @@ rounds_of() {
         | {commit: .commit_id, at: .submitted_at} ] | sort_by(.at)'
 }
 
-# <head> <findings> <rounds> <changed files> -> state
+# <head> <findings> <rounds> <changed files> <latest check on the head, or null> -> state
 state_of() {
-  jq -n --arg head "$1" --argjson f "$2" --argjson r "$3" --argjson files "$4" --arg wf "$WORKFLOW" '
+  jq -n --arg head "$1" --argjson f "$2" --argjson r "$3" --argjson files "$4" --argjson c "$5" '
     ($r | last) as $last
     | {head: $head, reviewed_head: $last.commit, reviewed_at: $last.at, rounds: ($r | length),
        open: [ $f[] | select(.open) ],
        closed: [ $f[] | select(.open | not) | {id, severity, path, line, verdict} ],
-       # A branch that changes the workflow runs its own version of it: a human must look.
-       workflow_changed: ($files | index($wf) != null)}
-    | .clean_on_head = (.reviewed_head == $head and (.open | length) == 0 and (.workflow_changed | not))'
+       # A branch runs its own version of the workflows, and any of them can write as
+       # github-actions[bot]: a human must look.
+       workflow_changed: ($files | any(test("^\\.github/(workflows|actions)/"))),
+       check: $c}
+    # The summary must come from the latest run, not from an earlier one on the same head.
+    | .complete = (.reviewed_head == $head and $c != null and $c.status == "completed" and .reviewed_at >= $c.started_at)
+    | .clean_on_head = (.complete and (.open | length) == 0 and (.workflow_changed | not))'
 }
 
 # Lines of the new version that the diff (stdin) shows: GitHub refuses a comment on any other.
@@ -77,20 +80,27 @@ diff_lines() {
     /^[+ ]/ { print path "\t" n; n++ }'
 }
 
+# Number of a pull request given by number or URL: the REST paths need the number.
+pr_number() {
+  if [[ "$1" =~ ^[0-9]+$ ]]; then echo "$1"; else gh pr view "$1" --json number --jq .number; fi
+}
+
 list() { gh api --paginate "repos/{owner}/{repo}/pulls/$1" | jq -s 'add // []'; }
 
 state() {
-  local head findings rounds files
+  local head findings rounds files check
   head=$(gh pr view "$1" --json headRefOid --jq .headRefOid) || return 1
   findings=$(list "$1/comments?per_page=100" | findings_of) || return 1
   rounds=$(list "$1/reviews?per_page=100" | rounds_of) || return 1
   files=$(list "$1/files?per_page=100" | jq '[.[] | .filename, (.previous_filename // empty)]') || return 1
-  state_of "$head" "$findings" "$rounds" "$files"
+  check=$(check_of "$head") || return 1
+  state_of "$head" "$findings" "$rounds" "$files" "$check"
 }
 
 # Latest run of the check on a commit: {id, status, conclusion, started_at, run_id}, or null.
+# Not with "gh --jq", which prints nothing for null.
 check_of() {
-  gh api "repos/{owner}/{repo}/commits/$1/check-runs?check_name=$CHECK" --jq '
+  gh api "repos/{owner}/{repo}/commits/$1/check-runs?check_name=$CHECK" | jq '
     .check_runs | sort_by(.id) | last
     | if . == null then null else {id, status, conclusion, started_at,
         run_id: (.details_url | capture("/runs/(?<r>[0-9]+)") | .r)} end'
@@ -308,11 +318,10 @@ wait_review() {
       errors=0
       if [[ "$(jq -r '.status // ""' <<<"$c")" == completed ]]; then
         if s=$(state "$pr"); then
-          # A push during the reads: the new head has its own review.
-          if [[ "$(jq -r .head <<<"$s")" == "$head" ]]; then
-            jq --argjson c "$c" '. + {check: $c}' <<<"$s"
-            # The summary must come from this run, not from an earlier one on the same head.
-            jq -e --argjson c "$c" '.reviewed_head == .head and .reviewed_at >= $c.started_at' <<<"$s" >/dev/null || exit 4
+          # A push or a new run during the reads: wait for that review.
+          if [[ "$(jq -r '"\(.head) \(.check.status)"' <<<"$s")" == "$head completed" ]]; then
+            jq . <<<"$s"
+            jq -e .complete <<<"$s" >/dev/null || exit 4
             jq -e .clean_on_head <<<"$s" >/dev/null && exit 0
             exit 3
           fi
@@ -352,7 +361,7 @@ self_test() {
     jq -n --argjson id "$1" --argjson r "$2" --arg u "$3" --arg b "$4" '{id: $id, in_reply_to_id: $r, user: {login: $u},
       body: $b, created_at: "2026-01-01T00:00:\($id)Z", path: "a.ts", line: 1, html_url: "u"}'
   }
-  local bot='github-actions[bot]' mark='<!-- agentic-review finding severity=must-fix -->'
+  local ok='{"status": "completed", "started_at": "2025-12-31"}' bot='github-actions[bot]' mark='<!-- agentic-review finding severity=must-fix -->'
   f=$({ c 10 null "$bot" "$mark x"; c 11 10 dev "Fixed"
         c 20 null "$bot" "$mark x"; c 21 20 dev "Fixed"; c 22 20 "$bot" '<!-- agentic-review verdict=resolved -->'
         c 30 null "$bot" "$mark x"; c 31 30 dev '<!-- agentic-review verdict=resolved -->'
@@ -365,11 +374,17 @@ self_test() {
   s=$(jq -n '[{user: {login: "github-actions[bot]"}, body: "<!-- agentic-review complete -->", commit_id: "h1", submitted_at: "2026-01-01"},
               {user: {login: "dev"}, body: "<!-- agentic-review complete -->", commit_id: "h2", submitted_at: "2026-01-02"}]' | rounds_of)
   check "rounds" "$(jq -c '[.[].commit]' <<<"$s")" '["h1"]'
-  check "clean" "$(state_of h1 '[]' "$s" '["a.ts"]' | jq .clean_on_head)" true
-  check "new head" "$(state_of h2 '[]' "$s" '["a.ts"]' | jq .clean_on_head)" false
-  check "never reviewed" "$(state_of h1 '[]' '[]' '["a.ts"]' | jq .clean_on_head)" false
-  check "open finding" "$(state_of h1 "$f" "$s" '["a.ts"]' | jq .clean_on_head)" false
-  check "workflow changed" "$(state_of h1 '[]' "$s" "[\"$WORKFLOW\"]" | jq .clean_on_head)" false
+  check "clean" "$(state_of h1 '[]' "$s" '["a.ts"]' "$ok" | jq .clean_on_head)" true
+  check "new head" "$(state_of h2 '[]' "$s" '["a.ts"]' "$ok" | jq .clean_on_head)" false
+  check "never reviewed" "$(state_of h1 '[]' '[]' '["a.ts"]' "$ok" | jq .clean_on_head)" false
+  check "open finding" "$(state_of h1 "$f" "$s" '["a.ts"]' "$ok" | jq .clean_on_head)" false
+  check "workflow changed" "$(state_of h1 '[]' "$s" '[".github/workflows/agentic-review.yml"]' "$ok" | jq .clean_on_head)" false
+  check "another workflow changed" "$(state_of h1 '[]' "$s" '[".github/workflows/x.yml"]' "$ok" | jq .clean_on_head)" false
+  check "no check" "$(state_of h1 '[]' "$s" '["a.ts"]' null | jq .clean_on_head)" false
+  check "rerun without summary" "$(state_of h1 '[]' "$s" '["a.ts"]' '{"status": "completed", "started_at": "2026-01-03"}' | jq .clean_on_head)" false
+  check "rerun in progress" "$(state_of h1 '[]' "$s" '["a.ts"]' '{"status": "in_progress", "started_at": "2025-12-31"}' | jq .clean_on_head)" false
+  check "no check on the commit" "$(gh() { echo '{"check_runs": []}'; }; check_of h1)" null
+  check "pull request number" "$(gh() { echo 7; }; pr_number 12; pr_number https://github.com/o/r/pull/7)" $'12\n7'
   printf '%s\n' 'diff --git a/a.ts b/a.ts' '--- a/a.ts' '+++ b/a.ts' '@@ -1,2 +5,3 @@ f' ' x' '-y' '+++ z' '+w' \
     'diff --git a/d.ts b/d.ts' '--- a/d.ts' '+++ /dev/null' '@@ -1 +0,0 @@' '-q' | diff_lines >"$tmp/lines"
   check "diff lines" "$(tr '\t\n' ': ' <"$tmp/lines")" 'a.ts:5 a.ts:6 a.ts:7 '
@@ -387,6 +402,9 @@ self_test() {
 }
 
 cmd="${1:-}"; shift || true
+case "$cmd" in
+  state|wait|reply|rerun) pr=$(pr_number "${1:?pr}"); shift; set -- "$pr" "$@" ;;
+esac
 case "$cmd" in
   prepare) prepare "${1:?pr}" "${2:?repository directory}" "${3:?output directory}" ;;
   run) run "${1:?directory}" ;;
