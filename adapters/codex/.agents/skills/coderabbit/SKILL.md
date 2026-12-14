@@ -61,12 +61,14 @@ CodeRabbit check completed with success on it; otherwise back to Step 1.
 1. `coderabbit.sh threads <pr>`: unresolved CodeRabbit threads (`thread_id`, `path`, `line`,
    `severity`, `title`, `agent_prompt`, `comment`, `replies`, `outdated`). When
    `replies_truncated` is true, read the rest on GitHub through its `url`.
-2. `coderabbit.sh review <pr>`: *Nitpick*, *Additional comments* and *Duplicate comments* sections
-   of the latest review (no threads).
+2. `coderabbit.sh review <pr>`: findings of the latest review that have no thread (*Architecture
+   review*, *Additional comments*, *Nitpick*, *Duplicate comments*). Read all of it, every round: a
+   review can hold Major findings there and none in a thread.
 3. `clean_on_head` is true when the head's check succeeded (`reviewed_on_head`), no open thread is
    `Critical`, `Major` or `unknown` (`blocking_threads` empty), and the latest review lists no
    Critical or Major remark outside threads (`blocking_review_findings` empty). An `unknown` thread
-   counts as blocking: read it.
+   or finding counts as blocking: the script could not read it, so read it on GitHub, and report the
+   new format.
 
 Triage what remains even if `clean_on_head` is already true. An `outdated` thread you already
 handled just waits for CodeRabbit to resolve it.
@@ -87,7 +89,8 @@ Open the code at `path:line` in the branch's **current** state and classify:
 - **Critical / Major:** "out of scope" only if the code at fault is not changed by the pull request.
 - **Remark outside threads** (`blocking_review_findings`): fix it like a thread; if it comes from
   an older head and the current code no longer has the problem, classify it **Already fixed** and
-  note the fixing sha; if you dispute it, put your evidence in the report.
+  note the fixing sha. It has no thread to answer in: write each decision (fixed, disputed with its
+  evidence, tracked) in the **Review** section of the pull request description, and in the report.
 - **Blocking rule:** a confirmed finding that breaks a rule marked blocking (`path_instructions`,
   `AGENTS.md`) is handled as Major whatever CodeRabbit's severity.
 - **Minor / Nitpick:** never triggers a round alone. If the round pushes a Critical or Major fix

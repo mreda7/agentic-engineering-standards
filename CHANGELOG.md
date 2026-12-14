@@ -4,6 +4,14 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- `coderabbit.sh`: reads the findings of the section "Architecture review", Major ones included; they
+  were silently ignored. The empty review that CodeRabbit creates with each answer in a thread no longer
+  hides the real one. A format that the script does not know is now a blocking `unknown` finding.
+- `coderabbit.sh wait`, `wait-replies`: a short network failure no longer stops the wait.
+- `coderabbit.sh --self-test`: offline cases of the parser, run by `check.sh`.
+- Skill `coderabbit`: reads the findings without a thread every round, and writes the decision on each
+  one in the pull request description.
+
 ## 0.4.0 - 2026-12-14
 
 - `run-agent.sh`, `trace.sh`: the trace splits the tokens by type (`tokens_input`,
