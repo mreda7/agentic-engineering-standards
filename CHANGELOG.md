@@ -19,6 +19,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   stay out of the main session.
 - New script `quiet.sh` and rule `delivery.md` § Command output: one line on success, the end of the
   output on failure. `ci.sh failed-log` prints 80 lines per job by default (was 150).
+- `guard.sh`: no longer takes a jq filter such as `.key` for a key file, nor the lines or commands after
+  a `git push` for its arguments (a text with the word `main`, `rm -f`).
 - `run-agent.sh`: a run started by another run ends 5 minutes before it at the latest.
 
 ## 0.3.0 - 2026-12-13
