@@ -122,7 +122,7 @@ try_read() {
 }
 
 self_test() {
-  local fails=0 badge review out
+  local fails=0 out
   badge() { printf '<sub><picture><source srcset="x.svg" /><img width="72" alt="%s" src="x.svg" /></picture></sub>' "$1"; }
   row() { printf '<!-- actionable-architecture-row:start -->\n\n%s %s\n\n<!-- actionable-architecture-row:end -->\n\n' "$1" "$2"; }
   remark() { printf '`12-34`: **<picture><img alt=""></picture> %s**\n\n**%s**\n' "$1" "$2"; }
