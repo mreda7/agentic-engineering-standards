@@ -19,8 +19,10 @@ files. Rules are not here: each item points to the file that carries the rule. F
    to an existing contract updates every consumer in the same pull request.
 4. **Data:** a schema change ships its migration (and its rollback, if the project requires one).
 5. **Tests:** every acceptance criterion and expected test has its test, or its check by a tool
-   when a test cannot express it. Tests committed first were not modified by the implementation
-   (only new tests added), and no locked test is touched (`delivery.md` § Locked tests).
+   when a test would prove nothing. Compare each test with its criterion: one that would still pass
+   if the criterion were not met is a finding. Tests committed first only gained new tests, except
+   for justified corrections of wrong tests. All of this as `delivery.md` § Tests first defines it.
+   No locked test is touched (`delivery.md` § Locked tests).
 6. **Assumptions:** each assumption is idiomatic as `autonomy.md` defines it; one that contradicts
    a rule or the existing code is a finding.
 7. **Language:** code comments in English; user-facing text in the project's language.

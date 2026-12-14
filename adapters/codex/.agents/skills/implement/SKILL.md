@@ -63,8 +63,10 @@ your agent invokes skills: `$spec`, `$implement-story`, `$review`,
    into tests; run them; check the tests of missing behavior fail because the feature is missing.
    Commit them alone (`test(<scope>): add failing tests`, `Refs <ID>`) and note the sha
    `<tests-commit>`. If this is the story's last ticket and the story has a pending end-to-end test,
-   enable it in this commit (remove its skip marker, nothing else).
-3. **Implement** until the tests pass without modifying them, following the `AGENTS.md` rules. While
+   enable it in this commit (remove its skip marker, nothing else). A criterion that the section
+   exempts gets the check it names instead; with no test to write or enable, skip this commit.
+3. **Implement** until the tests pass without modifying them (except a wrong test, as the same
+   section defines it), following the `AGENTS.md` rules. While
    coding, run only the tests of the files you touch: the full suite runs once, in Step 4. If
    the ticket includes a screen and `AGENTS.md` § UI names a skill or agent that builds screens,
    use it.
@@ -83,9 +85,11 @@ On the final branch, everything green:
 
 1. The project's typecheck, lint, unit test and format check commands (`AGENTS.md` § Commands), in
    full, once, through `.agents/scripts/quiet.sh` (`delivery.md` § Context size).
-2. **Tests first:** `git diff <tests-commit> HEAD -- <its test files>` only adds new tests (no line
-   changed or deleted, nothing added inside an existing test). **Locked tests:** `git diff <base>`
-   touches no locked test (`delivery.md` § Locked tests) except the allowed enabling.
+2. **Tests first** (if there is a `<tests-commit>`): `git diff <tests-commit> HEAD -- <its test
+   files>` only adds new tests (no line changed or deleted, nothing added inside an existing test),
+   except in the commits that correct a wrong test (`delivery.md` § Tests first).
+   **Locked tests:** `git diff <base>` touches no locked test (`delivery.md` § Locked tests) except
+   the allowed enabling.
 3. Apply `$review` with `--base origin/<base>` and the screenshot paths. It runs the
    end-to-end tests in parallel with its reviewers: do not run them before. When your context names
    an end-to-end lock, they run through `.agents/scripts/lock.sh <lock file> <command>`. It commits its

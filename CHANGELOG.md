@@ -12,6 +12,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 - Skill `coderabbit`: reads the findings without a thread every round, and writes the decision on each
   one in the pull request description. A finding of an older commit, checked as fixed on the head, no
   longer prevents success.
+- Tests first: a wrong test that is not locked can be corrected in its own justified commit;
+  `implement` and the code checklist no longer contradict `delivery.md` on this.
+- Tests first: tests check behavior and mock only external boundaries; visual rendering, configuration
+  and renames are exempt. The code reviewer checks that each test would fail without its criterion.
 
 ## 0.4.0 - 2026-12-14
 
