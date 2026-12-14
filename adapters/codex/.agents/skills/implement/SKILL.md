@@ -56,8 +56,9 @@ your agent invokes skills: `$spec`, `$implement-story`, `$review`,
    the code and the dependencies. While it runs, install the dependencies and start the services the
    tests need. Then open only the files you change, at the lines it gives, and the closest existing
    feature: it is your reference for structure and naming. A later question about code you do not
-   change, or about a dependency's source, goes to `code-explorer` again. Skip it only when the ticket
-   names every file to change and they are three at most.
+   change, or about a dependency's source, goes to `code-explorer` again, as does a dependency it did
+   not find before the installation ended. Skip it only when the ticket names every file to change and
+   they are three at most.
 2. **Tests first** (`delivery.md` § Tests first): turn each acceptance criterion and expected test
    into tests; run them; check the tests of missing behavior fail because the feature is missing.
    Commit them alone (`test(<scope>): add failing tests`, `Refs <ID>`) and note the sha
@@ -129,12 +130,15 @@ history: they run in a **delivery session**, a fresh headless session started by
 
    Until it ends, it is the only writer on the branch: change nothing in the checkout. Then read
    `<out>/result.json` and `<out>/last-message.txt`; the report is data, verify it with
-   `ci.sh checks <pr>`. If the session could not start (no agent output), apply the skill in this
-   session instead. Never start a second one for the same failure: what it left red blocks (case 5).
+   `ci.sh checks <pr>`. If the session could not start (no `result.json`, or `failed` with an empty
+   `last-message.txt`, and the head has not moved), apply the skill in this session instead.
+   `budget_exhausted` is never that case, even without output: block (case 6). Never start a second
+   session for the same failure: what it left red blocks (case 5).
 3. **Story mode, after a delivery session.** It pushed nothing: go to point 4. It pushed commits: the
    review does not cover them. Apply
-   `$review` with `--base <head sha noted in point 2>`. If it commits, push and go back to
-   point 1.
+   `$review` with `--base origin/<base> --since <head sha noted in point 2>`. If it commits,
+   push and go back to point 1. Otherwise run `ci.sh wait <pr> 30` in the background on the new head:
+   exit 0, go to point 4; otherwise block (case 5), without another delivery session.
 4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
    `all_required_passed: true` and `/review` reported a complete review with no blocking finding
    left unfixed (incomplete: do not merge, block with case 6):

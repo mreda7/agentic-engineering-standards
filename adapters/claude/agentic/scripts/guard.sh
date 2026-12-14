@@ -39,20 +39,65 @@ is_secret_path() {
 KEY_NAME_RE='[^][:space:]/()[|;.][^][:space:]/()[|;]*\.(pem|key)'
 SECRET_WORD_RE='(^|[[:space:]/"'"'"'=])(\.env(\.[A-Za-z0-9_-]+)?|'"$KEY_NAME_RE"'|id_rsa|id_ed25519|credentials\.json|\.npmrc|\.netrc)([[:space:]"'"'"';|&)]|$)'
 
-is_secret_word() {
+# `.tls.key` is a hidden key file or a jq path: only a word outside a jq filter is taken for a file.
+HIDDEN_KEY_RE='(^|[/=<])\.[^][:space:]/()[|;]+\.(pem|key)([;|&)]|$)'
+
+is_secret_word() { # <word> <1 in a jq filter, 0 elsewhere>
   local w="$1"
   [[ "$w" =~ $SECRET_OK_RE ]] && return 1
+  [[ "$2" == 0 && "$w" =~ $HIDDEN_KEY_RE ]] && return 0
   [[ " $w " =~ $SECRET_WORD_RE ]]
+}
+
+# One line, where `;`, `&` and `|` are words of their own and only end a command:
+# - a newline becomes `;`, unless it is escaped;
+# - the `&` and `|` of a redirection (2>&1, &>file, >|file) go;
+# - they also go when escaped, or quoted after `push` or `jq`, where they are part of an argument.
+#   Other quotes keep them: they may hold a script (bash -c '...') or a text.
+split_commands() {
+  LC_ALL=C awk '
+    function is_arg(w) { return w ~ /(^|[\/(`])(push|jq)$/ || w ~ /^(--jq=?|-q)$/ }
+    function sep(c) {
+      if (quote != "" && arg) { printf " "; return }
+      printf " %s ", c
+      word = ""
+      if (quote == "") arg = 0
+    }
+    NR > 1 { if (escaped) printf " "; else sep(";") }
+    {
+      escaped = 0; n = length($0)
+      for (i = 1; i <= n; i++) {
+        c = substr($0, i, 1); d = substr($0, i + 1, 1)
+        if (c == "\\" && quote != "\047") {
+          if (i == n) { escaped = 1; break }
+          i++
+          if (d ~ /[;&|]/) printf " "; else printf "%s%s", c, d
+          word = word c d
+        } else if (quote != "") {
+          if (c == quote) quote = ""
+          if (c ~ /[;&|]/) sep(c); else printf "%s", c
+        } else if (c == "\"" || c == "\047") {
+          if (is_arg(word)) arg = 1
+          quote = c; printf "%s", c
+        } else if (c == ">" || c == "<") {
+          if (d == "&" || (c == ">" && d == "|")) i++
+          printf "%s", c
+        } else if (c == "&" && d == ">") {
+          printf " "
+        } else if (c ~ /[;&|]/) {
+          sep(c)
+        } else {
+          if (c ~ /[ \t]/) { if (is_arg(word)) arg = 1; word = "" } else word = word c
+          printf "%s", c
+        }
+      }
+    }' | tr '\t' ' ' | tr -s ' '
 }
 
 check_command() {
   local cmd="$1" main
   main=$(default_branch)
-  # One line, single spaces: rules match on words. A newline ends a command like `;` does, unless it
-  # is escaped. Redirections such as 2>&1 go, so that their `&` does not look like the end of one.
-  cmd="${cmd//\\$'\n'/ }"
-  cmd="${cmd//$'\n'/ ; }"
-  cmd=$(printf '%s' "$cmd" | sed -E 's/[0-9]*>&[0-9-]+/ /g' | tr '\t' ' ' | tr -s ' ')
+  cmd=$(printf '%s\n' "$cmd" | split_commands) || deny "cannot read the command"
 
   # History rewrite on the remote.
   if [[ "$cmd" =~ git([[:space:]]+-[^[:space:]]+)*[[:space:]]+push ]]; then
@@ -94,10 +139,20 @@ check_command() {
 
   # Reading secret files from the shell.
   if [[ "$cmd" =~ (^|[[:space:];|&\(])(cat|less|more|head|tail|bat|grep|rg|awk|sed|cp|scp|base64|xxd|od|strings|source|\.)[[:space:]] ]]; then
-    local word
+    # A jq filter follows the command jq (first word of its command, or after xargs), or gh's --jq / -q.
+    local word first=1 gh=0 in_jq=0
     for word in $cmd; do
       word="${word//[\"\']/}"
-      is_secret_word "$word" && deny "reading a secret file ($word)"
+      is_secret_word "$word" "$in_jq" && deny "reading a secret file ($word)"
+      case "$word" in
+        \;|\&|\|) first=1 gh=0 in_jq=0 ;;
+        \$\(jq|\`jq|--jq|--jq=*) in_jq=1; first=0 ;;
+        jq|*/jq) ((first)) && in_jq=1; first=0 ;;
+        gh) ((first)) && gh=1; first=0 ;;
+        -q) ((gh)) && in_jq=1 ;;
+        xargs|-*|[A-Za-z_]*=*) ;;
+        *) first=0 ;;
+      esac
     done
   fi
   return 0
@@ -154,6 +209,30 @@ deny|git push -u origin HEAD 2>&1 --force
 deny|git push origin 2>&1 main
 deny|cd app && git push origin main
 deny|rm -f x; git push -f
+deny|git push &>push.log --force origin feature
+deny|git push &>push.log origin --delete feature
+deny|git push >& push.log --force origin feature
+deny|git push >| push.log --force origin feature
+deny|git push -o 'ci.variable=FOO|bar' --force origin feature
+deny|git push -o "ci.variable=a;b&c" origin --delete feature
+deny|git push -o ci.variable=a\;b --force origin feature
+deny|git push -o 'a|b' origin main
+deny|bash -c 'true; git push -f origin feature'
+deny|cat .tls.key
+deny|cat <.tls.key
+deny|cat certs/.tls.key | head
+deny|cat .tls.key | jq -R .
+deny|cat t.json | jq .a; cat .tls.key
+deny|cat t.json | jq .a && grep jq .tls.key
+deny|cat server.key | jq -R .
+allow|cat t.json | jq -r .tls.key
+allow|cat t.json | jq -r '.items[] | .tls.key'
+allow|gh api repos/o/r --jq '.[] | .tls.key' | head
+allow|gh api repos/o/r -q .tls.key | head
+allow|git push -o 'a|b' origin HEAD && rm -f notes.md
+allow|git push -u origin HEAD &>push.log; rm -f notes.md
+allow|git push -u origin HEAD & rm -f notes.md
+allow|git commit -m "explain git push; the main branch"
 allow|cat t.json | jq -c 'with_entries(select(.key|startswith("tokens")))'
 allow|cat t.json | jq '.items[0].key'
 allow|cat t.json | jq 'to_entries[].key'
@@ -178,7 +257,9 @@ CASES
   done <<'CASES'
 allow|git push -u origin HEAD 2>/dev/null\ncat > pr.md <<E\nThe main session is long.\nE
 allow|git push -u origin HEAD\nrm -f notes.md
+allow|cat t.json | jq '.a\n| .tls.key'
 deny|git push origin \\\nmain
+deny|git push -o 'a\nb' --force origin feature
 deny|git push \\\n  --force
 deny|git status\ngit push origin main
 deny|echo start\ncat .env

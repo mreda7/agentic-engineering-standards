@@ -14,7 +14,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   always keeps its own reviewer.
 - Skill `implement`: CI fixes and CodeRabbit run in a fresh headless session (new budget kind
   `delivery`: add it to the project's `agentic.config.json`, or the launcher's defaults apply). In
-  story mode a green CI starts no session. Commits that session pushes are reviewed before the merge.
+  story mode a green CI starts no session. Commits that session pushes are reviewed before the merge
+  (`review --since <commit>`, new option: the rules that apply stay those of the branch base).
 - New subagent `screen-checker`: looks at screens for `implement`, so that page trees and screenshots
   stay out of the main session.
 - New subagent `code-explorer` and rule `delivery.md` § Context size: `implement` gets a map of the code

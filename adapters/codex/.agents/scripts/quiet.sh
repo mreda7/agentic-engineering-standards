@@ -5,7 +5,7 @@
 # Usage: quiet.sh [-n <lines>] <command> [args...]     (default: the last 80 lines on failure)
 #   e.g. quiet.sh npm run lint
 #        quiet.sh bash -c 'npm run typecheck && npm run lint'
-# Exit code: the command's own.
+# Exit code: the command's own. Only the program's name is printed: its arguments may hold a secret.
 set -uo pipefail
 
 lines=80
@@ -18,9 +18,9 @@ start=$(date +%s)
 code=$?
 took=$(( $(date +%s) - start ))
 if (( code == 0 )); then
-  echo "ok (${took}s): $* [log: $log]"
+  echo "ok (${took}s): $1 [log: $log]"
 else
-  echo "FAILED, exit $code (${took}s): $* [log: $log, $(wc -l <"$log" | tr -d ' ') lines, last $lines below]"
+  echo "FAILED, exit $code (${took}s): $1 [log: $log, $(wc -l <"$log" | tr -d ' ') lines, last $lines below]"
   # Colour codes cost tokens and carry nothing.
   tail -n "$lines" "$log" | sed -E $'s/\x1b\\[[0-9;]*m//g'
 fi

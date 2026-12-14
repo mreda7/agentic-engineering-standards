@@ -4,8 +4,8 @@ description: Pre-push review of the current branch. Picks reviewers from the cha
 ---
 
 You are a Staff Engineer having the current branch reviewed. Arguments: **$ARGUMENTS**, all
-optional: `--base <branch or commit>` (default: the project's `defaultBranch`), then absolute paths of
-screenshots.
+optional: `--base <branch>` (default: the project's `defaultBranch`), `--since <commit>` (review only
+the commits after it: the earlier ones are already reviewed), then absolute paths of screenshots.
 
 Read first, and apply without copying them: `.agents/standards/review/format.md`,
 `.agents/standards/delivery.md`, `.agents/standards/autonomy.md`, the project's `AGENTS.md`
@@ -30,7 +30,8 @@ Read first, and apply without copying them: `.agents/standards/review/format.md`
 
 1. **Base and head.** Base = `git merge-base <base> HEAD`, head = `HEAD`. The working tree
    must be clean (`git status`): the review is about commits. This base stays the **branch base**
-   for every round.
+   for every round, and gives the rule versions that apply (point 6). With `--since <commit>`, only the
+   base of the first round's diff changes: it is that commit.
 2. **Ticket.** The Linear identifier is in the branch name: read the issue (criteria, expected
    tests, `## Spec`, `## Assumptions`). No ticket found: blocking case 3.
 3. **Diff.** Write `git diff <base>..<head>` to a file in your scratch directory, excluding
@@ -38,9 +39,9 @@ Read first, and apply without copying them: `.agents/standards/review/format.md`
 4. **Command results.** Reviewers have no shell: run the project's typecheck, lint, unit test and
    format check commands (`AGENTS.md` § Commands) through `.agents/scripts/quiet.sh`
    (`delivery.md` § Context size), and keep their status and errors. Reuse results already produced on the same head.
-   **End-to-end tests**, if application code changed since their last green run: start them in the
-   background, through the end-to-end lock when the caller names one, and go on without waiting.
-   Step 3 collects their result.
+   **End-to-end tests**, if application code, an end-to-end test or their configuration changed since
+   their last green run: start them in the background, through the end-to-end lock when the caller
+   names one, and go on without waiting. Step 3 collects their result.
 5. **Tests first.** For each `test(<scope>): add failing tests` commit of the branch, keep
    `git diff <sha> <head> -- <its test files>` for the code reviewer.
 6. **Rules changed by the branch.** For each changed rule file (an `AGENTS.md`, a checklist, a
