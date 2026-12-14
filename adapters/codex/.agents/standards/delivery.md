@@ -66,16 +66,25 @@ Refs <TRACKER-ID>
 - A test that turns out to be wrong (criterion misread, impossible case) and is not locked: fix it
   in a separate commit and record it as an assumption in the pull request.
 
-## Command output
+## Context size
 
-Everything a command prints stays in the agent's context and is sent again at each later turn.
+Everything a command prints or a file read returns stays in the agent's context and is sent again at
+each later turn. What is read before the first line of code is paid for during the whole run.
+
+**Reading**
+
+- Open the files you change, and one reference. Search for the rest, and open the lines you need.
+- Never print a list of files in one command "to know the code", nor the rest of an output that was cut
+  because it was too long: ask a narrower question.
+- Never open the source of a dependency in the main session: a subagent reads it and returns the answer.
+
+**Command output**
 
 - Run typecheck, lint, tests, format checks and builds through `scripts/quiet.sh <command>` (in these
   standards' scripts directory): one line on success, the end of the output on failure, the full
   output in a log file. Search that log instead of running the command again to see more.
 - While coding, run the tests of the files you touch; run the full suite once, before the review.
 - Never run a suite in a loop to look for a flaky test: repeat only the suspected test.
-- Read the part of a file you need, not whole directories of files.
 
 ## Locked tests
 

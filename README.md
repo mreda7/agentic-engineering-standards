@@ -47,8 +47,9 @@ Details: [standards/delivery.md](standards/delivery.md).
 | `plan-prd`        | Reviews your PRD and app screens, writes the final PRD, stops for your validation, then plans it in Linear |
 
 Reviewers (read-only subagents): `prd-reviewer`, `spec-reviewer`, `code-reviewer`, `security-reviewer`,
-`ui-reviewer`, `ux-reviewer`, and `checklist-reviewer` for a project's own checklists. `screen-checker`
-is not a reviewer: it looks at screens for `implement` and returns a summary.
+`ui-reviewer`, `ux-reviewer`, and `checklist-reviewer` for a project's own checklists. Two
+others work for `implement` and return a summary: `code-explorer` reads the code, `screen-checker`
+looks at the screens.
 
 ## Use it in a project
 
@@ -100,7 +101,9 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
 
 ## Verified and unverified
 
-Checked on 2026-12-14: the `usage` fields of `codex exec --json` (source code of Codex). Unverified:
+Checked on 2026-12-14: the Claude Code settings `run-agent.sh` passes with `--settings`
+(`disableClaudeAiConnectors`, `disableBundledSkills`, `syncClaudeAiSkills`: documented, and their effect
+measured on a session); the `usage` fields of `codex exec --json` (source code of Codex). Unverified:
 that its `input_tokens` includes the cached and cache-write tokens, which the split by type of the
 trace assumes. Checked against the official documentation on 2026-12-13: the token counts of the Claude Code JSON
 result (`modelUsage`, subagents included). Checked on 2026-12-12: the Claude Code plugin, marketplace,

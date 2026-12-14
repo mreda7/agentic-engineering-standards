@@ -38,7 +38,7 @@ Read first, and apply without copying them: `{{STANDARDS_DIR}}/review/format.md`
    lockfiles and generated files, and the list `git diff --no-renames --name-only <base>..<head>`.
 4. **Command results.** Reviewers have no shell: run the project's typecheck, lint, unit test and
    format check commands (`AGENTS.md` § Commands) through `{{SCRIPTS_DIR}}/quiet.sh`
-   (`delivery.md` § Command output), and keep their status and errors. Reuse results already produced on the same head.
+   (`delivery.md` § Context size), and keep their status and errors. Reuse results already produced on the same head.
    **End-to-end tests**, if application code changed since their last green run: start them in the
    background, through the end-to-end lock when the caller names one, and go on without waiting.
    Step 3 collects their result.
@@ -80,7 +80,8 @@ unverified points.
 
 Launch every selected reviewer in one message, one subagent per reviewer, and wait for all reports.
 Each prompt contains only: the repository path, base and head shas, the diff file path, the branch
-base, the base versions of changed rule files, the full ticket, the command results, the
+base, the base versions of changed rule files, the path of a file with the full ticket (the caller's
+if it wrote one), the command results, the
 tests-first diffs (code reviewer), the screenshots and URL (UI and UX), the checklist path
 (checklist reviewer), and, for a small screen change, "apply `ui.md` and `ux.md`". If end-to-end tests
 are still running, say so: you handle their result, it is not an unverified point.

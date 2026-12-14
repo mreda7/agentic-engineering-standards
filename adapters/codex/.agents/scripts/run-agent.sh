@@ -21,6 +21,8 @@
 #                         `none`: the run has no pull request, the trace is not posted
 #   AGENTIC_DEADLINE      set by this script for the agent: Unix time at which the watchdog stops the run.
 #                         Already set (run started by another run): the earlier limit applies
+#   AGENTIC_CLAUDE_SETTINGS  Claude Code settings of the run, as JSON, instead of the default ones, which
+#                         leave out claude.ai connectors, bundled skills and claude.ai skills
 #   AGENTIC_CODEX_ARGS    extra arguments for `codex exec` (for example sandbox settings)
 set -uo pipefail
 
@@ -35,7 +37,7 @@ while (($#)); do
     --context-file) context="$2"; shift 2 ;;
     --out) out="$2"; shift 2 ;;
     --workdir) workdir="$2"; shift 2 ;;
-    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
     *) echo "run-agent.sh: unknown argument $1" >&2; exit 2 ;;
   esac
 done
@@ -92,9 +94,13 @@ fi
 export AGENTIC_DEADLINE="$deadline"
 
 if [[ "$agent" == claude ]]; then
+  # What comes from the account or with the agent weighs on every turn, and a run needs none of it:
+  # claude.ai connectors (drive, mail), bundled skills, claude.ai skills. The project's own stay.
+  settings='{"disableClaudeAiConnectors": true, "disableBundledSkills": true, "syncClaudeAiSkills": false}'
+  settings="${AGENTIC_CLAUDE_SETTINGS:-$settings}"
   prompt="/agentic:$skill${args:+ $args}"
   cmd=(claude -p "$prompt" --output-format json --max-turns "$max_turns" --max-budget-usd "$max_usd"
-       --permission-mode auto --permission-prompts none)
+       --permission-mode auto --permission-prompts none --settings "$settings")
   [[ -n "$context" ]] && cmd+=(--append-system-prompt-file "$context")
   raw="$out/agent-output.json"
 else

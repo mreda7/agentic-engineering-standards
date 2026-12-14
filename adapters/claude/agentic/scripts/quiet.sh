@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs a command and prints only what an agent needs (standards/delivery.md § Command output):
+# Runs a command and prints only what an agent needs (standards/delivery.md § Context size):
 # one line when it succeeds, the end of its output when it fails. The full output goes to a log file.
 #
 # Usage: quiet.sh [-n <lines>] <command> [args...]     (default: the last 80 lines on failure)

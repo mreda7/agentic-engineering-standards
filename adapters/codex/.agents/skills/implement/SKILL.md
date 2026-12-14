@@ -50,8 +50,14 @@ your agent invokes skills: `$spec`, `$implement-story`, `$review`,
 
 ## Step 3: Tests first, then implementation
 
-1. Read the ticket's `## Spec` and `## Assumptions`, and the code the ticket extends: the closest
-   existing feature is your reference for structure and naming.
+1. **Find your way without loading the code base** (`delivery.md` § Context size). Write the full
+   ticket to a file in your scratch directory: the review reuses it. Launch the `code-explorer`
+   subagent with a fresh context, and give it the repository path, that file, and your questions about
+   the code and the dependencies. While it runs, install the dependencies and start the services the
+   tests need. Then open only the files you change, at the lines it gives, and the closest existing
+   feature: it is your reference for structure and naming. A later question about code you do not
+   change, or about a dependency's source, goes to `code-explorer` again. Skip it only when the ticket
+   names every file to change and they are three at most.
 2. **Tests first** (`delivery.md` § Tests first): turn each acceptance criterion and expected test
    into tests; run them; check the tests of missing behavior fail because the feature is missing.
    Commit them alone (`test(<scope>): add failing tests`, `Refs <ID>`) and note the sha
@@ -75,7 +81,7 @@ your agent invokes skills: `$spec`, `$implement-story`, `$review`,
 On the final branch, everything green:
 
 1. The project's typecheck, lint, unit test and format check commands (`AGENTS.md` § Commands), in
-   full, once, through `.agents/scripts/quiet.sh` (`delivery.md` § Command output).
+   full, once, through `.agents/scripts/quiet.sh` (`delivery.md` § Context size).
 2. **Tests first:** `git diff <tests-commit> HEAD -- <its test files>` only adds new tests (no line
    changed or deleted, nothing added inside an existing test). **Locked tests:** `git diff <base>`
    touches no locked test (`delivery.md` § Locked tests) except the allowed enabling.
