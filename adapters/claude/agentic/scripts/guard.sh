@@ -34,18 +34,15 @@ is_secret_path() {
   [[ " $p " =~ $SECRET_RE ]]
 }
 
-# In a shell command, a word ending in .key or .pem is often a jq filter (`.key`, `select(.key|...)`,
-# `to_entries[].key`), not a file: a key file needs a name, without a leading dot or ()[]|;
+# In a jq filter, a word ending in .key or .pem is often a path (`.key`, `select(.key|...)`,
+# `to_entries[].key`), not a file: there, a key file needs a name, without a leading dot or ()[]|;
 KEY_NAME_RE='[^][:space:]/()[|;.][^][:space:]/()[|;]*\.(pem|key)'
 SECRET_WORD_RE='(^|[[:space:]/"'"'"'=])(\.env(\.[A-Za-z0-9_-]+)?|'"$KEY_NAME_RE"'|id_rsa|id_ed25519|credentials\.json|\.npmrc|\.netrc)([[:space:]"'"'"';|&)]|$)'
 
-# `.tls.key` is a hidden key file or a jq path: only a word outside a jq filter is taken for a file.
-HIDDEN_KEY_RE='(^|[/=<])\.[^][:space:]/()[|;]+\.(pem|key)([;|&)]|$)'
-
 is_secret_word() { # <word> <1 in a jq filter, 0 elsewhere>
   local w="$1"
+  if [[ "$2" == 0 ]]; then is_secret_path "$w"; return; fi
   [[ "$w" =~ $SECRET_OK_RE ]] && return 1
-  [[ "$2" == 0 && "$w" =~ $HIDDEN_KEY_RE ]] && return 0
   [[ " $w " =~ $SECRET_WORD_RE ]]
 }
 
@@ -266,6 +263,10 @@ deny|cat .tls.key | jq -R .
 deny|cat t.json | jq .a; cat .tls.key
 deny|cat t.json | jq .a && grep jq .tls.key
 deny|cat server.key | jq -R .
+deny|cat 'server(1).pem'
+deny|cat 'certs/server[old].key'
+deny|cat .key
+deny|cat t.json | jq .a 'server(1).pem'
 deny|cat "$(jq --version)" .tls.key
 deny|cat $(jq -r .a t.json) .tls.key
 deny|cat "$(jq -r '.a' t.json)" .tls.key

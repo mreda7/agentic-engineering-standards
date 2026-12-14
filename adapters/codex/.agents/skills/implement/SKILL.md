@@ -113,8 +113,13 @@ Fixing CI and answering CodeRabbit need the pull request and the ticket, not thi
 history: they run in a **delivery session**, a fresh headless session started by this one.
 
 1. **Story mode** (CodeRabbit does not review pull requests to a story branch, `delivery.md`
-   § Review and merge flow): run `.agents/scripts/ci.sh wait <pr> 30` in the background. Exit 0: go to
-   point 4. Otherwise: start a delivery session with the skill `ci`.
+   § Review and merge flow): run `.agents/scripts/ci.sh wait <pr> 30` in the background:
+   - exit 0: go to point 4;
+   - exit 3 (a check failed): start a delivery session with the skill `ci`;
+   - exit 8 (checks still pending): wait again, while the run's budget allows it; less than 10 minutes
+     before `AGENTIC_DEADLINE`, block (case 6);
+   - exit 1 (checks cannot be read): retry once, then block (case 5).
+
    **Standalone mode** (base = default branch): start a delivery session with the skill `coderabbit`
    at once.
 2. **Delivery session.** Note the head sha; the working tree is clean and everything is pushed. Write
@@ -134,12 +139,10 @@ history: they run in a **delivery session**, a fresh headless session started by
    `last-message.txt`, and the head has not moved), apply the skill in this session instead.
    `budget_exhausted` is never that case, even without output: block (case 6). Never start a second
    session for the same failure: what it left red blocks (case 5).
-3. **Story mode, after a delivery session.** It pushed nothing: go to point 4. It pushed commits: the
-   review does not cover them. Apply
-   `$review` with `--base origin/<base> --since <head sha noted in point 2>`. If it commits,
-   push and go back to point 1. Otherwise run `ci.sh wait <pr> 30` in the background on the new head,
-   once more if it ends on its timeout (exit 8). Exit 0: go to point 4. Otherwise block (case 5),
-   without another delivery session.
+3. **Story mode, after a delivery session.** If it pushed commits, the review does not cover them:
+   apply `$review` with `--base origin/<base> --since <head sha noted in point 2>`, and push
+   what it commits. Then, in every case, go back to point 1: a new failure gets its own delivery
+   session, the same failure blocks (point 2).
 4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
    `all_required_passed: true` and `/review` reported a complete review with no blocking finding
    left unfixed (incomplete: do not merge, block with case 6):
