@@ -50,6 +50,10 @@ reviewer, and the report without findings is `No findings (checklist prd, <PRD p
 | **must-fix**   | Real defect to fix in this pull request without that risk: another rule broken, missing screen state, untested edge case, misleading text. |
 | **suggestion** | Optional improvement. The fixer may ignore it. |
 
+**Rare cases.** Report a rare case only if it can lose data, expose a secret or break the main journey,
+and propose a fix in the code. Never ask to document one: documentation holds what a human needs in
+normal use.
+
 ### Evidence
 
 A finding without evidence is dismissed. Accepted evidence:
