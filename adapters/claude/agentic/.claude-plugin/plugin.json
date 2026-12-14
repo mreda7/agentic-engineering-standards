@@ -1,6 +1,6 @@
 {
   "name": "agentic",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Agentic engineering standards: autonomous spec, implement, review, CI and CodeRabbit loops, with guardrails, budgets and traces.",
   "author": {
     "name": "mreda7"
