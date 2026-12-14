@@ -1,0 +1,140 @@
+# Software factory
+
+> **Status: in construction.** `review` and `fix` are built, and not tried on GitHub yet. See [Build order](#build-order).
+
+The factory turns specified stories into pull requests ready for a human, in the cloud, with many tickets in
+parallel. A developer acts at the start (validate the spec) and at the end (review the final pull request).
+
+## Principles
+
+1. **GitHub does what it can:** waiting, blocking a merge, merging, limiting jobs.
+2. **A script decides** what must be predictable: which ticket starts, when to stop.
+3. **An agent judges:** writing code, reviewing, fixing.
+4. **No session carries the flow.** Each does one thing, leaves its result on GitHub and ends. Linear says what to
+   do, GitHub what is done: any run can be lost and started again.
+
+## Flow
+
+```
+Developer  runs /spec on the story, reads the assumptions, moves the story to Todo
+factory    starts every ready ticket, in parallel
+ticket     one session: tests, then code → pull request to the story branch
+CI+review  checks, green or red
+fix        if red: one session fixes everything that is red
+GitHub     auto-merge into the story branch → wakes factory
+factory    no ticket left to run → opens the final pull request
+Developer  reviews and merges into the default branch
+```
+
+## Statuses of a story
+
+| Status        | Meaning                           | Set by    |
+| ------------- | --------------------------------- | --------- |
+| `Backlog`     | Not specified                     | planning  |
+| `Spec Review` | Specified, assumptions to read    | `/spec`   |
+| `Todo`        | **Go: the factory may start**     | developer |
+| `In Progress` | At least one ticket started       | `factory` |
+| `In Review`   | Final pull request open           | `factory` |
+
+**Tickets.** `/spec` moves each ticket it specified to `Todo`; only the story waits in `Spec Review`. A ticket starts
+when both are `Todo` or further, so the developer moves the story alone. A ticket still in `Backlog`, added later for
+example, is not specified: `factory` does not start it, and reports it on the story.
+
+**Human tickets.** When a story needs an account, a secret or a permission, `/spec` still completes the spec and
+creates a ticket labelled `human`: steps, exact secret names, where to put them (never in Linear). It blocks only the
+tickets that need it. A need shared by several stories gets one ticket, on the milestone. When it is done, a check
+tests the access; if that fails, the ticket is reopened with the error.
+
+## Workflows
+
+| Workflow  | Started by                                             | Does                                        | Agent |
+| --------- | ------------------------------------------------------ | ------------------------------------------- | ----- |
+| `factory` | button, schedule, merged ticket; later, Linear webhook | starts ready tickets, opens the final pull request | no |
+| `ticket`  | `factory`                                              | implements one ticket, opens its pull request | yes |
+| `review`  | end of the CI of a ticket pull request                 | if green, runs the reviewers, gives one check | yes |
+| `fix`     | `review`, when the CI or a finding is red              | fixes, pushes once                          | yes   |
+
+They live here as reusable workflows; a project calls them at a pinned version. `factory.py` makes the decisions.
+
+**A ticket is ready when** it is `Todo`, its story is `Todo` or `In Progress`, everything that blocks it is done, no running ticket
+touches the same area (declared by `/spec`), it has no active run, and the limit of parallel tickets is not reached.
+
+## Reviewers
+
+Each has a fresh, read-only session. Changed files select them, not an agent.
+
+| Reviewer           | Runs when                                      |
+| ------------------ | ---------------------------------------------- |
+| Code               | always                                         |
+| Security           | always, except for a documentation-only change |
+| UI                 | a screen changes                               |
+| UX                 | a screen changes                               |
+| Project checklists | a file matches their `paths` (front matter); without `paths`, always |
+
+UI and UX judge screenshots taken by the end-to-end tests. After a fix, a reviewer checks its earlier findings and
+the new commits only. The required check is `review`, which waits for all of them. Findings and decisions are in one
+comment of the pull request.
+
+## Limits
+
+| Still there                  | Fixes at most | Then                                                         |
+| ---------------------------- | ------------- | ------------------------------------------------------------ |
+| Red build or tests           | 3             | the ticket stops; those that do not depend on it continue     |
+| Blocking or must-fix finding | 2             | the reviewer decides, records it, and the ticket is merged    |
+| Suggestion                   | 0             | recorded                                                     |
+
+**The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
+concerned, through `fix`, and create a follow-up ticket.
+
+A session that reaches its time limit pushes its commits; a new one continues from the branch. A ticket whose run
+disappeared is started again once, then stops.
+
+## Final pull request
+
+- The description starts with the decisions: ticket, remaining problem, choice, risk, how to reverse it.
+- It stays a draft if a ticket stopped.
+- CodeRabbit reviews it: 2 fixes at most, then its open findings join the decisions. Its check also passes when it is
+  rate limited: check that it reviewed the last commit.
+- A decision on a **blocking** finding needs a label added by a human before the merge.
+
+## Set up a project
+
+1. Create a GitHub App for the factory, installed on the project only: Contents and Pull requests (read and write),
+   nothing else.
+2. Copy [factory-review.yml](../templates/github/workflows/factory-review.yml), and add the variables and secrets that
+   its header lists.
+3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
+4. Make the end-to-end tests upload their screenshots as the artifact `screenshots`.
+5. Once a first pull request has the `review` status, make it required on the story branches.
+
+## Security
+
+- The default and story branches are protected, with required checks.
+- The agent acts through a GitHub App, without the Workflows permission.
+- A job that runs the code of a branch has no token that can push or merge: a separate job pushes.
+- Forks and unknown users never start an agent.
+- In a public repository, logs and pull requests are public: no sensitive data in tickets. An exposed secret alerts a
+  human at once, and is replaced.
+
+## Claude only
+
+Decided: the factory runs Claude through `claude-code-action`, which does not run Codex. Codex support, the adapters
+and their build are removed after the pilot.
+
+## Build order
+
+1. Branch protection, required checks, auto-merge.
+2. `review` and `fix`.
+3. `ticket`, started by hand.
+4. `factory` on one story, 3 tickets in parallel; then several stories, then milestones.
+5. Linear webhook, through a small relay, if the delay of the schedule is a problem.
+
+The factory replaces `implement-story`, the delivery steps of `implement`, and the delivery scripts; `/implement` then
+stops at the pull request. `autonomy.md`, `delivery.md` and `/spec` change with the step that needs it.
+
+## To test in the pilot
+
+- A status posted by the workflow satisfies the required check `review`.
+- The agent of `fix` can run the project's checks, its local database included, without the credentials of the session.
+- An auto-merge wakes `factory`; otherwise the schedule does.
+- Installing the project is fast enough on a GitHub runner. If not, consider Cursor cloud agents for `ticket`.

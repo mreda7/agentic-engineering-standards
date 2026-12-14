@@ -112,6 +112,12 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
 
 ## Verified and unverified
 
+Factory, checked on 2026-12-14: `job.workflow_repository` and `job.workflow_sha`, and the `github` context of a
+called workflow (GitHub documentation); the inputs of `claude-code-action` and its checks on bots (source code of
+v1.0.298). `factory.py` ran a full cycle (review, fix, last round, removal, stop) with real reviewers and real fixes
+on a sample project, with GitHub simulated and no ticket. Unverified until the pilot: the workflows on GitHub, the
+Linear call, the screenshots, and a fix that runs the checks of the project.
+
 Skills, checked on 2026-12-14: the limit of 500 lines for a `SKILL.md`, and supporting files one level
 deep in `references/` (Agent Skills specification). Path variables are documented as replaced in
 `SKILL.md` only, hence no path token in `references/`. `/review` ran two rounds on a sample project.

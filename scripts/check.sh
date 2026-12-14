@@ -20,6 +20,9 @@ scripts/coderabbit.sh --self-test
 echo "== CI review"
 scripts/ci-review.sh --self-test
 
+echo "== factory"
+scripts/factory.py --self-test
+
 echo "== review inputs, delivery"
 scripts/review-inputs.sh --self-test
 scripts/deliver.sh --self-test

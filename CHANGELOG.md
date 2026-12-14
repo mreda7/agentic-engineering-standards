@@ -4,6 +4,14 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- Software factory, in construction (`docs/factory.md`): reusable workflows `factory-review.yml` and
+  `factory-fix.yml`. After the CI of a ticket pull request, separate reviewers (code, security, UI, UX, project
+  checklists) give one `review` status, and one session fixes what is red: 3 fixes at most for the checks, 2 for the
+  findings, then the reviewers keep or remove the code and record the risk. Template:
+  `templates/github/workflows/factory-review.yml`.
+- Reviewers and CodeRabbit report a rare case only if it can lose data, expose a secret or break the main journey,
+  and never ask to document one.
+
 ## 0.5.0 - 2026-12-14
 
 - `coderabbit.sh`: reads the findings of the section "Architecture review", Major ones included; they
