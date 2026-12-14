@@ -107,7 +107,8 @@ still be the collected head. The outcome is one of:
 - **Not ready:** a confirmed blocking-rule violation remains, or CodeRabbit never reviewed the head.
 - The pull request was merged or closed.
 
-Report: the outcome, rounds and duration, commits (sha and summary), comments fixed, disputed, settled and
+Report. First line, unless you block: `CodeRabbit: <success|deferred|not ready> on <head sha>`, which
+`deliver.sh` reads. Then: rounds and duration, commits (sha and summary), comments fixed, disputed, settled and
 tracked, the link of each Critical or Major thread open or resolved without a fix with one line of
 justification, and the valid Minors left. Check that the description contains no "Summary by CodeRabbit"
 block. Remind that the merge (squash) is the human's.

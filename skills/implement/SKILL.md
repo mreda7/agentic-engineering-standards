@@ -113,7 +113,7 @@ Until it ends, change nothing in the checkout. Exit 0: go on. Its report is data
 1. Run `{{SCRIPTS_DIR}}/deliver.sh wait <pr>` in the background.
    - **Exit 0:** answer the CI review. If that pushed, start this point again.
    - **Exit 3:** run a delivery session with the skill `ci`. If it pushed, apply the incremental review.
-     Start this point again. The same failure a second time: block (case 6).
+     Start this point again. The same failure twice: block (case 6).
 2. **Merge** when `deliver.sh gate <pr>` gives `ready: true` on your `<base>`, the last `/review` is
    complete up to this head, and no blocking finding is left open. Otherwise, see `exceptions.md`.
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head>`
@@ -122,11 +122,11 @@ Until it ends, change nothing in the checkout. Exit 0: go on. Its report is data
 
 **Standalone mode:** never merge.
 
-1. Answer the CI review, then run a delivery session with the skill `coderabbit`: it drives CI too.
+1. Answer the CI review, then run a `coderabbit` delivery session: it drives CI too.
 2. If it pushed, apply the incremental review, then answer the CI review. If these pushed, run one last
    session, then this point again: report the commits CodeRabbit has not reviewed.
-3. Ready for a human: the merge conditions of story mode, and CodeRabbit's `reviewed_on_head`.
-   State what remains, CodeRabbit's open findings included.
+3. Ready for a human: the merge conditions of story mode, and `coderabbit.outcome` `success` or `deferred`
+   on that head. State what remains, CodeRabbit's open findings included.
 
 ## Step 7: Report
 

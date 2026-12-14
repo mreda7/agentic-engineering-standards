@@ -10,13 +10,16 @@ Read only the section of the script that surprised you.
 
 ## `deliver.sh session`
 
-- **Exit 6, could not start:** nothing was done. Apply the skill (`$ci` or `$coderabbit`) in
+- **Exit 6, could not start:** it left no report, commit or edit. The state of both skills is on the pull
+  request, so starting again is safe. Apply the skill (`$ci` or `$coderabbit`) in
   this session instead. For `coderabbit`, drive `$ci` with it, and conclude only when both have
   finished on the same head.
 - **Exit 4, budget exhausted:** block (case 6). Never start another session to go on.
 - **Exit 3, blocked:** block with its question (`report`).
 - **Exit 1, failed:** read its report and the `ci` field. If what it had to fix is fixed, go on as for exit 0.
   Otherwise block (case 5).
+- **`head_after` is null:** GitHub could not be read, so the session may have pushed. Read the head before going
+  on; if it moved, go on as for a session that pushed.
 - **Exit 2, refused:** the checkout is dirty, or is not the head of the pull request. Commit, push or pull,
   then run it again.
 

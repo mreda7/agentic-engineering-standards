@@ -62,7 +62,7 @@ rounds_of() {
 state_of() {
   jq -n --arg head "$1" --argjson f "$2" --argjson r "$3" --argjson files "$4" --argjson c "$5" --arg base "$6" '
     ($r | last) as $last
-    | {head: $head, reviewed_head: $last.commit, reviewed_at: $last.at, rounds: ($r | length),
+    | {head: $head, base: $base, reviewed_head: $last.commit, reviewed_at: $last.at, rounds: ($r | length),
        open: [ $f[] | select(.open) ],
        closed: [ $f[] | select(.open | not) | {id, severity, path, line, verdict} ],
        # A branch runs its own version of the workflows, and any of them can write as

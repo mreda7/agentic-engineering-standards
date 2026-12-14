@@ -108,8 +108,8 @@ Start the next group only when every ticket of the current one is merged or bloc
    `.agents/scripts/deliver.sh session --agent codex --skill coderabbit --pr <pr> --ticket <STORY-ID>
    --out <scratch>/<story-id>/delivery-<n>`, in the background. Exit 6 (it could not start): apply both
    skills here instead. Any other code than 0: report it, and start no second session for the same failure.
-   Exit 0 does not mean that CodeRabbit is satisfied: report the printed `coderabbit` state and the open
-   findings of its report. Its record counts in the total of the story. Their commits go on the story
+   Exit 0 does not mean that CodeRabbit is satisfied: report the printed `coderabbit.outcome` (null: unknown on
+   this head) and the open findings of its report. Its record counts in the total of the story. Their commits go on the story
    branch with `Refs <STORY-ID>`. Never merge.
 
 ## Step 5: Report
