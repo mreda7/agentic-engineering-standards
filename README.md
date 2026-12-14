@@ -95,7 +95,7 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
 | Path          | What                                                                        | Edited by hand |
 | ------------- | --------------------------------------------------------------------------- | -------------- |
 | `standards/`  | Rules: autonomy, planning, delivery, guardrails, budgets, identity, traceability, review checklists | yes |
-| `skills/`     | Skills in the Agent Skills format, with `{{TOKENS}}` for agent-specific paths | yes         |
+| `skills/`     | Skills in the Agent Skills format, with `{{TOKENS}}` for agent-specific paths; rare cases in `references/`, where `{{INVOKE:<skill>}}` is the only token | yes |
 | `roles/`      | Reviewer subagents in a neutral format                                      | yes            |
 | `scripts/`    | Guard, launcher, trace, CI and CodeRabbit plumbing, build and install tools | yes            |
 | `templates/`  | Files `init-project.sh` places in a project                                 | yes            |
@@ -104,6 +104,7 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
 ## Change the standards
 
 1. Edit `standards/`, `skills/`, `roles/`, `scripts/` or `templates/`.
+   A `SKILL.md` has 1300 words at most, so that a human can review it (`scripts/check.sh` enforces it).
 2. `scripts/build_adapters.py` to regenerate `adapters/`, then `scripts/check.sh`.
 3. Pull request with both the sources and the regenerated adapters; CI fails if they differ.
 4. After merge: bump `VERSION`, add a `CHANGELOG.md` entry, tag `vX.Y.Z`. Projects move to the new
@@ -111,6 +112,11 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
    `install-codex.sh` from the tag).
 
 ## Verified and unverified
+
+Skills, checked on 2026-12-14: the limit of 500 lines for a `SKILL.md`, and supporting files one level
+deep in `references/` (Agent Skills specification). Path variables are documented as replaced in
+`SKILL.md` only, hence no path token in `references/`. `/review` ran two rounds on a sample project.
+Unverified: `deliver.sh session` and `gate` on a real pull request (offline cases only).
 
 CI review, checked on 2026-12-14: the Claude Code flags that `ci-review.sh run` uses (`--restricted`
 from the help of version 2.1.346), the install script with a pinned version, the Linear `issue` query

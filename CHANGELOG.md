@@ -24,6 +24,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   A branch that changes any workflow then needs a human before its merge (new item of blocking case 2).
 - Autonomy: blocking case 5 also covers a check or a blocking review finding that is still there after the
   fix attempts a skill allows; `implement` already used it for checks.
+- Skills `implement`, `review` and `coderabbit` are shorter, with the same rules. Rare cases are in
+  `references/`, read only when they happen. New scripts: `deliver.sh` (wait for CI, delivery session,
+  merge conditions) and `review-inputs.sh` (inputs of a review, shared with the CI review).
+- `check.sh` limits the size of the skills: 1300 words for a `SKILL.md`, 500 for a file of `references/`.
 
 ## 0.4.0 - 2026-12-14
 

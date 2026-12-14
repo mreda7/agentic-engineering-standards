@@ -20,11 +20,31 @@ scripts/coderabbit.sh --self-test
 echo "== CI review"
 scripts/ci-review.sh --self-test
 
+echo "== review inputs, delivery"
+scripts/review-inputs.sh --self-test
+scripts/deliver.sh --self-test
+
 echo "== JSON files"
 find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty
 
 echo "== adapters match the sources"
 python3 scripts/build_adapters.py --check
+
+echo "== size of the skills"
+# In words, not lines: lines can be made longer. Above the limit, cut a rule, or move a mechanical step to
+# a script or a rare case to references/. Raise a limit only with the reason in the pull request.
+too_long=0
+for f in skills/*/SKILL.md skills/*/references/*.md; do
+  case "$f" in
+    */references/*) max=500 ;;
+    skills/plan-prd/SKILL.md) max=1550 ;;  # already longer when the limit was added
+    *) max=1300 ;;
+  esac
+  words=$(wc -w <"$f" | tr -d ' ')
+  if (( words > max )); then echo "$f: $words words, limit $max"; too_long=1; fi
+done
+(( too_long == 0 )) || exit 1
+echo "all skills are within their limit"
 
 echo "== relative links in Markdown"
 python3 - <<'PY'

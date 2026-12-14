@@ -106,8 +106,13 @@ Start the next group only when every ticket of the current one is merged or bloc
      `<!-- agentic-trace -->` comments of its pull request (sessions of an earlier run). A session
      without a record cannot be counted: say that the total is partial.
 4. Move the story to `inReview`, with a comment linking the pull request.
-5. Run {{INVOKE:ci}} and {{INVOKE:coderabbit}} on it in a delivery session, as `/implement` Step 6
-   (points 1 and 2, standalone mode) describes; its record counts in the total of the story. Their commits go on the story branch with `Refs <STORY-ID>`. Never merge.
+5. Run {{INVOKE:ci}} and {{INVOKE:coderabbit}} on it in one delivery session:
+   `{{SCRIPTS_DIR}}/deliver.sh session --agent {{AGENT}} --skill coderabbit --pr <pr> --ticket <STORY-ID>
+   --out <scratch>/<story-id>/delivery-<n>`, in the background. Exit 6 (it could not start): apply both
+   skills here instead. Any other code than 0: report it, and start no second session for the same failure.
+   Exit 0 does not mean that CodeRabbit is satisfied: report the printed `coderabbit.outcome` (null: unknown on
+   this head) and the open findings of its report. Its record counts in the total of the story. Their commits go on the story
+   branch with `Refs <STORY-ID>`. Never merge.
 
 ## Step 5: Report
 
