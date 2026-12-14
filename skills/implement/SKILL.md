@@ -140,9 +140,10 @@ Any incremental review that reports a locked test that looks wrong: block (case 
      and list the pending checks;
    - exit 1 (checks cannot be read): retry once, then block (case 5).
 
-   **Standalone mode** (base = default branch): with the CI review, answer it first. Then
-   start a delivery session with the skill `coderabbit`. If that session pushed commits, answer the CI
-   review again; if this pushed too, start one last `coderabbit` session.
+   **Standalone mode** (base = default branch): with the CI review, answer it first. Then start a
+   delivery session with the skill `coderabbit`, and apply point 3. If point 3 pushed commits, start
+   one last `coderabbit` session, and apply point 3 again. Commits that this last point 3 pushes have no
+   CodeRabbit review: say so in the report.
 2. **Delivery session.** Note the head sha; the working tree is clean and everything is pushed. Write
    a context file with your file tool, one sentence each: the pull request, the ticket identifier, the
    end-to-end lock if any; for `coderabbit`, also: "Drive CI in this same session with
@@ -161,11 +162,12 @@ Any incremental review that reports a locked test that looks wrong: block (case 
    `budget_exhausted` is never that case, even without output: block (case 6). Never start a second
    session for the same failure: what is still red after the rounds of `/ci` blocks
    (case 6: they are a budget, `budgets.md` § Loop limits inside skills).
-3. **Story mode, after a delivery session.** If it pushed commits, the review does not cover them:
-   apply {{INVOKE:review}} with `--base origin/<base> --since <head sha noted in point 2>` (and
-   `--without code` with the CI review), and push
-   what it commits. Then, in every case, go back to point 1: a new failure gets its own delivery
-   session, the same failure blocks (point 2).
+3. **After a delivery session.** If it pushed commits, the review does not cover them: apply
+   {{INVOKE:review}} with `--base origin/<base> --since <head sha noted in point 2>` (and `--without code`
+   with the CI review), and push what it commits. Then:
+   - story mode: in every case, go back to point 1. A new failure gets its own delivery session, the
+     same failure blocks (point 2);
+   - standalone mode: if the session pushed commits, answer the CI review, when the project has it.
 4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
    `all_required_passed: true` and `/review` reported a complete review with no blocking finding
    left unfixed, and, with the CI review, `ci-review.sh state <pr>` gives `clean_on_head: true` (otherwise do not merge: block with case 2 if `workflow_changed` is the only reason, else case 6):

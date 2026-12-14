@@ -40,12 +40,13 @@ and standalone pull request, in CI.
 - **The reviewer closes:** the author fixes, or disputes with evidence, in the thread of the finding. Only
   the reviewer's verdict closes it (`resolved`, `withdrawn`); without one, it stays open. Suggestions
   are in the summary of the round and need no answer.
-- **Rounds:** each push starts a review. From the second one, it judges the answers and only looks for
+- **Rounds:** each push starts a review. From the second one, it judges the answers and, on the same merge base, only looks for
   defects in the new commits. 3 rounds of fixes at most, then a human decides.
 - **Merge:** besides its other checks, a pull request needs a review complete on its head, with no
   blocking or must-fix finding open. A review that did not complete is never a pass, and a branch that
   changes anything in `.github/workflows/` or `.github/actions/` needs a human.
-  Changing the target branch of the pull request makes its review incomplete: run it again.
+  Another merge base with the target branch (target changed, or merged into the branch) makes the review
+  incomplete: the next one covers the whole diff again.
 - **Trust:** a branch runs its own version of the workflows, with their secrets, and every workflow
   writes as `github-actions[bot]`. So the agent's GitHub App never gets the Workflows permission
   (`identity.md`), and no workflow that runs the code of a branch gets `pull-requests: write`. The branch name chooses
