@@ -21,6 +21,9 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   the author fixes or disputes, only the reviewer closes. `implement` uses both when the project has the
   workflow, and `review` has a new option `--without <checklist>`. To enable it:
   `init-project.sh <project-dir> --ci-review`, two secrets, and Actions read and write for the GitHub App.
+  A branch that changes any workflow then needs a human before its merge (new item of blocking case 2).
+- Autonomy: blocking case 5 also covers a check or a blocking review finding that is still there after the
+  fix attempts a skill allows; `implement` already used it for checks.
 - Skills `implement`, `review` and `coderabbit` are shorter, with the same rules. Rare cases are in
   `references/`, read only when they happen. New scripts: `deliver.sh` (wait for CI, delivery session,
   merge conditions) and `review-inputs.sh` (inputs of a review, shared with the CI review).

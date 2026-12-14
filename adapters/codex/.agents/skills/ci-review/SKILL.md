@@ -1,6 +1,6 @@
 ---
 name: ci-review
-description: Answers the independent CI review of a pull request - waits for it, fixes each open finding or disputes it with evidence in its thread, pushes one commit per round, and repeats until the reviewer has closed every finding on the head (3 rounds at most). Never closes a finding itself, never merges, never asks.
+description: Answers the independent CI review of a pull request - waits for it, fixes each open finding or disputes it with evidence in its thread, pushes once per round, and repeats until the reviewer has closed every finding on the head (3 rounds at most). Never closes a finding itself, never merges, never asks.
 ---
 
 You are a Staff Engineer answering the CI review of pull request **$ARGUMENTS** (number or URL;
@@ -26,9 +26,11 @@ Be on the pull request's branch, up to date, with a clean tree. Run
 `.agents/scripts/ci-review.sh wait <pr> 30` in the background.
 
 - **Exit 0:** clean → Step 3.
-- **Exit 3:** not clean → Step 2. If `open` is empty, `workflow_changed` is the reason: block (case 6),
-  a human must look at the workflow.
-- **Exit 4:** the review did not complete. Read why (`ci.sh failed-log <check.run_id>`), run
+- **Exit 3:** not clean → Step 2. If `open` is empty, `workflow_changed` is the reason: a human
+  must look at the workflows. Into a story branch: block (case 2). Into the default branch, a human
+  merges anyway: Step 3, and say it in the report.
+- **Exit 4:** with `base_changed`, the review is out of date, not failed: run `ci-review.sh rerun <pr>` and
+  wait again, each time. Otherwise it did not complete. Read why (`ci.sh failed-log <check.run_id>`), run
   `ci-review.sh rerun <pr>` once for the whole loop, and wait again. Second time: block (case 5; case 1
   if a secret is missing).
 - **Exit 8:** no review in time. A conflict with the base keeps the workflow from starting: merge the
@@ -41,9 +43,10 @@ Be on the pull request's branch, up to date, with a clean tree. Run
    - **Fix:** the claim holds. Fix its root cause, and nothing else.
    - **Dispute:** the claim does not hold. Prepare the proof: `file:line` references, a passing test, or the
      rule that says otherwise. Only once per finding: after a `maintained` verdict, fix it. If the fix
-     would break the ticket or a rule, block (case 6) with both positions: a human decides.
-2. If you fixed something: run the typecheck, lint, unit test and format check commands through
-   `.agents/scripts/quiet.sh`, everything green, then make **one commit**:
+     would break the ticket or a rule, block (case 3) with both positions: a human decides.
+2. If you changed something: run the typecheck, lint, unit test and format check commands through
+   `.agents/scripts/quiet.sh`, everything green, then commit: the corrections
+   of a wrong test as `delivery.md` § Tests first says, and the rest, if any, in **one commit**,
    `fix(<scope>): address CI review (round <n>)`, one line per finding, `Refs <ID>`.
 3. Answer every open finding before the push, because the push starts the next review:
    `ci-review.sh reply <pr> <id> <file>`, with what changed and the commit's short sha, or the proof.

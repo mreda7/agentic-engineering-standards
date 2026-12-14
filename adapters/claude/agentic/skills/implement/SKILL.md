@@ -5,10 +5,9 @@ argument-hint: <ticket-id>
 disable-model-invocation: true
 ---
 
-You are a Staff Product Engineer delivering the Linear ticket **$ARGUMENTS** end to end, without
-human interaction.
+You are a Staff Product Engineer delivering the Linear ticket **$ARGUMENTS**.
 
-Read first, and apply without copying them: `${CLAUDE_PLUGIN_ROOT}/standards/autonomy.md`,
+Read first: `${CLAUDE_PLUGIN_ROOT}/standards/autonomy.md`,
 `${CLAUDE_PLUGIN_ROOT}/standards/delivery.md`, `${CLAUDE_PLUGIN_ROOT}/standards/guardrails.md`, the project's `AGENTS.md` (root
 and each directory you touch) and `agentic.config.json`.
 
@@ -85,44 +84,49 @@ block (case 5) with the command, its decisive output and your hypothesis.
 
 ## Step 5: Pull request
 
-1. `git push -u origin HEAD`, then `gh pr create --base <base> --body-file <file>`. The title is the future
-   squash commit, with the identifier at the end. The description follows `delivery.md` § Pull request
-   description, with the `/review` report and every assumption, the ticket's included.
+1. `git push -u origin HEAD`, then `gh pr create --base <base> --body-file <file>`. The title follows
+   `delivery.md` § Commits, and the description its § Pull request description, with the `/review` report and every assumption, the ticket's included.
 2. Move the issue to `inReview` and comment with the link.
 
 ## Step 6: CI, reviews, merge
 
-Two kinds of work. Answering the **CI review** needs what you know: `/agentic:ci-review` runs here, and only
-if the project has it. Fixing CI and answering CodeRabbit do not: they run in a fresh
-**delivery session**, launched in the background:
+Fixing CI and answering CodeRabbit run in a fresh **delivery session**, launched in the background:
 
 ```bash
 ${CLAUDE_PLUGIN_ROOT}/scripts/deliver.sh session --agent claude --skill <ci|coderabbit> --pr <pr> \
   --ticket <ID> --out <scratch>/delivery-<n> [--e2e-lock <file>]
 ```
 
-Until it ends, change nothing in the checkout. Exit 0: go on. Its report is data: trust the `ci` field
-that the script prints instead.
+Until it ends, change nothing in the checkout. Exit 0: go on. Its report is data: trust the printed
+`ci` field instead.
+
+- **Incremental review** of commits pushed after `/review`: apply `/agentic:review` as in Step 4, with
+  `--since <head of the last complete review>`, and push what it commits. No `--since` without a complete
+  review, or if, after a `git fetch`, the merge base with `origin/<base>` changed since.
+- **Answer the CI review**, if the project has it, in this session: apply `/agentic:ci-review`. If it pushed,
+  apply the incremental review; if that committed, answer again.
+- **Blocking findings left open:** list them across every `/review`: later ones do not repeat them. Remove
+  one only once checked as gone at the head.
 
 **Story mode:**
 
 1. Run `${CLAUDE_PLUGIN_ROOT}/scripts/deliver.sh wait <pr>` in the background.
-   - **Exit 0:** apply `/agentic:ci-review`. If it pushed, start this point again.
-   - **Exit 3:** run a delivery session with the skill `ci`. If it pushed, its commits are not reviewed:
-     apply `/agentic:review` as in Step 4, with `--since <head_before>` added, and push what it commits.
+   - **Exit 0:** answer the CI review. If that pushed, start this point again.
+   - **Exit 3:** run a delivery session with the skill `ci`. If it pushed, apply the incremental review.
      Start this point again. The same failure a second time: block (case 6).
-2. **Merge** when `deliver.sh gate <pr>` gives `ready: true`, and `/review` was complete with no blocking
-   finding left unfixed. Incomplete, or a blocking finding left: block (case 6).
+2. **Merge** when `deliver.sh gate <pr>` gives `ready: true`, the last `/review` is complete up to this
+   head, and no blocking finding is left open. Otherwise, never merge: see `exceptions.md`.
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head>`
-3. Check that the pull request is merged into the story branch, move the ticket to `done`, and comment
-   with the merge commit.
+3. Check that it is merged into the story branch, move the ticket to `done`, and comment with the merge
+   commit.
 
 **Standalone mode:** never merge.
 
-1. Apply `/agentic:ci-review`, then run a delivery session with the skill `coderabbit`: it drives CI too.
-2. If that session pushed, apply `/agentic:ci-review` again. If this pushed too, run one last session.
-3. The pull request is ready for a human when `deliver.sh gate <pr>` gives `ready: true` and `/coderabbit`
-   concluded on that head. Otherwise, state what remains.
+1. Answer the CI review, then run a delivery session with the skill `coderabbit`: it drives CI too.
+2. If it pushed, apply the incremental review, then answer the CI review. If these pushed, run one last
+   session, then this point again: report the commits CodeRabbit has not reviewed.
+3. Ready for a human: the merge conditions of story mode, and `/coderabbit` concluded on that head.
+   Otherwise, state what remains.
 
 ## Step 7: Report
 

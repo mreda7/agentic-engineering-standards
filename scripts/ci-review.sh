@@ -22,14 +22,14 @@
 set -euo pipefail
 
 CHECK="agentic-review"
-WORKFLOW=".github/workflows/agentic-review.yml"
 here=$(cd "$(dirname "$0")" && pwd)
 die() { echo "ci-review.sh: $*" >&2; exit 1; }
 
-# Review comments (stdin: REST array) -> findings with their status and answers.
-# The last verdict decides; none, or an unknown one, leaves the finding open.
+# <rounds>, review comments (stdin: REST array) -> findings with their status and answers.
+# The last verdict decides; none, or an unknown one, leaves the finding open. A verdict counts only
+# once the run that wrote it has completed its round.
 findings_of() {
-  jq '
+  jq --argjson rounds "$1" '
     def bot: .user.login == "github-actions[bot]";
     def marker($re): (.body // "") | capture($re) // null;
     . as $all
@@ -39,7 +39,8 @@ findings_of() {
         | select($m != null)
         | [ $all[] | select(.in_reply_to_id == $root.id) ] | sort_by(.created_at, .id) | . as $replies
         | ([ $replies[] | select(bot)
-             | (try marker("<!-- agentic-review verdict=(?<v>[a-z]+) -->") catch null) | select(. != null) | .v ]
+             | (try marker("<!-- agentic-review verdict=(?<v>[a-z]+) run=(?<run>\\S+) -->") catch null)
+             | select(. != null) | select(.run | IN($rounds[].run)) | .v ]
            | last) as $verdict
         | {id: $root.id, severity: $m.s, path: $root.path, line: ($root.line // $root.original_line),
            url: $root.html_url, verdict: $verdict,
@@ -51,20 +52,29 @@ findings_of() {
 
 # Completed rounds (stdin: REST array of reviews).
 rounds_of() {
-  jq '[ .[] | select(.user.login == "github-actions[bot]" and ((.body // "") | contains("<!-- agentic-review complete -->")))
-        | {commit: .commit_id, at: .submitted_at} ] | sort_by(.at)'
+  jq '[ .[] | select(.user.login == "github-actions[bot]")
+        | . as $review
+        | (try ((.body // "") | capture("<!-- agentic-review complete run=(?<run>\\S+) base=(?<base>\\S+) -->")) catch null)
+        | select(. != null) | . + {commit: $review.commit_id, at: $review.submitted_at} ] | sort_by(.at)'
 }
 
-# <head> <findings> <rounds> <changed files> -> state
+# <head> <findings> <rounds> <changed files> <latest check on the head, or null> <merge base> -> state
 state_of() {
-  jq -n --arg head "$1" --argjson f "$2" --argjson r "$3" --argjson files "$4" --arg wf "$WORKFLOW" '
+  jq -n --arg head "$1" --argjson f "$2" --argjson r "$3" --argjson files "$4" --argjson c "$5" --arg base "$6" '
     ($r | last) as $last
     | {head: $head, reviewed_head: $last.commit, reviewed_at: $last.at, rounds: ($r | length),
        open: [ $f[] | select(.open) ],
        closed: [ $f[] | select(.open | not) | {id, severity, path, line, verdict} ],
-       # A branch that changes the workflow runs its own version of it: a human must look.
-       workflow_changed: ($files | index($wf) != null)}
-    | .clean_on_head = (.reviewed_head == $head and (.open | length) == 0 and (.workflow_changed | not))'
+       # A branch runs its own version of the workflows, and any of them can write as
+       # github-actions[bot]: a human must look.
+       workflow_changed: ($files | any(test("^\\.github/(workflows|actions)/"))),
+       check: $c}
+    # The summary must come from the latest run, not from an earlier one on the same head, and from a
+    # review against the current merge base: another one changes the diff and the rules.
+    | (.reviewed_head == $head and $c != null and $c.status == "completed" and .reviewed_at >= $c.started_at) as $done
+    | .complete = ($done and $last.base == $base)
+    | .base_changed = ($done and $last.base != $base)
+    | .clean_on_head = (.complete and (.open | length) == 0 and (.workflow_changed | not))'
 }
 
 # Lines of the new version that the diff (stdin) shows: GitHub refuses a comment on any other.
@@ -77,27 +87,59 @@ diff_lines() {
     /^[+ ]/ { print path "\t" n; n++ }'
 }
 
+# Number of a pull request given by number or URL: the REST paths need the number.
+pr_number() {
+  local url
+  if [[ "$1" =~ ^[0-9]+$ ]]; then echo "$1"; return; fi
+  url=$(gh repo view --json url --jq .url) || return 1
+  [[ "$1" =~ ^"$url"/pull/([0-9]+)([/?#].*)?$ ]] || die "not a pull request of $url: $1"
+  echo "${BASH_REMATCH[1]}"
+}
+
 list() { gh api --paginate "repos/{owner}/{repo}/pulls/$1" | jq -s 'add // []'; }
 
+# What must not move while the state is read: {head, base, check}; base is the merge base.
+snapshot() {
+  local p head base c
+  p=$(gh pr view "$1" --json headRefOid,baseRefName) || return 1
+  head=$(jq -r .headRefOid <<<"$p")
+  base=$(gh api "repos/{owner}/{repo}/compare/$(jq -r '.baseRefName | @uri' <<<"$p")...$head?per_page=1" |
+    jq -er .merge_base_commit.sha) || return 1
+  c=$(check_of "$head") || return 1
+  jq -nc --arg head "$head" --arg base "$base" --argjson c "$c" '{head: $head, base: $base, check: $c}'
+}
+
 state() {
-  local head findings rounds files
-  head=$(gh pr view "$1" --json headRefOid --jq .headRefOid) || return 1
-  findings=$(list "$1/comments?per_page=100" | findings_of) || return 1
+  local before after s
+  for _ in 1 2 3; do
+    before=$(snapshot "$1") || return 1
+    s=$(read_state "$1" "$before") || return 1
+    after=$(snapshot "$1") || return 1
+    if [[ "$before" == "$after" ]]; then echo "$s"; return 0; fi
+  done
+  echo "ci-review.sh: the pull request or its review changes while it is read" >&2
+  return 1
+}
+
+read_state() { # <pr> <snapshot>
+  local findings rounds files
   rounds=$(list "$1/reviews?per_page=100" | rounds_of) || return 1
+  findings=$(list "$1/comments?per_page=100" | findings_of "$rounds") || return 1
   files=$(list "$1/files?per_page=100" | jq '[.[] | .filename, (.previous_filename // empty)]') || return 1
-  state_of "$head" "$findings" "$rounds" "$files"
+  state_of "$(jq -r .head <<<"$2")" "$findings" "$rounds" "$files" "$(jq -c .check <<<"$2")" "$(jq -r .base <<<"$2")"
 }
 
 # Latest run of the check on a commit: {id, status, conclusion, started_at, run_id}, or null.
+# Not with "gh --jq", which prints nothing for null.
 check_of() {
-  gh api "repos/{owner}/{repo}/commits/$1/check-runs?check_name=$CHECK" --jq '
+  gh api "repos/{owner}/{repo}/commits/$1/check-runs?check_name=$CHECK" | jq '
     .check_runs | sort_by(.id) | last
     | if . == null then null else {id, status, conclusion, started_at,
         run_id: (.details_url | capture("/runs/(?<r>[0-9]+)") | .r)} end'
 }
 
 # Ticket and its parent, from Linear and not from the pull request: its author wrote that one.
-fetch_ticket() {
+fetch_ticket() { # <identifier> <team>
   local body out
   body=$(jq -n --arg id "$1" '{variables: {id: $id}, query:
     "query($id: String!) { issue(id: $id) { identifier title description parent { identifier title description } } }"}')
@@ -105,9 +147,17 @@ fetch_ticket() {
   out=$(printf 'header = "Authorization: %s"\n' "$LINEAR_API_KEY" |
     curl -sS --fail --max-time 30 -K - -H 'Content-Type: application/json' \
       --data "$body" https://api.linear.app/graphql) || return 1
-  jq -er '.data.issue | select(. != null)
+  ticket_text "$2" <<<"$out"
+}
+
+# <team>, answer of Linear (stdin) -> text. The branch name chooses the ticket, so only the project's team
+# is readable: an old identifier can lead to an issue that moved to another one.
+ticket_text() {
+  jq -er --arg team "$1" '
+    def ours: select(. != null) | select(.identifier | ascii_upcase | startswith(($team | ascii_upcase) + "-"));
+    .data.issue | ours
     | "# \(.identifier): \(.title)\n\n\(.description // "")",
-      (.parent | select(. != null) | "\n# Parent story \(.identifier): \(.title)\n\n\(.description // "")")' <<<"$out"
+      (.parent | ours | "\n# Parent story \(.identifier): \(.title)\n\n\(.description // "")")'
 }
 
 prepare() {
@@ -126,25 +176,29 @@ prepare() {
   fi
 
   team=$(jq -r '.tracker.team // ""' <<<"$cfg")
-  id=$(grep -oiE "(^|[^a-z0-9])${team:-[a-z][a-z0-9]*}-[0-9]+" <<<"$branch" | head -n 1 | grep -oiE '[a-z][a-z0-9]*-[0-9]+$' | tr 'a-z' 'A-Z' || true)
+  id=""
+  [[ -n "$team" ]] || echo "No tracker.team in agentic.config.json at the base: no ticket is read." >&2
+  [[ -z "$team" ]] || id=$(grep -oiE "(^|[^a-z0-9])${team}-[0-9]+" <<<"$branch" | head -n 1 | grep -oiE '[a-z][a-z0-9]*-[0-9]+$' | tr 'a-z' 'A-Z' || true)
   if [[ -n "$id" ]]; then
     [[ -n "${LINEAR_API_KEY:-}" ]] || die "LINEAR_API_KEY is missing: the reviewer needs ticket $id"
-    fetch_ticket "$id" >"$dir/ticket.md" || die "cannot read ticket $id in Linear"
+    fetch_ticket "$id" "$team" >"$dir/ticket.md" || die "cannot read ticket $id of team $team in Linear"
   else
     echo "This pull request has no ticket. Items that need one are unverified points." >"$dir/ticket.md"
   fi
 
-  findings=$(list "$pr/comments?per_page=100" | findings_of)
-  jq '[.[] | select(.open)]' <<<"$findings" >"$dir/open.json"
   rounds=$(list "$pr/reviews?per_page=100" | rounds_of)
-  since=$(jq -r 'last | .commit // ""' <<<"$rounds")
+  findings=$(list "$pr/comments?per_page=100" | findings_of "$rounds")
+  jq '[.[] | select(.open)]' <<<"$findings" >"$dir/open.json"
+  # Another merge base (target branch changed, or merged into this one) changes the diff and the rules:
+  # everything is reviewed again.
+  since=$(jq -r --arg b "$base" 'last | select(.base == $b) | .commit // ""' <<<"$rounds")
   # Rewritten history: the last reviewed commit is gone, so the whole diff is new.
   git -C "$repo" merge-base --is-ancestor "${since:-none}" HEAD 2>/dev/null || since=""
   inputs=$("$here/review-inputs.sh" "$dir" "$base" --repo "$repo" ${since:+--since "$since"})
 
-  jq --arg repo "$repo" \
+  jq --arg repo "$repo" --arg run "${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTEMPT:-$(date +%s)}" \
     --argjson round "$(jq 'length + 1' <<<"$rounds")" --argjson cfg "$cfg" \
-    '{head, base, since, repo: $repo, round: $round,
+    '{head, base, run: $run, since, repo: $repo, round: $round,
       budget: ({maxTurns: 80, maxUsd: 5} + ($cfg.budgets.ciReview // {}))}' <<<"$inputs" >"$dir/meta.json"
   write_prompt "$dir"
   echo "skip=false"
@@ -251,10 +305,10 @@ post() {
   done < <(jq -c '.[]' <<<"$comments")
 
   # Verdicts on findings that are really open, the first one for each.
-  v=$(jq --slurpfile open "$dir/open.json" "$CLEAN"'
+  v=$(jq --slurpfile open "$dir/open.json" --arg run "$(jq -r .run "$dir/meta.json")" "$CLEAN"'
     ($open[0] | map(.id)) as $ids
     | [ .verdicts[] | select(.id | IN($ids[])) ] | unique_by(.id)
-    | map({id, verdict, body: "<!-- agentic-review verdict=\(.verdict) -->\n**\(.verdict)**: \(.reason | clean)"})' "$dir/result.json")
+    | map({id, verdict, body: "<!-- agentic-review verdict=\(.verdict) run=\($run) -->\n**\(.verdict)**: \(.reason | clean)"})' "$dir/result.json")
   while IFS= read -r c; do
     [[ -n "$c" ]] || continue
     jq '{body}' <<<"$c" | gh api "repos/{owner}/{repo}/pulls/$pr/comments/$(jq .id <<<"$c")/replies" --input - >/dev/null
@@ -263,11 +317,11 @@ post() {
   open=$(jq --argjson v "$v" --argjson n "$n" \
     '([$v[] | select(.verdict != "maintained") | .id]) as $closed | [.[] | select(.id | IN($closed[]) | not)] | length + $n' "$dir/open.json")
 
-  # Last: this review is what marks the round as complete.
+  # Last: this review is what marks the round as complete, and makes its verdicts count.
   jq --argjson open "$open" --argjson n "$n" --argjson v "$v" --slurpfile m "$dir/meta.json" \
     --argjson cost "$(jq '.total_cost_usd // null' "$dir/output.json")" "$CLEAN"'
     {commit_id: $m[0].head, event: "COMMENT", body: ([
-      "<!-- agentic-review complete -->\n**Agentic code review, round \($m[0].round)**: \($open) open blocking or must-fix finding(s), \($n) new.",
+      "<!-- agentic-review complete run=\($m[0].run) base=\($m[0].base) -->\n**Agentic code review, round \($m[0].round)**: \($open) open blocking or must-fix finding(s), \($n) new.",
       "Head `\($m[0].head)`, base `\($m[0].base)`" + (if $cost then ", estimated cost $\($cost * 100 | round / 100)" else "" end) + ".",
       ([.findings[] | select(.severity == "suggestion") | "- `\(.file | clean):\(.line)` \(.title | clean): \(.fix | clean)"]
        | select(length > 0) | "**Suggestions** (optional)\n" + join("\n")),
@@ -282,14 +336,15 @@ wait_review() {
   deadline=$(( $(date +%s) + ${2:-30} * 60 ))
   while :; do
     if head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid) && c=$(check_of "$head"); then
-      errors=0
-      if [[ "$(jq -r '.status // ""' <<<"$c")" == completed ]]; then
+      if [[ "$(jq -r '.status // ""' <<<"$c")" != completed ]]; then
+        errors=0
+      else
         if s=$(state "$pr"); then
-          # A push during the reads: the new head has its own review.
-          if [[ "$(jq -r .head <<<"$s")" == "$head" ]]; then
-            jq --argjson c "$c" '. + {check: $c}' <<<"$s"
-            # The summary must come from this run, not from an earlier one on the same head.
-            jq -e --argjson c "$c" '.reviewed_head == .head and .reviewed_at >= $c.started_at' <<<"$s" >/dev/null || exit 4
+          errors=0
+          # A push or a new run during the reads: wait for that review.
+          if [[ "$(jq -r '"\(.head) \(.check.status)"' <<<"$s")" == "$head completed" ]]; then
+            jq . <<<"$s"
+            jq -e .complete <<<"$s" >/dev/null || exit 4
             jq -e .clean_on_head <<<"$s" >/dev/null && exit 0
             exit 3
           fi
@@ -329,24 +384,43 @@ self_test() {
     jq -n --argjson id "$1" --argjson r "$2" --arg u "$3" --arg b "$4" '{id: $id, in_reply_to_id: $r, user: {login: $u},
       body: $b, created_at: "2026-01-01T00:00:\($id)Z", path: "a.ts", line: 1, html_url: "u"}'
   }
-  local bot='github-actions[bot]' mark='<!-- agentic-review finding severity=must-fix -->'
+  local ok='{"status": "completed", "started_at": "2025-12-31"}' bot='github-actions[bot]' mark='<!-- agentic-review finding severity=must-fix -->'
   f=$({ c 10 null "$bot" "$mark x"; c 11 10 dev "Fixed"
-        c 20 null "$bot" "$mark x"; c 21 20 dev "Fixed"; c 22 20 "$bot" '<!-- agentic-review verdict=resolved -->'
-        c 30 null "$bot" "$mark x"; c 31 30 dev '<!-- agentic-review verdict=resolved -->'
-        c 40 null "$bot" "$mark x"; c 41 40 "$bot" '<!-- agentic-review verdict=maintained -->'
+        c 20 null "$bot" "$mark x"; c 21 20 dev "Fixed"; c 22 20 "$bot" '<!-- agentic-review verdict=resolved run=1-1 -->'
+        c 30 null "$bot" "$mark x"; c 31 30 dev '<!-- agentic-review verdict=resolved run=1-1 -->'
+        c 40 null "$bot" "$mark x"; c 41 40 "$bot" '<!-- agentic-review verdict=maintained run=1-1 -->'
         c 50 null dev "$mark x"; c 60 null "$bot" "another workflow"
-        c 70 null "$bot" "$mark x"; c 71 70 "$bot" '<!-- agentic-review verdict=withdrawn -->'; } | jq -s . | findings_of)
-  check "open findings" "$(jq -c '[.[] | select(.open) | .id]' <<<"$f")" '[10,30,40]'
+        c 70 null "$bot" "$mark x"; c 71 70 "$bot" '<!-- agentic-review verdict=withdrawn run=1-1 -->'
+        c 80 null "$bot" "$mark x"; c 81 80 "$bot" '<!-- agentic-review verdict=resolved run=2-1 -->'; } | jq -s . | findings_of '[{"run": "1-1"}]')
+  check "open findings" "$(jq -c '[.[] | select(.open) | .id]' <<<"$f")" '[10,30,40,80]'
   check "closed findings" "$(jq -c '[.[] | select(.open | not) | .id]' <<<"$f")" '[20,70]'
   check "answered" "$(jq -c '[.[] | select(.answered) | .id]' <<<"$f")" '[10,30]'
-  s=$(jq -n '[{user: {login: "github-actions[bot]"}, body: "<!-- agentic-review complete -->", commit_id: "h1", submitted_at: "2026-01-01"},
-              {user: {login: "dev"}, body: "<!-- agentic-review complete -->", commit_id: "h2", submitted_at: "2026-01-02"}]' | rounds_of)
-  check "rounds" "$(jq -c '[.[].commit]' <<<"$s")" '["h1"]'
-  check "clean" "$(state_of h1 '[]' "$s" '["a.ts"]' | jq .clean_on_head)" true
-  check "new head" "$(state_of h2 '[]' "$s" '["a.ts"]' | jq .clean_on_head)" false
-  check "never reviewed" "$(state_of h1 '[]' '[]' '["a.ts"]' | jq .clean_on_head)" false
-  check "open finding" "$(state_of h1 "$f" "$s" '["a.ts"]' | jq .clean_on_head)" false
-  check "workflow changed" "$(state_of h1 '[]' "$s" "[\"$WORKFLOW\"]" | jq .clean_on_head)" false
+  s=$(jq -n '[{user: {login: "github-actions[bot]"}, body: "<!-- agentic-review complete run=1-1 base=b1 -->", commit_id: "h1", submitted_at: "2026-01-01"},
+              {user: {login: "github-actions[bot]"}, body: "another workflow", commit_id: "h3", submitted_at: "2026-01-03"},
+              {user: {login: "dev"}, body: "<!-- agentic-review complete run=1-1 base=b1 -->", commit_id: "h2", submitted_at: "2026-01-02"}]' | rounds_of)
+  check "rounds" "$(jq -c 'map([.commit, .run, .base])' <<<"$s")" '[["h1","1-1","b1"]]'
+  check "clean" "$(state_of h1 '[]' "$s" '["a.ts"]' "$ok" b1 | jq .clean_on_head)" true
+  check "new head" "$(state_of h2 '[]' "$s" '["a.ts"]' "$ok" b1 | jq .clean_on_head)" false
+  check "never reviewed" "$(state_of h1 '[]' '[]' '["a.ts"]' "$ok" b1 | jq .clean_on_head)" false
+  check "open finding" "$(state_of h1 "$f" "$s" '["a.ts"]' "$ok" b1 | jq .clean_on_head)" false
+  check "workflow changed" "$(state_of h1 '[]' "$s" '[".github/workflows/agentic-review.yml"]' "$ok" b1 | jq .clean_on_head)" false
+  check "another workflow changed" "$(state_of h1 '[]' "$s" '[".github/workflows/x.yml"]' "$ok" b1 | jq .clean_on_head)" false
+  check "no check" "$(state_of h1 '[]' "$s" '["a.ts"]' null b1 | jq .clean_on_head)" false
+  check "rerun without summary" "$(state_of h1 '[]' "$s" '["a.ts"]' '{"status": "completed", "started_at": "2026-01-03"}' b1 | jq .clean_on_head)" false
+  check "rerun in progress" "$(state_of h1 '[]' "$s" '["a.ts"]' '{"status": "in_progress", "started_at": "2025-12-31"}' b1 | jq .clean_on_head)" false
+  check "another merge base" "$(state_of h1 '[]' "$s" '["a.ts"]' "$ok" b2 | jq .clean_on_head)" false
+  check "base changed" "$(state_of h1 '[]' "$s" '["a.ts"]' "$ok" b2 | jq .base_changed)" true
+  check "base changed, rerun failed" "$(state_of h1 '[]' "$s" '["a.ts"]' '{"status": "completed", "started_at": "2026-01-03"}' b2 | jq .base_changed)" false
+  check "wait gives up" "$(snapshot() { return 1; }; gh() { echo h1; }; check_of() { echo "$ok"; }
+    (POLL_SEC=0 wait_review 1 1) 2>&1 || true)" "ci-review.sh: GitHub cannot be read: 5 failures in a row"
+  check "no check on the commit" "$(gh() { echo '{"check_runs": []}'; }; check_of h1)" null
+  check "pull request number" "$(gh() { echo https://github.com/o/r; }; pr_number 12; pr_number https://github.com/o/r/pull/7/files)" $'12\n7'
+  check "other repository" "$(gh() { echo https://github.com/o/r; }; (pr_number https://github.com/o/z/pull/7) 2>/dev/null || echo refused)" refused
+  check "ticket" "$(jq -n '{data: {issue: {identifier: "AB-1", title: "t", parent: {identifier: "ZZ-1", title: "p"}}}}' | ticket_text ab)" '# AB-1: t'
+  check "ticket of another team" "$(jq -n '{data: {issue: {identifier: "ZZ-1", title: "t"}}}' | ticket_text AB || echo refused)" refused
+  check "stable state" "$(n="$tmp/n"; : >"$n"; read_state() { echo "read"; }
+    snapshot() { echo x >>"$n"; if (( $(wc -l <"$n") < 3 )); then wc -l <"$n"; else echo same; fi; }
+    state 1; wc -l <"$n" | tr -d ' ')" $'read\n4'
   printf '%s\n' 'diff --git a/a.ts b/a.ts' '--- a/a.ts' '+++ b/a.ts' '@@ -1,2 +5,3 @@ f' ' x' '-y' '+++ z' '+w' \
     'diff --git a/d.ts b/d.ts' '--- a/d.ts' '+++ /dev/null' '@@ -1 +0,0 @@' '-q' | diff_lines >"$tmp/lines"
   check "diff lines" "$(tr '\t\n' ': ' <"$tmp/lines")" 'a.ts:5 a.ts:6 a.ts:7 '
@@ -363,16 +437,17 @@ self_test() {
   (
     mkdir "$tmp/repo"; cd "$tmp/repo"; git init -q -b main
     commit() { git add -A; git -c user.email=t@t -c user.name=t -c commit.gpgsign=false commit -qm "$1"; }
-    echo '{"budgets": {"ciReview": {"maxUsd": 2}}}' >agentic.config.json; echo a >a.ts; commit init
+    echo '{"tracker": {"team": "AB"}, "budgets": {"ciReview": {"maxUsd": 2}}}' >agentic.config.json; echo a >a.ts; commit init
     git update-ref refs/remotes/origin/main HEAD; echo b >a.ts; commit one; echo c >b.ts; commit two
   )
-  local from=fix reviewed=""
+  local from=fix reviewed="" mb
+  mb=$(git -C "$tmp/repo" rev-parse origin/main)
   write_prompt() { :; }  # needs the generated role, which the sources do not have
   gh() {
     case "$*" in
       *comments*) echo '[]' ;;
-      *reviews*) [[ -z "$reviewed" ]] && echo '[]' || jq -n --arg c "$reviewed" '[{user: {login: "github-actions[bot]"},
-        body: "<!-- agentic-review complete -->", commit_id: $c, submitted_at: "1"}]' ;;
+      *reviews*) [[ -z "$reviewed" ]] && echo '[]' || jq -n --arg c "$reviewed" --arg mb "$mb" '[{user: {login: "github-actions[bot]"},
+        body: "<!-- agentic-review complete run=1-1 base=\($mb) -->", commit_id: $c, submitted_at: "1"}]' ;;
       *) jq -n --arg b "$from" '{head: {ref: $b}, base: {ref: "main"}}' ;;
     esac
   }
@@ -380,6 +455,8 @@ self_test() {
   check "first round" "$(jq -c '[.round, .since, .budget.maxUsd, .budget.maxTurns]' "$tmp/in/meta.json")" '[1,"",2,80]'
   reviewed=$(git -C "$tmp/repo" rev-parse HEAD~1); prepare 1 "$tmp/repo" "$tmp/in" >/dev/null
   check "second round" "$(jq -c '[.round, .since]' "$tmp/in/meta.json")$(grep -c '^diff' "$tmp/in/since.patch")" "[2,\"$reviewed\"]1"
+  mb=other; prepare 1 "$tmp/repo" "$tmp/in" >/dev/null; mb=$(git -C "$tmp/repo" rev-parse origin/main)
+  check "another merge base, next round" "$(jq -c '[.round, .since]' "$tmp/in/meta.json")" '[2,""]'
   reviewed=0123456789012345678901234567890123456789; prepare 1 "$tmp/repo" "$tmp/in" >/dev/null
   check "rewritten history" "$(jq -c '[.round, .since]' "$tmp/in/meta.json")" '[2,""]'
   from=story/abc-1-x
@@ -390,6 +467,9 @@ self_test() {
 }
 
 cmd="${1:-}"; shift || true
+case "$cmd" in
+  state|wait|reply|rerun) pr=$(pr_number "${1:?pr}"); shift; set -- "$pr" "$@" ;;
+esac
 case "$cmd" in
   prepare) prepare "${1:?pr}" "${2:?repository directory}" "${3:?output directory}" ;;
   run) run "${1:?directory}" ;;

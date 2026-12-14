@@ -79,11 +79,14 @@ session() {
 }
 
 gate() {
-  local pr="$1" root info ci review=null prefix out
+  local pr="$1" root base info ci review=null prefix out
   root=$(git rev-parse --show-toplevel)
   prefix=$(jq -r '.storyBranchPrefix // "story/"' "$root/agentic.config.json" 2>/dev/null || true)
   ci=$("$CI" checks "$pr")
-  if [[ -f "$root/.github/workflows/agentic-review.yml" ]]; then review=$("$REVIEW" state "$pr"); fi
+  # The base decides whether the CI review is on: a branch cannot turn it off.
+  base=$(gh pr view "$pr" --json baseRefName --jq .baseRefName)
+  git fetch --quiet origin "$base"
+  if git cat-file -e "FETCH_HEAD:.github/workflows/agentic-review.yml" 2>/dev/null; then review=$("$REVIEW" state "$pr"); fi
   # Read last: a push during the reads shows as a different head.
   info=$(gh pr view "$pr" --json state,baseRefName,headRefOid,mergeable)
   out=$(gate_of "$info" "$ci" "$review" "$(git rev-parse HEAD)" "${prefix:-story/}")
@@ -102,6 +105,8 @@ gate_of() {
        (if $ci.head != $i.headRefOid then "the head changed while reading CI" else empty end),
        (if $ci.summary.all_required_passed then empty else "CI is not green" end),
        (if $rv == null or ($rv.clean_on_head and $rv.head == $i.headRefOid) then empty
+        elif $rv.workflow_changed and $rv.complete and ($rv.open | length) == 0 and $rv.head == $i.headRefOid
+        then "the branch changes a workflow: a human must look"
         else "the CI review is not clean on the head" end)]}
     | {ready: (.reasons | length == 0)} + .'
 }
@@ -120,6 +125,9 @@ self_test() {
   check "CI of another head" "$(ready "$pr" "$(jq '.head = "g"' <<<"$ok")" null h)" '[false,true]'
   check "clean review" "$(ready "$pr" "$ok" '{"head":"h","clean_on_head":true}' h)" '[true,true]'
   check "open review" "$(ready "$pr" "$ok" '{"head":"h","clean_on_head":false}' h)" '[false,true]'
+
+  check "workflow changed" "$(gate_of "$pr" "$ok" '{"head":"h","clean_on_head":false,"complete":true,"open":[],"workflow_changed":true}' h story/ |
+    jq -c .reasons)" '["the branch changes a workflow: a human must look"]'
 
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/deliver.XXXXXX")
   # A fake ci.sh: `wait` ends with the next code of $tmp/codes, and writes its minutes.

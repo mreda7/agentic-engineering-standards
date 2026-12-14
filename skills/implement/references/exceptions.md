@@ -29,4 +29,10 @@ What is still red after the rounds of `/ci` is a spent budget: block (case 6).
 - **Conflict with the base:** merge `origin/<base>` into the ticket branch (a merge commit, never a
   rebase of pushed commits), then start again at Step 4.
 - **CI or the CI review is not done on this head:** back to point 1 of Step 6.
+- **The branch changes a workflow**, and nothing else is missing: block (case 2).
 - **The checkout is not the head:** `git pull --ff-only`, then run it again.
+
+## `/review`, when the gate is ready
+
+- **A blocking finding is left open:** block (case 5).
+- **The last review is incomplete** because of the time limit or another budget: block (case 6).
