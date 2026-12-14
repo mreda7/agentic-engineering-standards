@@ -36,9 +36,9 @@ echo "== size of the skills"
 too_long=0
 for f in skills/*/SKILL.md skills/*/references/*.md; do
   case "$f" in
+    */references/*) max=500 ;;
     skills/plan-prd/SKILL.md) max=1550 ;;  # already longer when the limit was added
-    */SKILL.md) max=1300 ;;
-    *) max=500 ;;
+    *) max=1300 ;;
   esac
   words=$(wc -w <"$f" | tr -d ' ')
   if (( words > max )); then echo "$f: $words words, limit $max"; too_long=1; fi

@@ -199,7 +199,7 @@ Text" | jq -s '[.]' | pick_latest | body_text)
 case "$cmd" in
   state)
     pr="$1"
-    info=$(gh pr view "$pr" --json headRefOid,reviewDecision,state,url)
+    info=$(gh pr view "$pr" --json headRefOid,headRefName,baseRefName,reviewDecision,state,url)
     sha=$(jq -r .headRefOid <<<"$info")
     # reviewDecision is the PR-level decision (a human approval counts too):
     # coderabbit_review says what CodeRabbit itself decided last, and on which commit.

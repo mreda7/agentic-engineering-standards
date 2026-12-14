@@ -18,7 +18,7 @@ set -euo pipefail
 die() { echo "review-inputs.sh: $*" >&2; exit 1; }
 
 inputs() {
-  local dir="$1" ref="$2" since="" repo="." rules="" base head f sha files
+  local dir="$1" ref="$2" since="" repo="." rules="" base head f sha
   local paths=(. ':(exclude,glob)**/package-lock.json' ':(exclude,glob)**/pnpm-lock.yaml'
     ':(exclude,glob)**/*.lock' ':(exclude,glob)**/go.sum')
   shift 2
@@ -58,10 +58,10 @@ inputs() {
 
   : >"$dir/tests-first.txt"
   for sha in $(g log --reverse --format='%H %s' "$base..$head" | awk '$2 ~ /^test/ && /add failing tests/ {print $1}'); do
-    files=$(g diff-tree --no-commit-id --name-only -r "$sha")
     { echo "### Test files of $sha: commits since, then diff to the head"
-      tr '\n' '\0' <<<"$files" | (cd "$repo" && xargs -0 git log --format='%h %s%n%b' "$sha..$head" --)
-      tr '\n' '\0' <<<"$files" | (cd "$repo" && xargs -0 git diff "$sha" "$head" --); } >>"$dir/tests-first.txt"
+      # -z: git quotes some names otherwise, and a quoted name finds nothing.
+      g diff-tree --no-commit-id --name-only -r -z "$sha" | (cd "$repo" && xargs -0 git log --format='%h %s%n%b' "$sha..$head" --)
+      g diff-tree --no-commit-id --name-only -r -z "$sha" | (cd "$repo" && xargs -0 git diff "$sha" "$head" --); } >>"$dir/tests-first.txt"
   done
 
   g diff --no-renames --name-only "${since:-$base}" "$head" | jq -R . |
@@ -78,17 +78,19 @@ self_test() {
     mkdir "$tmp/repo"; cd "$tmp/repo"; git init -q -b main
     echo old >AGENTS.md; echo old >design.md; echo a >a.ts; echo l >yarn.lock; commit init
     git switch -q -c t
-    echo one >a.test.ts; commit "test(x): add failing tests"
+    echo one >a.test.ts; echo one >'b"c.test.ts'; commit "test(x): add failing tests"
     echo new >AGENTS.md; echo new >design.md; echo b >a.ts; echo m >yarn.lock; commit "feat(x): y"
+    echo three >>'b"c.test.ts'; commit "test(x): correct b"
     echo two >>a.test.ts; commit "test(x): correct a"
   )
   out=$(inputs "$tmp/out" main --repo "$tmp/repo" --rule design.md)
-  check "files" "$(jq -c .files <<<"$out")" '["AGENTS.md","a.test.ts","a.ts","design.md","yarn.lock"]'
+  check "files" "$(jq -c .files <<<"$out")" '["AGENTS.md","a.test.ts","a.ts","\"b\\\"c.test.ts\"","design.md","yarn.lock"]'
   check "lockfile left out" "$(has diff.patch yarn.lock)" no
   (inputs "$tmp/ex" main --repo "$tmp/repo" --exclude "**/a.ts") >/dev/null
   check "excluded" "$(grep -c "^diff.* b/a.ts" "$tmp/ex/diff.patch" || true)" 0
   check "base rules" "$(cat "$tmp/out/base-rules/AGENTS.md" "$tmp/out/base-rules/design.md" | tr '\n' ' ')" "old old "
   check "corrected test" "$(has tests-first.txt 'correct a')$(has tests-first.txt '^+two')" yesyes
+  check "corrected test, quoted name" "$(has tests-first.txt '^+three')" yes
   check "no since" "$([[ -e "$tmp/out/since.patch" ]] && echo yes || echo no)" no
   out=$(inputs "$tmp/out" main --repo "$tmp/repo" --since t~1)
   check "since" "$(jq -c .files <<<"$out")$(has since.patch '^+b$')" '["a.test.ts"]no'

@@ -10,7 +10,8 @@
 #                      --out <new dir> [--e2e-lock <file>]
 #                             run the skill in a fresh headless session with the `delivery` budget, from
 #                             this checkout. It is the only writer until it ends. Prints {result,
-#                             head_before, head_after, pushed, report, ci}; `report` is its last message
+#                             head_before, head_after, pushed, report, ci, coderabbit}; `report` is its last
+#                             message, `coderabbit` (only for that skill) the state of its review on the head
 #                             exit 0: finished, 3: blocked, 4: budget exhausted, 1: failed,
 #                             6: could not start, nothing was done
 #   deliver.sh gate <pr>      what allows a merge, on one head: {ready, head, base, story, reasons}
@@ -20,6 +21,7 @@ set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
 CI="${DELIVER_CI:-$here/ci.sh}" RUN="${DELIVER_RUN:-$here/run-agent.sh}" REVIEW="${DELIVER_REVIEW:-$here/ci-review.sh}"
+RABBIT="${DELIVER_RABBIT:-$here/coderabbit.sh}"
 die() { echo "deliver.sh: $*" >&2; exit 2; }
 
 wait_ci() {
@@ -39,7 +41,7 @@ wait_ci() {
 head_of() { gh pr view "$1" --json headRefOid --jq .headRefOid; }
 
 session() {
-  local agent="" skill="" pr="" ticket="" out="" lock="" before after result ci rc
+  local agent="" skill="" pr="" ticket="" out="" lock="" before after result ci rabbit=null rc
   while (($#)); do
     case "$1" in
       --agent) agent="$2" ;; --skill) skill="$2" ;; --pr) pr="$2" ;; --ticket) ticket="$2" ;;
@@ -67,11 +69,16 @@ session() {
 
   after=$(head_of "$pr")
   result=$(jq -r '.result // "failed"' "$out/result.json" 2>/dev/null || true); result=${result:-failed}
-  # No report and no commit: the session never worked. A spent budget is not that case.
-  if [[ "$result" == failed && ! -s "$out/last-message.txt" && "$before" == "$after" ]]; then result=not_started; fi
+  # No report, no commit, pushed or not, and no edit: the session never worked. A spent budget is not that case.
+  if [[ "$result" == failed && ! -s "$out/last-message.txt" && "$before" == "$after" &&
+        "$(git rev-parse HEAD)" == "$before" && -z "$(git status --porcelain)" ]]; then result=not_started; fi
   ci=$("$CI" checks "$pr" | jq .summary || echo null)
-  jq -n --arg r "$result" --arg b "$before" --arg a "$after" --arg f "$out/last-message.txt" --argjson ci "${ci:-null}" \
-    '{result: $r, head_before: $b, head_after: $a, pushed: ($a != $b), report: $f, ci: $ci}'
+  # A session that ends well can still report that CodeRabbit has not finished.
+  if [[ "$skill" == coderabbit ]]; then
+    rabbit=$("$RABBIT" state "$pr" | jq '{head: .headRefOid, reviewed_on_head, clean_on_head}' || echo null)
+  fi
+  jq -n --argjson cr "${rabbit:-null}" --arg r "$result" --arg b "$before" --arg a "$after" --arg f "$out/last-message.txt" --argjson ci "${ci:-null}" \
+    '{result: $r, head_before: $b, head_after: $a, pushed: ($a != $b), report: $f, ci: $ci, coderabbit: $cr}'
   case "$result" in
     success) rc=0 ;; blocked) rc=3 ;; budget_exhausted) rc=4 ;; not_started) rc=6 ;; *) rc=1 ;;
   esac
@@ -89,17 +96,18 @@ gate() {
   if git cat-file -e "FETCH_HEAD:.github/workflows/agentic-review.yml" 2>/dev/null; then review=$("$REVIEW" state "$pr"); fi
   # Read last: a push during the reads shows as a different head.
   info=$(gh pr view "$pr" --json state,baseRefName,headRefOid,mergeable)
-  out=$(gate_of "$info" "$ci" "$review" "$(git rev-parse HEAD)" "${prefix:-story/}")
+  out=$(gate_of "$info" "$ci" "$review" "$(git rev-parse HEAD)" "${prefix:-story/}" "$base")
   echo "$out"
   jq -e .ready <<<"$out" >/dev/null || return 3
 }
 
-# <pull request> <ci.sh checks> <ci-review.sh state, or null> <local head> <story prefix>
+# <pull request> <ci.sh checks> <ci-review.sh state, or null> <local head> <story prefix> <base read first>
 gate_of() {
-  jq -n --argjson i "$1" --argjson ci "$2" --argjson rv "$3" --arg local "$4" --arg p "$5" '
+  jq -n --argjson i "$1" --argjson ci "$2" --argjson rv "$3" --arg local "$4" --arg p "$5" --arg base "$6" '
     {head: $i.headRefOid, base: $i.baseRefName, story: ($i.baseRefName | startswith($p)),
      reasons: [
        (if $i.state != "OPEN" then "the pull request is \($i.state)" else empty end),
+       (if $i.baseRefName != $base then "the target branch changed while reading" else empty end),
        (if $i.mergeable == "CONFLICTING" then "conflict with the base" else empty end),
        (if $local != $i.headRefOid then "the checkout is not the head of the pull request" else empty end),
        (if $ci.head != $i.headRefOid then "the head changed while reading CI" else empty end),
@@ -115,10 +123,11 @@ self_test() {
   local fails=0 tmp rc out pr='{"state":"OPEN","baseRefName":"story/a-1","headRefOid":"h","mergeable":"MERGEABLE"}'
   local ok='{"head":"h","summary":{"all_required_passed":true}}'
   check() { if [[ "$2" != "$3" ]]; then echo "FAIL $1: got $2, expected $3"; fails=$((fails + 1)); fi; }
-  ready() { gate_of "$1" "$2" "$3" "$4" story/ | jq -c '[.ready, .story]'; }
+  ready() { gate_of "$1" "$2" "$3" "$4" story/ "${5:-$(jq -r .baseRefName <<<"$1")}" | jq -c '[.ready, .story]'; }
   check "ready" "$(ready "$pr" "$ok" null h)" '[true,true]'
   check "default branch" "$(ready "$(jq '.baseRefName = "main"' <<<"$pr")" "$ok" null h)" '[true,false]'
   check "conflict" "$(ready "$(jq '.mergeable = "CONFLICTING"' <<<"$pr")" "$ok" null h)" '[false,true]'
+  check "another target" "$(ready "$pr" "$ok" null h story/b-2)" '[false,true]'
   check "merged" "$(ready "$(jq '.state = "MERGED"' <<<"$pr")" "$ok" null h)" '[false,true]'
   check "local head" "$(ready "$pr" "$ok" null other)" '[false,true]'
   check "red CI" "$(ready "$pr" '{"head":"h","summary":{"all_required_passed":false}}' null h)" '[false,true]'
@@ -126,7 +135,7 @@ self_test() {
   check "clean review" "$(ready "$pr" "$ok" '{"head":"h","clean_on_head":true}' h)" '[true,true]'
   check "open review" "$(ready "$pr" "$ok" '{"head":"h","clean_on_head":false}' h)" '[false,true]'
 
-  check "workflow changed" "$(gate_of "$pr" "$ok" '{"head":"h","clean_on_head":false,"complete":true,"open":[],"workflow_changed":true}' h story/ |
+  check "workflow changed" "$(gate_of "$pr" "$ok" '{"head":"h","clean_on_head":false,"complete":true,"open":[],"workflow_changed":true}' h story/ story/a-1 |
     jq -c .reasons)" '["the branch changes a workflow: a human must look"]'
 
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/deliver.XXXXXX")
@@ -143,7 +152,8 @@ FAKE
 d=$(dirname "$0"); while (($#)); do [[ "$1" == --out ]] && out="$2"; shift; done
 cp "$d/report" "$out/last-message.txt"; [[ ! -s "$d/result" ]] || cp "$d/result" "$out/result.json"
 FAKE
-  chmod +x "$tmp/ci" "$tmp/run"; CI="$tmp/ci" RUN="$tmp/run"
+  printf '#!/usr/bin/env bash\necho %s\n' "'{\"headRefOid\":\"h\",\"reviewed_on_head\":false,\"clean_on_head\":false}'" >"$tmp/rabbit"
+  chmod +x "$tmp/ci" "$tmp/run" "$tmp/rabbit"; CI="$tmp/ci" RUN="$tmp/run" RABBIT="$tmp/rabbit"
   waits() { tr ' ' '\n' <<<"$1" >"$tmp/codes"; rc=0; wait_ci 1 || rc=$?; echo $rc; }
   unset AGENTIC_DEADLINE
   check "wait passed" "$(waits 0)" 0
@@ -154,10 +164,12 @@ FAKE
   AGENTIC_DEADLINE=$(( $(date +%s) + 1230 )); check "deadline" "$(waits 0; cat "$tmp/minutes")" $'0\n10'
   AGENTIC_DEADLINE=$(( $(date +%s) + 60 )); check "deadline passed" "$(waits 8; cat "$tmp/minutes")" $'8\n0'
 
+  local edit=""
   # <result> <report> -> exit code and result of a session. Git and GitHub are functions here.
   run_session() {
     printf '%s' "$1" >"$tmp/result"; printf '%s' "$2" >"$tmp/report"; rm -rf "$tmp/out"; rc=0
-    out=$(git() { [[ "$1" == status ]] || echo h; }; head_of() { echo h; }
+    # An edit left by the session shows once its directory exists.
+    out=$(git() { if [[ "$1" != status ]]; then echo h; elif [[ -n "$edit" && -e "$tmp/out" ]]; then echo M; fi; }; head_of() { echo h; }
       session --agent codex --skill coderabbit --pr 1 --ticket A-1 --out "$tmp/out" --e2e-lock L) || rc=$?
     echo "$rc $(jq -r .result <<<"$out")"
   }
@@ -166,6 +178,8 @@ FAKE
   check "session blocked" "$(run_session '{"result":"blocked"}' x)" "3 blocked"
   check "session over budget, silent" "$(run_session '{"result":"budget_exhausted"}' '')" "4 budget_exhausted"
   check "session not started" "$(run_session '' '')" "6 not_started"
+  edit=1; check "session failed after an edit" "$(run_session '' '')" "1 failed"; edit=""
+  check "CodeRabbit state" "$(run_session '{"result":"success"}' x >/dev/null; jq -c .coderabbit <<<"$out")" '{"head":"h","reviewed_on_head":false,"clean_on_head":false}'
   check "session failed with a report" "$(run_session '{"result":"failed"}' x)" "1 failed"
   rm -rf "$tmp"
   (( fails == 0 )) || { echo "deliver self-test: $fails failure(s)"; exit 1; }

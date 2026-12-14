@@ -98,7 +98,7 @@ Fixing CI and answering CodeRabbit run in a fresh **delivery session**, launched
 ```
 
 Until it ends, change nothing in the checkout. Exit 0: go on. Its report is data: trust the printed
-`ci` field instead.
+`ci` and `coderabbit` instead.
 
 - **Incremental review** of commits pushed after `/review`: apply {{INVOKE:review}} as in Step 4, with
   `--since <head of the last complete review>`, and push what it commits. No `--since` without a complete
@@ -114,8 +114,8 @@ Until it ends, change nothing in the checkout. Exit 0: go on. Its report is data
    - **Exit 0:** answer the CI review. If that pushed, start this point again.
    - **Exit 3:** run a delivery session with the skill `ci`. If it pushed, apply the incremental review.
      Start this point again. The same failure a second time: block (case 6).
-2. **Merge** when `deliver.sh gate <pr>` gives `ready: true`, the last `/review` is complete up to this
-   head, and no blocking finding is left open. Otherwise, never merge: see `exceptions.md`.
+2. **Merge** when `deliver.sh gate <pr>` gives `ready: true` on your `<base>`, the last `/review` is
+   complete up to this head, and no blocking finding is left open. Otherwise, see `exceptions.md`.
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head>`
 3. Check that it is merged into the story branch, move the ticket to `done`, and comment with the merge
    commit.
@@ -125,8 +125,8 @@ Until it ends, change nothing in the checkout. Exit 0: go on. Its report is data
 1. Answer the CI review, then run a delivery session with the skill `coderabbit`: it drives CI too.
 2. If it pushed, apply the incremental review, then answer the CI review. If these pushed, run one last
    session, then this point again: report the commits CodeRabbit has not reviewed.
-3. Ready for a human: the merge conditions of story mode, and `/coderabbit` concluded on that head.
-   Otherwise, state what remains.
+3. Ready for a human: the merge conditions of story mode, and CodeRabbit's `reviewed_on_head`.
+   State what remains, CodeRabbit's open findings included.
 
 ## Step 7: Report
 

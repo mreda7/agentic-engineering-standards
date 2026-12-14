@@ -70,7 +70,8 @@ Launch them all in one message, one fresh subagent each, and wait for every repo
 - the results of the commands. End-to-end tests still running are yours to handle: say so;
 - for `code-reviewer`, `tests-first.txt`; for `checklist-reviewer`, the checklist path;
 - for `ui-reviewer` and `ux-reviewer`, the screenshots, and the app's URL if it already runs. Without
-  either, run them anyway: what they cannot see becomes unverified points.
+  either, run them anyway: what they cannot see becomes unverified points;
+- for a small screen change, "apply `ui.md` and `ux.md`": `ui-reviewer` reads only `ui.md` otherwise.
 
 ## Step 3: Judge the findings
 

@@ -57,7 +57,7 @@ Open the code at `path:line` in its **current** state. Group the comments that h
 | **Already fixed** | the current code no longer has the problem              | `Already addressed in <sha>: <where>.` |
 | **Dispute**       | the claim is wrong, or contradicts a repository rule    | `Not changing this: <reason>. See <file:line or rule>.` |
 | **Out of scope**  | true, but unrelated to the ticket and in unchanged code | create a Linear issue (same team, project, milestone) that links the thread. `Out of scope for this PR (the code is not changed here): tracked in <ID>.` |
-| **Judgment call** | ambiguous product, architecture or security choice      | most conservative option that the rules allow: fix, or dispute if the code already is that option. Reply starts with `Ambiguous choice, taking the most conservative option:` |
+| **Judgment call** | ambiguous product, architecture or security choice      | most conservative option that the rules allow: fix, or dispute if the code already is that option. Record it in the Assumptions of the pull request. Reply starts with `Ambiguous choice, taking the most conservative option:` |
 
 - **Severity:** a confirmed finding that breaks a rule marked blocking counts as Major, whatever CodeRabbit
   says. A Minor or Nitpick never starts a round: fix it only if it is valid, quick, in scope, and the round
@@ -75,8 +75,8 @@ Only if a Critical, Major or blocking-rule finding needs a fix.
 1. Apply all the fixes of the round, then re-read your diff: each change maps to a comment.
 2. Run typecheck, lint and unit tests, plus the end-to-end tests if application code changed. All green.
 3. **One commit, one push per round:** `fix(<scope>): address CodeRabbit review (round <n>)`, one line per
-   finding, `Refs <ID>`. A CI fix that `/ci` already diagnosed may go in the same push, as its own commit
-   ("One writer" in `/ci`).
+   finding, `Refs <ID>`. A CI fix that `/agentic:ci` already diagnosed may go in the same push, as its own
+   commit (its "One writer" section).
 
 ## Step 5: Reply
 
@@ -100,7 +100,8 @@ run `coderabbit.sh wait-replies <pr> 15` in the background, resolve and report t
 review of the new head, reply and resolve, without pushing again. Check `state` a last time: the head must
 still be the collected head. The outcome is one of:
 
-- **Success:** `clean_on_head` is true, every comment is triaged, no blocking-rule violation is open.
+- **Success:** `clean_on_head` is true, or only false because of fixed findings of older commits
+  (`findings-without-thread.md`); every comment is triaged, no blocking-rule violation is open.
 - **Finished with deferred threads:** the head was reviewed and no blocking-rule violation remains, but a
   Critical or Major is disputed, settled or tracked, or the rounds are spent.
 - **Not ready:** a confirmed blocking-rule violation remains, or CodeRabbit never reviewed the head.
