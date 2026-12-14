@@ -43,7 +43,8 @@ Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` an
     "spec": { "maxTurns": 60, "maxUsd": 8, "maxMinutes": 30, "maxTokens": 2000000 },
     "ticket": { "maxTurns": 200, "maxUsd": 30, "maxMinutes": 120, "maxTokens": 8000000 },
     "delivery": { "maxTurns": 100, "maxUsd": 10, "maxMinutes": 90, "maxTokens": 4000000 },
-    "story": { "maxTurns": 150, "maxUsd": 20, "maxMinutes": 600, "maxTokens": 4000000 }
+    "story": { "maxTurns": 150, "maxUsd": 20, "maxMinutes": 600, "maxTokens": 4000000 },
+    "ciReview": { "maxTurns": 80, "maxUsd": 5 }
   },
   "migrations": {
     "paths": ["**/migrations/**/*.sql"],

@@ -16,7 +16,8 @@ Autonomous runs act on GitHub as a GitHub App, not as a person.
 1. GitHub → Settings → Developer settings → GitHub Apps → New GitHub App.
    - Name: for example `<owner>-agent`. Webhook: inactive.
    - Repository permissions: Contents read and write, Pull requests read and write, Issues read
-     and write, Checks read, Actions read, Metadata read. Nothing else.
+     and write, Checks read, Metadata read, and Actions read (read and write with the CI review, to run
+     it again). Nothing else.
 2. Generate a private key and store it outside any repository (for example
    `~/.config/agentic/<app>.pem`, mode `600`).
 3. Install the App on the repositories agents work on, and note the installation id.

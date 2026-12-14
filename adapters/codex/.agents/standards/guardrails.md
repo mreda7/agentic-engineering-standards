@@ -15,6 +15,7 @@ because the action fails.
 | No self-approval labels                      | `scripts/guard.sh`                       |                                   |                                  | label must be added by a human       |
 | Destructive migration needs a human          |                                          |                                   |                                  | `agentic-pr-checks.yml`              |
 | Agent pull request lists its assumptions     |                                          |                                   |                                  | `agentic-pr-checks.yml`              |
+| CI reviewer cannot write, run code or read a GitHub token |      |                                   |                                  | `agentic-review.yml` (`ci-review.sh run`) |
 | Only listed MCP servers, pinned versions     | plugin `.mcp.json`                       | `enabledMcpjsonServers`           | MCP config                       |                                      |
 
 `scripts/guard.sh` is the single implementation of the local checks: the Claude Code plugin calls

@@ -26,6 +26,25 @@ CodeRabbit reviews only pull requests that target the default branch: the
 `templates/coderabbit.yaml` template sets no `base_branches`. Ticket pull requests into a story
 branch are reviewed by `/review` (independent reviewer agents) and CI only.
 
+## CI review
+
+Optional, per project: it is on when the repository has `.github/workflows/agentic-review.yml`. A
+reviewer that has seen neither the session nor the description of its author then reviews each ticket
+and standalone pull request, in CI.
+
+- **Split:** the CI reviewer applies `review/code.md`; `/review` leaves that checklist out and keeps the
+  others. The final pull request of a story is not reviewed again: its tickets were.
+- **One fixer:** the agent that wrote the code answers with `/ci-review`, in the same session. If that
+  session is gone, a new agent takes over from the pull request and the ticket alone.
+- **The reviewer closes:** the author fixes, or disputes with evidence, in the thread of the finding. Only
+  the reviewer's verdict closes it (`resolved`, `withdrawn`); without one, it stays open. Suggestions
+  are in the summary of the round and need no answer.
+- **Rounds:** each push starts a review. From the second one, it judges the answers and only looks for
+  defects in the new commits. 3 rounds of fixes at most, then a human decides.
+- **Merge:** besides its other checks, a pull request needs a review complete on its head, with no
+  blocking or must-fix finding open. A review that did not complete is never a pass, and a branch that
+  changes the workflow file needs a human.
+
 ## Definition of Ready
 
 A ticket is ready when its status is `Todo` (or the project's equivalent). Only `/spec` moves a

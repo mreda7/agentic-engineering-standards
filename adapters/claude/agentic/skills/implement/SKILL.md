@@ -12,7 +12,7 @@ Read first, and apply without copying them: `${CLAUDE_PLUGIN_ROOT}/standards/aut
 `${CLAUDE_PLUGIN_ROOT}/standards/delivery.md`, `${CLAUDE_PLUGIN_ROOT}/standards/guardrails.md`, the project's `AGENTS.md` (root
 and each directory you touch) and `agentic.config.json`. Call the other skills of this set the way
 your agent invokes skills: `/agentic:spec`, `/agentic:implement-story`, `/agentic:review`,
-`/agentic:ci`, `/agentic:coderabbit`.
+`/agentic:ci`, `/agentic:ci-review`, `/agentic:coderabbit`.
 
 ## Rules
 
@@ -92,7 +92,8 @@ On the final branch, everything green:
    except in the commits that correct a wrong test (`delivery.md` § Tests first).
    **Locked tests:** `git diff <base>` touches no locked test (`delivery.md` § Locked tests) except
    the allowed enabling.
-3. Apply `/agentic:review` with `--base origin/<base>` and the screenshot paths. It runs the
+3. Apply `/agentic:review` with `--base origin/<base>` and the screenshot paths, plus `--without
+   code` when the project has the CI review (`delivery.md` § CI review). It runs the
    end-to-end tests in parallel with its reviewers: do not run them before. When your context names
    an end-to-end lock, they run through `${CLAUDE_PLUGIN_ROOT}/scripts/lock.sh <lock file> <command>`. It commits its
    own fixes and reports the result of each command on the head it reviewed: run again only a
@@ -118,18 +119,23 @@ failing command, its decisive output and your hypothesis.
 Fixing CI and answering CodeRabbit need the pull request and the ticket, not this session's
 history: they run in a **delivery session**, a fresh headless session started by this one.
 
+**CI review** (`delivery.md` § CI review), only when the project has it: answering it needs this
+session's history, so `/agentic:ci-review` runs here, where the points below say so.
+
 1. **Story mode** (CodeRabbit does not review pull requests to a story branch, `delivery.md`
    § Review and merge flow): run `${CLAUDE_PLUGIN_ROOT}/scripts/ci.sh wait <pr> <minutes>` in the background, with 30
    minutes, or fewer so that it ends 10 minutes before `AGENTIC_DEADLINE` when that is set:
-   - exit 0: go to point 4;
+   - exit 0: with the CI review, apply `/agentic:ci-review`; if it pushed commits, start this point again.
+     Then go to point 4;
    - exit 3 (a check failed): start a delivery session with the skill `ci`;
    - exit 8 (checks still pending): with a deadline, wait again until those last 10 minutes, then
      block (case 6). Without one (interactive run), wait once more, then go to Step 7 without merging
      and list the pending checks;
    - exit 1 (checks cannot be read): retry once, then block (case 5).
 
-   **Standalone mode** (base = default branch): start a delivery session with the skill `coderabbit`
-   at once.
+   **Standalone mode** (base = default branch): with the CI review, apply `/agentic:ci-review` first. Then
+   start a delivery session with the skill `coderabbit`. If that session pushed commits, apply
+   `/agentic:ci-review` again; if this pushed too, start one last `coderabbit` session.
 2. **Delivery session.** Note the head sha; the working tree is clean and everything is pushed. Write
    a context file with your file tool, one sentence each: the pull request, the ticket identifier, the
    end-to-end lock if any; for `coderabbit`, also: "Drive CI in this same session with
@@ -149,18 +155,19 @@ history: they run in a **delivery session**, a fresh headless session started by
    session for the same failure: what is still red after the rounds of `/ci` blocks
    (case 6: they are a budget, `budgets.md` § Loop limits inside skills).
 3. **Story mode, after a delivery session.** If it pushed commits, the review does not cover them:
-   apply `/agentic:review` with `--base origin/<base> --since <head sha noted in point 2>`, and push
+   apply `/agentic:review` with `--base origin/<base> --since <head sha noted in point 2>` (and
+   `--without code` with the CI review), and push
    what it commits. Then, in every case, go back to point 1: a new failure gets its own delivery
    session, the same failure blocks (point 2).
 4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
    `all_required_passed: true` and `/review` reported a complete review with no blocking finding
-   left unfixed (incomplete: do not merge, block with case 6):
+   left unfixed, and, with the CI review, `ci-review.sh state <pr>` gives `clean_on_head: true` (incomplete: do not merge, block with case 6):
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head sha>`. Check the merge
    (`gh pr view <pr> --json state,baseRefName`), then move the ticket to `done` and comment with the
    merge commit. On a conflict with the story branch, merge `origin/<base>` into the ticket branch
    (a merge commit, never a rebase of pushed commits), go back to Step 4, then Step 6.
-5. **Standalone mode:** never merge. The pull request is ready when CI is green and `/coderabbit`
-   concluded on the same head; otherwise state what remains.
+5. **Standalone mode:** never merge. The pull request is ready when CI is green, `/coderabbit`
+   concluded and, with the CI review, `clean_on_head` is true, all on the same head; otherwise state what remains.
 
 ## Step 7: Report
 

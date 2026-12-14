@@ -27,7 +27,7 @@ Backlog ──/spec──▶ Todo ──/implement-story──▶ ticket PRs ─
 
 | Pull request                  | Reviewed by                      | Merged by  |
 | ----------------------------- | -------------------------------- | ---------- |
-| Ticket → story branch         | `/review` reviewers, CI          | the agent  |
+| Ticket → story branch         | `/review` reviewers, CI, CI review if enabled | the agent  |
 | Story branch → default branch | CodeRabbit, CI, a human          | a human    |
 | Standalone ticket → default   | `/review`, CodeRabbit, CI, human | a human    |
 
@@ -42,6 +42,7 @@ Details: [standards/delivery.md](standards/delivery.md).
 | `implement-story` | Orchestrates a story: one headless session per ticket, parallel when independent, final pull request |
 | `review`          | Picks reviewers from the changed files, runs them in parallel, verifies and fixes findings |
 | `ci`              | Diagnoses failed CI jobs from their logs, reproduces, fixes (3 rounds)               |
+| `ci-review`       | Answers the independent review that runs in CI, if the project has it (3 rounds)      |
 | `coderabbit`      | Triages and answers CodeRabbit on pull requests to the default branch (5 rounds)     |
 | `discovery`       | Turns an idea into a PRD pull request and Backlog tickets in Linear                  |
 | `plan-prd`        | Reviews your PRD and app screens, writes the final PRD, stops for your validation, then plans it in Linear |
@@ -69,6 +70,12 @@ git clone https://github.com/mreda7/agentic-engineering-standards ~/dev/agentic-
 - **Codex:** `scripts/install-codex.sh` copies the Codex adapter into the project (`.agents/` for
   skills, standards and scripts; `.codex/` for reviewer agents, hooks and rules), to commit. Skills
   are invoked as `$implement ABC-42`. Re-run it to upgrade.
+
+**CI review** (optional, Claude Code only): `init-project.sh <project-dir> --ci-review` also places
+`.github/workflows/agentic-review.yml`, an independent code reviewer for ticket pull requests
+([standards/delivery.md](standards/delivery.md) § CI review). Add the repository secrets
+`LINEAR_API_KEY`, and `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`). To
+turn it off, delete the workflow.
 
 The repository is private: each contributor needs read access, and CI jobs that install the plugin
 need a token with read access (`GH_TOKEN`, then `gh auth setup-git`).
@@ -100,6 +107,13 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
    `install-codex.sh` from the tag).
 
 ## Verified and unverified
+
+CI review, checked on 2026-12-14: the Claude Code flags that `ci-review.sh run` uses (`--restricted`
+from the help of version 2.1.346), the install script with a pinned version, the Linear `issue` query
+and key header, and the GitHub comment, reply and re-run documentation. `prepare`, `run`, `post`,
+`reply` and `state` ran for two rounds with the real reviewer on a sample project, with GitHub and
+Linear simulated. Unverified until the pilot: the workflow on GitHub, `wait` and `rerun`, the real
+Linear call, and that `pull-requests: write` is enough to post.
 
 Checked on 2026-12-14: the Claude Code settings `run-agent.sh` passes with `--settings`
 (`disableClaudeAiConnectors`, `disableBundledSkills`, `syncClaudeAiSkills`: documented, and their

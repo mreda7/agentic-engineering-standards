@@ -2,12 +2,20 @@
 # Sets up a project for the agentic workflow (standards/project-contract.md).
 # Never overwrites an existing file: it prints what to merge by hand instead.
 #
-# Usage: init-project.sh <project-dir> [--agent claude|codex|both]   (default: both)
+# Usage: init-project.sh <project-dir> [--agent claude|codex|both] [--ci-review]
+#   --agent      default: both
+#   --ci-review  also place the workflow of the CI review (standards/delivery.md § CI review)
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-dest="${1:?project directory required}"; agent="both"
-[[ "${2:-}" == --agent ]] && agent="${3:?claude, codex or both}"
+dest="${1:?project directory required}"; agent="both"; ci_review=""; shift
+while (($#)); do
+  case "$1" in
+    --agent) agent="${2:?claude, codex or both}"; shift 2 ;;
+    --ci-review) ci_review=1; shift ;;
+    *) echo "init-project.sh: unknown argument $1" >&2; exit 2 ;;
+  esac
+done
 [[ -d "$dest" ]] || { echo "init-project.sh: $dest is not a directory" >&2; exit 1; }
 
 place() { # <template> <target relative to the project>
@@ -24,6 +32,10 @@ place agentic.config.json agentic.config.json
 place coderabbit.yaml .coderabbit.yaml
 place pull_request_template.md .github/pull_request_template.md
 place github/workflows/agentic-pr-checks.yml .github/workflows/agentic-pr-checks.yml
+if [[ -n "$ci_review" ]]; then
+  place github/workflows/agentic-review.yml .github/workflows/agentic-review.yml
+  echo "CI review: add the repository secrets LINEAR_API_KEY, and ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN"
+fi
 if [[ "$agent" == claude || "$agent" == both ]]; then
   place claude/settings.json .claude/settings.json
   [[ -e "$dest/CLAUDE.md" ]] || { printf '@AGENTS.md\n' >"$dest/CLAUDE.md"; echo "created: CLAUDE.md"; }

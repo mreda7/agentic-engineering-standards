@@ -12,7 +12,8 @@
 #                                           (default: 80 lines)
 #   ci.sh rerun      <run_id>               rerun the failed jobs of a run (infra errors only)
 #
-# The "CodeRabbit" check is listed by `checks` but ignored by `wait`: /coderabbit owns it.
+# The "CodeRabbit" and "agentic-review" checks are listed by `checks` but ignored by `wait`:
+# /coderabbit and /ci-review own them.
 # Informative checks (INFO_CHECKS: agentic.config.json ci.informativeChecks, default none)
 # are listed too, never required, never waited for.
 # "skipping" checks (for example after a failed dependency) never count as failures.
@@ -20,6 +21,7 @@ set -euo pipefail
 
 cmd="${1:-}"; shift || true
 REVIEW_CHECK="CodeRabbit"
+CI_REVIEW_CHECK="agentic-review"
 INFO_CHECKS='[]'
 root=$(git rev-parse --show-toplevel 2>/dev/null || pwd)
 if [[ -f "$root/agentic.config.json" ]]; then
@@ -53,7 +55,7 @@ checks_json() {
   local pr="$1" all req
   all=$(gh_checks "$pr" --json name,bucket,state,workflow,link) || return 1
   req=$(gh_checks "$pr" --required --json name) || return 1
-  jq --argjson req "$req" --arg review "$REVIEW_CHECK" --argjson info "$INFO_CHECKS" '
+  jq --argjson req "$req" --arg review "$REVIEW_CHECK" --arg cireview "$CI_REVIEW_CHECK" --argjson info "$INFO_CHECKS" '
     ($req | map(.name)) as $names
     | map({name, workflow, bucket, state, link,
            run_id: ((.link | capture("/actions/runs/(?<r>[0-9]+)") | .r) // null),
@@ -62,6 +64,7 @@ checks_json() {
                       elif ($names | length) == 0 then .bucket != "skipping"
                       else (.name | IN($names[])) end),
            owner: (if .name == $review then "coderabbit"
+                   elif .name == $cireview then "ci-review"
                    elif (.name | IN($info[])) then "info" else "ci" end)})' <<<"$all"
 }
 
@@ -90,7 +93,7 @@ summary() {
                 | {name, run_id, job_id}],
        pending: [.[] | select(.owner == "ci" and .bucket == "pending") | .name],
        informative: [.[] | select(.owner == "info") | {name, bucket}],
-       # An empty or CodeRabbit-only list proves nothing about CI: never a success.
+       # An empty or review-only list proves nothing about CI: never a success.
        all_required_passed: (any(.[]; .owner == "ci" and .bucket != "skipping")
                              and ([.[] | select(.required)] | all(.bucket == "pass")))}'
 }
