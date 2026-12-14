@@ -63,8 +63,17 @@ Refs <TRACKER-ID>
   them alone: `test(<scope>): add failing tests`.
 - The implementation makes them pass without modifying or deleting them. Adding tests later is
   allowed.
-- A test that turns out to be wrong (criterion misread, impossible case) and is not locked: fix it
-  in a separate commit and record it as an assumption in the pull request.
+- **Wrong test:** a test that turns out to be wrong (criterion misread, impossible case) and is not
+  locked is corrected in its own commit, `test(<scope>): correct <test>`, which touches only tests and
+  says in its body why the test was wrong. Record it as an assumption in the pull request. A test that
+  is only hard to pass is not wrong.
+- **What a test proves:** it checks observable behavior, not the implementation, and would fail if its
+  criterion were not met. Mock only what the code does not own or control (network, clock, third-party
+  services), never the code under test.
+- **No test first** when a test would prove nothing: purely visual rendering (check it on screen),
+  configuration, renames and moves without behavior change. Check these with the suitable tool or the
+  existing tests, and say how in the pull request. Any behavior in the same ticket still gets its
+  tests first.
 
 ## Context size
 
