@@ -139,8 +139,9 @@ history: they run in a **delivery session**, a fresh headless session started by
 3. **Story mode, after a delivery session.** It pushed nothing: go to point 4. It pushed commits: the
    review does not cover them. Apply
    `/agentic:review` with `--base origin/<base> --since <head sha noted in point 2>`. If it commits,
-   push and go back to point 1. Otherwise run `ci.sh wait <pr> 30` in the background on the new head:
-   exit 0, go to point 4; otherwise block (case 5), without another delivery session.
+   push and go back to point 1. Otherwise run `ci.sh wait <pr> 30` in the background on the new head,
+   once more if it ends on its timeout (exit 8). Exit 0: go to point 4. Otherwise block (case 5),
+   without another delivery session.
 4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
    `all_required_passed: true` and `/review` reported a complete review with no blocking finding
    left unfixed (incomplete: do not merge, block with case 6):

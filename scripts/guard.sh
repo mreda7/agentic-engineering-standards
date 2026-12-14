@@ -94,6 +94,61 @@ split_commands() {
     }' | tr '\t' ' ' | tr -s ' '
 }
 
+# Refuses a secret file among the words of a command normalized by split_commands. Only one argument is
+# read as a jq filter: the first one of jq that is not an option, or the value of gh's --jq / -q.
+check_secret_words() {
+  local raw word text filter
+  local first=1 gh=0   # the next word is a command name; inside a gh command
+  local want=0 skip=0  # the filter comes next; option values to pass before it
+  local open=""        # the quote that the filter has not closed yet
+  for raw in $1; do
+    word="${raw//[\"\']/}"
+    case "$word" in \;|\&|\|) first=1 gh=0 want=0 skip=0 open=""; continue ;; esac
+
+    filter=0 text="$raw"
+    if [[ -n "$open" ]]; then
+      filter=1
+    elif ((gh)) && [[ "$word" == --jq=* ]]; then
+      filter=1 gh=0 text="${raw#*=}"
+    elif ((want && skip == 0)) && [[ "$word" != -* ]]; then
+      filter=1 want=0 gh=0
+    fi
+    is_secret_word "$word" "$filter" && deny "reading a secret file ($word)"
+
+    if ((filter)); then
+      # A quoted filter may hold several words: it ends where its quotes are balanced.
+      if [[ -n "$open" ]]; then text="$open$text"
+      else case "$text" in \'*) open="'" ;; \"*) open='"' ;; *) continue ;; esac
+      fi
+      if [[ "$open" == '"' ]]; then text="${text//\\\\/}"; text="${text//\\\"/}"; fi
+      text="${text//[^$open]/}"
+      ((${#text} % 2 == 0)) && open=""
+      continue
+    fi
+
+    # The end of a substitution, $(jq --version), ends the command in it.
+    case "$word" in *\)|?*\`) first=0 gh=0 want=0 skip=0; continue ;; esac
+    if ((skip > 0)); then skip=$((skip - 1)); continue; fi
+    case "$word" in \$\(?*|\(?*|\`?*) first=1; word="${word#\$}"; word="${word#[\(\`]}" ;; esac
+    if ((want)); then
+      case "$word" in
+        --arg|--argjson|--slurpfile|--rawfile) skip=2 ;;
+        --indent|-L) skip=1 ;;
+        -f|--from-file) want=0 ;;
+      esac
+    elif ((gh)) && [[ "$word" == --jq || "$word" == -q ]]; then
+      want=1
+    elif ((first)); then
+      case "$word" in
+        jq|*/jq) want=1 first=0 ;;
+        gh) gh=1 first=0 ;;
+        xargs|-*|[A-Za-z_]*=*) ;;
+        *) first=0 ;;
+      esac
+    fi
+  done
+}
+
 check_command() {
   local cmd="$1" main
   main=$(default_branch)
@@ -139,21 +194,7 @@ check_command() {
 
   # Reading secret files from the shell.
   if [[ "$cmd" =~ (^|[[:space:];|&\(])(cat|less|more|head|tail|bat|grep|rg|awk|sed|cp|scp|base64|xxd|od|strings|source|\.)[[:space:]] ]]; then
-    # A jq filter follows the command jq (first word of its command, or after xargs), or gh's --jq / -q.
-    local word first=1 gh=0 in_jq=0
-    for word in $cmd; do
-      word="${word//[\"\']/}"
-      is_secret_word "$word" "$in_jq" && deny "reading a secret file ($word)"
-      case "$word" in
-        \;|\&|\|) first=1 gh=0 in_jq=0 ;;
-        \$\(jq|\`jq|--jq|--jq=*) in_jq=1; first=0 ;;
-        jq|*/jq) ((first)) && in_jq=1; first=0 ;;
-        gh) ((first)) && gh=1; first=0 ;;
-        -q) ((gh)) && in_jq=1 ;;
-        xargs|-*|[A-Za-z_]*=*) ;;
-        *) first=0 ;;
-      esac
-    done
+    check_secret_words "$cmd"
   fi
   return 0
 }
@@ -225,6 +266,21 @@ deny|cat .tls.key | jq -R .
 deny|cat t.json | jq .a; cat .tls.key
 deny|cat t.json | jq .a && grep jq .tls.key
 deny|cat server.key | jq -R .
+deny|cat "$(jq --version)" .tls.key
+deny|cat $(jq -r .a t.json) .tls.key
+deny|cat "$(jq -r '.a' t.json)" .tls.key
+deny|cat `jq --version` .tls.key
+deny|cat "$(gh --version)" --jq .tls.key
+deny|cat -- --jq .tls.key
+deny|cat -- --jq=.tls.key
+deny|head -1 t.json | jq -R '. | .a' .tls.key
+deny|head -1 t.json | jq --slurpfile k .tls.key '.a'
+deny|head -1 t.json | jq 'a\' .tls.key
+deny|head -1 t.json | jq -f prog.jq .tls.key
+allow|cat t.json | jq --arg a b -r '.x | .tls.key'
+allow|cat t.json | jq "[.a, \"b c\", .tls.key]"
+allow|head -1 $(jq -r .tls.key t.json)
+allow|gh api repos/o/r --jq='.a | .tls.key' | head
 allow|cat t.json | jq -r .tls.key
 allow|cat t.json | jq -r '.items[] | .tls.key'
 allow|gh api repos/o/r --jq '.[] | .tls.key' | head

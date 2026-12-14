@@ -41,8 +41,8 @@ Read first, and apply without copying them: `${CLAUDE_PLUGIN_ROOT}/standards/rev
    format check commands (`AGENTS.md` § Commands) through `${CLAUDE_PLUGIN_ROOT}/scripts/quiet.sh`
    (`delivery.md` § Context size), and keep their status and errors. Reuse results already produced on the same head.
    **End-to-end tests**, if application code, an end-to-end test or their configuration changed since
-   their last green run: start them in the background, through the end-to-end lock when the caller
-   names one, and go on without waiting. Step 3 collects their result.
+   their last green run (none known: since the branch base): start them in the background, through the
+   end-to-end lock when the caller names one, and go on without waiting. Step 3 collects their result.
 5. **Tests first.** For each `test(<scope>): add failing tests` commit of the branch, keep
    `git diff <sha> <head> -- <its test files>` for the code reviewer.
 6. **Rules changed by the branch.** For each changed rule file (an `AGENTS.md`, a checklist, a
