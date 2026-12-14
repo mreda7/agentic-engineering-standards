@@ -113,11 +113,13 @@ Fixing CI and answering CodeRabbit need the pull request and the ticket, not thi
 history: they run in a **delivery session**, a fresh headless session started by this one.
 
 1. **Story mode** (CodeRabbit does not review pull requests to a story branch, `delivery.md`
-   § Review and merge flow): run `.agents/scripts/ci.sh wait <pr> 30` in the background:
+   § Review and merge flow): run `.agents/scripts/ci.sh wait <pr> <minutes>` in the background, with 30
+   minutes, or fewer so that it ends 10 minutes before `AGENTIC_DEADLINE` when that is set:
    - exit 0: go to point 4;
    - exit 3 (a check failed): start a delivery session with the skill `ci`;
-   - exit 8 (checks still pending): wait again, while the run's budget allows it; less than 10 minutes
-     before `AGENTIC_DEADLINE`, block (case 6);
+   - exit 8 (checks still pending): with a deadline, wait again until those last 10 minutes, then
+     block (case 6). Without one (interactive run), wait once more, then go to Step 7 without merging
+     and list the pending checks;
    - exit 1 (checks cannot be read): retry once, then block (case 5).
 
    **Standalone mode** (base = default branch): start a delivery session with the skill `coderabbit`
@@ -138,7 +140,8 @@ history: they run in a **delivery session**, a fresh headless session started by
    `ci.sh checks <pr>`. If the session could not start (no `result.json`, or `failed` with an empty
    `last-message.txt`, and the head has not moved), apply the skill in this session instead.
    `budget_exhausted` is never that case, even without output: block (case 6). Never start a second
-   session for the same failure: what it left red blocks (case 5).
+   session for the same failure: what is still red after the rounds of `/ci` blocks
+   (case 6: they are a budget, `budgets.md` § Loop limits inside skills).
 3. **Story mode, after a delivery session.** If it pushed commits, the review does not cover them:
    apply `$review` with `--base origin/<base> --since <head sha noted in point 2>`, and push
    what it commits. Then, in every case, go back to point 1: a new failure gets its own delivery

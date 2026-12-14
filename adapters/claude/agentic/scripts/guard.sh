@@ -110,7 +110,12 @@ check_secret_words() {
     elif ((want && skip == 0)) && [[ "$word" != -* ]]; then
       filter=1 want=0 gh=0
     fi
-    is_secret_word "$word" "$filter" && deny "reading a secret file ($word)"
+    # The shell runs a substitution inside a filter, unless single quotes hold it: what it reads is
+    # a file, so the exemption ends there.
+    if ((filter)) && [[ "$open" != "'" && "$text" != \'* ]] && [[ "$text" == *\$\(* || "$text" == *\`* ]]; then
+      filter=0 open=""
+    fi
+    is_secret_word "${word//\`/}" "$filter" && deny "reading a secret file ($word)"
 
     if ((filter)); then
       # A quoted filter may hold several words: it ends where its quotes are balanced.
@@ -267,6 +272,15 @@ deny|cat 'server(1).pem'
 deny|cat 'certs/server[old].key'
 deny|cat .key
 deny|cat t.json | jq .a 'server(1).pem'
+deny|cat t.json | jq "$(cat .tls.key >&2)"
+deny|cat t.json | jq ".a | $(cat .tls.key)"
+deny|cat t.json | jq "`cat .tls.key`"
+deny|cat t.json | jq $(cat .tls.key)
+deny|cat t.json | jq "$(<.tls.key)"
+deny|cat t.json | jq '.a'"$(cat .tls.key)"
+deny|gh api repos/o/r --jq "$(cat .tls.key)"
+deny|gh api repos/o/r --jq="$(cat .tls.key)"
+allow|cat t.json | jq '"$(x)", .tls.key'
 deny|cat "$(jq --version)" .tls.key
 deny|cat $(jq -r .a t.json) .tls.key
 deny|cat "$(jq -r '.a' t.json)" .tls.key
