@@ -10,7 +10,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 - `coderabbit.sh wait`, `wait-replies`: a short network failure no longer stops the wait.
 - `coderabbit.sh --self-test`: offline cases of the parser, run by `check.sh`.
 - Skill `coderabbit`: reads the findings without a thread every round, and writes the decision on each
-  one in the pull request description.
+  one in the pull request description. A finding of an older commit, checked as fixed on the head, no
+  longer prevents success.
 
 ## 0.4.0 - 2026-12-14
 

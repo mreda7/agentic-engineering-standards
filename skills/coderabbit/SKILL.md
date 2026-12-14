@@ -92,6 +92,8 @@ Open the code at `path:line` in the branch's **current** state and classify:
   an older head and the current code no longer has the problem, classify it **Already fixed** and
   note the fixing sha. It has no thread to answer in: write each decision (fixed, disputed with its
   evidence, tracked) in the **Review** section of the pull request description, and in the report.
+  `coderabbit.sh` has no command for it: read the description with `gh pr view <pr> --json body`,
+  change only that section, and write it back with `gh pr edit <pr> --body-file <file>`.
 - **Blocking rule:** a confirmed finding that breaks a rule marked blocking (`path_instructions`,
   `AGENTS.md`) is handled as Major whatever CodeRabbit's severity.
 - **Minor / Nitpick:** never triggers a round alone. If the round pushes a Critical or Major fix
@@ -145,7 +147,11 @@ The loop never waits for the user. It ends on one of:
 
 - **Success:** `clean_on_head` true on the current head (re-check `state` just before reporting:
   the head must still be the collected head), every remaining comment triaged, no confirmed
-  blocking-rule violation open.
+  blocking-rule violation open. CodeRabbit posts no new review when it finds nothing new, so a fixed
+  finding can stay in `blocking_review_findings`. `clean_on_head` false is still a success when
+  `reviewed_on_head` is true, `blocking_threads` is empty, and each finding left there comes from an
+  older commit (`from_commit` is not the head), was checked as **Already fixed** in the current code,
+  and has its fixing sha in the description. Any other finding keeps blocking.
 - **Finished with deferred threads:** the current head was reviewed, no confirmed blocking-rule
   violation remains, and either **5 rounds** were reached or nothing is left to push (each
   remaining Critical or Major is disputed with evidence, settled, or tracked in an issue). If the

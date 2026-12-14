@@ -121,6 +121,15 @@ try_read() {
   return 1
 }
 
+# Head of the pull request and its CodeRabbit check. One read for try_read: if the head and the check
+# were read apart, each head read would reset the count of a check that always fails.
+head_status() {
+  local sha st
+  sha=$(gh pr view "$1" --json headRefOid --jq .headRefOid) || return 1
+  st=$(status_of "$sha") || return 1
+  jq -n --arg sha "$sha" --argjson st "$st" '{head: $sha, coderabbit: $st}'
+}
+
 self_test() {
   local fails=0 out
   badge() { printf '<sub><picture><source srcset="x.svg" /><img width="72" alt="%s" src="x.svg" /></picture></sub>' "$1"; }
@@ -176,6 +185,12 @@ Text" | jq -s '[.]' | pick_latest | body_text)
   out=$(RETRY_SEC=0; until try_read flaky; do :; done; echo "$READ")
   [[ "$out" == ok ]] || { echo "FAIL short failure: $out"; fails=$((fails + 1)); }
   if (RETRY_SEC=0; until try_read false; do :; done) 2>/dev/null; then echo "FAIL long failure"; fails=$((fails + 1)); fi
+  # The head can be read, its check never: the wait must stop too. The loop is bounded so that a
+  # regression fails instead of hanging.
+  if (
+    gh() { case "$1" in pr) echo abc ;; repo) echo o/r ;; *) return 1 ;; esac; }
+    RETRY_SEC=0; for _ in 1 2 3 4 5 6 7 8; do try_read head_status 1 || continue; done
+  ) 2>/dev/null; then echo "FAIL check that cannot be read"; fails=$((fails + 1)); fi
   rm -f "$marker"
 
   if [[ $fails -eq 0 ]]; then echo "coderabbit self-test: all cases pass"; else echo "coderabbit self-test: $fails failure(s)"; exit 1; fi
@@ -199,7 +214,7 @@ case "$cmd" in
     # (from_commit): an incremental review with no new finding posts no review, so an
     # older finding is never dropped silently. They have no thread to reply to or resolve:
     # /coderabbit records an explicit disposition for each (fixed on the head, or a human
-    # decision).
+    # decision), and its Step 6 says when a finding fixed since then no longer holds the loop.
     # clean_on_head: reviewed_on_head, no blocking thread and no blocking review finding.
     # It is the mechanical part of the /coderabbit stop criterion and of the merge
     # criterion; an approval is not required.
@@ -277,10 +292,8 @@ case "$cmd" in
     deadline=$(( $(date +%s) + timeout_min * 60 ))
     seen_sha=""; seen_at=0
     while :; do
-      try_read gh pr view "$pr" --json headRefOid --jq .headRefOid || continue
-      sha="$READ"
-      try_read status_of "$sha" || continue
-      st="$READ"
+      try_read head_status "$pr" || continue
+      sha=$(jq -r .head <<<"$READ"); st=$(jq -c .coderabbit <<<"$READ")
       if [[ "$sha" != "$seen_sha" ]]; then seen_sha="$sha"; seen_at=$(date +%s); fi
       if [[ "$(jq -r .status <<<"$st")" == "missing" ]] &&
          (( $(date +%s) - seen_at >= missing_min * 60 )); then
