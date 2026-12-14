@@ -22,6 +22,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   workflow, and `review` has a new option `--without <checklist>`. To enable it:
   `init-project.sh <project-dir> --ci-review`, two secrets, and Actions read and write for the GitHub App.
   A branch that changes any workflow then needs a human before its merge (new item of blocking case 2).
+- Autonomy: blocking case 5 also covers a check or a blocking review finding that is still there after the
+  fix attempts a skill allows; `implement` already used it for checks.
 
 ## 0.4.0 - 2026-12-14
 

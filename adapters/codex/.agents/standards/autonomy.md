@@ -53,7 +53,8 @@ An agent stops only in these cases. Anything not on this list is decided by an a
    incorrect. The agent never edits the test that judges its own work (`delivery.md` § Locked
    tests). Found during `/review`, it does not cut the review short: the review finishes and reports
    it as blocking, then the skill that called it blocks.
-5. **Broken environment:** a tool or service is still unavailable after the retries a skill allows.
+5. **Broken environment:** a tool or service is still unavailable after the retries a skill allows, or a
+   check or a blocking review finding is still there after the fix attempts it allows.
 6. **Budget exhausted:** the run reached a limit of `budgets.md`.
 
 A project may add cases to this list in its `AGENTS.md` (section `Extra blocking cases`), never

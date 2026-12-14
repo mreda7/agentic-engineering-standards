@@ -122,8 +122,13 @@ history: they run in a **delivery session**, a fresh headless session started by
 **Incremental review:** commits pushed after `/review` are not covered by its report. Apply
 `/agentic:review` with `--base origin/<base> --since <reviewed head of the last complete review>` (and
 `--without code` with the CI review), and push what it commits. Never start from a later commit: the
-range of an incomplete review would stay unreviewed. No complete review yet: leave out `--since`. If it
-reports a locked test that looks wrong: block (case 4) before going on.
+range of an incomplete review would stay unreviewed. Leave out `--since` when there is no complete
+review yet, or when `git merge-base origin/<base> HEAD`, after a `git fetch`, is no longer the one of that
+review: the diff and the rules changed. If it reports a locked test that looks wrong: block (case 4) before going on.
+
+**Blocking findings left open:** an incremental review does not report again what an earlier `/review`
+left under **Not fixed**. Keep the list of its blocking findings across all the reviews of the branch; one
+leaves the list only when you have checked in the code, at the head, that the defect is gone.
 
 **CI review** (`delivery.md` § CI review), only when the project has it: answering it needs this
 session's history, so `/agentic:ci-review` runs here, where the points below say "answer the CI review":
@@ -171,13 +176,18 @@ session's history, so `/agentic:ci-review` runs here, where the points below say
    - standalone mode: if the session pushed commits, answer the CI review, when the project has it.
 4. **Story mode, merge:** when, on the same head, `ci.sh checks <pr>` gives
    `all_required_passed: true` and the last `/review` is complete, up to this head, with no
-   blocking finding left unfixed, and, with the CI review, `ci-review.sh state <pr>` gives `clean_on_head: true` (otherwise do not merge: block with case 2 if `workflow_changed` is the only reason, else case 6):
+   blocking finding of any `/review` left open, and, with the CI review, `ci-review.sh state <pr>` gives
+   `clean_on_head: true`:
    `gh pr merge <pr> --squash --delete-branch --match-head-commit <head sha>`. Check the merge
    (`gh pr view <pr> --json state,baseRefName`), then move the ticket to `done` and comment with the
    merge commit. On a conflict with the story branch, merge `origin/<base>` into the ticket branch
    (a merge commit, never a rebase of pushed commits), go back to Step 4, then Step 6.
+   A condition is not met: do not merge, and block with the case of its cause: 5 for a blocking finding
+   left open, 2 when `workflow_changed` is the only reason, 6 for a review that the time limit or another
+   budget left incomplete.
 5. **Standalone mode:** never merge. The pull request is ready when CI is green, the last `/review`,
-   incremental ones included, is complete, up to this head, with no blocking finding left unfixed,
+   incremental ones included, is complete, up to this head, with no blocking finding of any
+   `/review` left open,
    `/coderabbit` concluded and, with the CI review, `clean_on_head` is true, all on the same head;
    otherwise state what remains.
 
