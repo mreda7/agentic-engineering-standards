@@ -23,8 +23,9 @@ there is still something to save.
 
 Every run records the tokens it consumed in its trace (`traceability.md`, field `tokens`), for both
 agents: input and output, cached input included. For Claude Code the count includes its subagents,
-such as the reviewers of `/review`. Compare it with `cost_usd`, not alone: cached input is often most
-of the total and costs much less. It is `n/a` when the agent stopped before reporting it, for
+such as the reviewers of `/review`. The four `tokens_*` fields split the
+total by type. Compare the total with `cost_usd`, not alone: cached input is often most of it and
+costs much less. It is `n/a` when the agent stopped before reporting it, for
 example on the time limit, and for interactive runs.
 
 ## When a limit is reached

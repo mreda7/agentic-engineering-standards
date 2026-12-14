@@ -18,6 +18,10 @@ attribution lines, `delivery.md` § Commits).
 | `turns`       | Agent turns, when the agent reports them                                 |
 | `cost_usd`    | Cost estimate, when the agent reports it                                 |
 | `tokens`      | Input (cached included) + output tokens, when the agent reports them     |
+| `tokens_input` | Input tokens neither read from nor written to the cache                  |
+| `tokens_cache_read` | Input tokens read from the cache                                    |
+| `tokens_cache_write` | Input tokens written to the cache                                  |
+| `tokens_output` | Output tokens                                                           |
 | `assumptions` | Number of rows in the pull request's `## Assumptions` section            |
 | `result`      | `success`, `awaiting_validation`, `blocked`, `budget_exhausted`, `failed` |
 | `standards`   | Version of these standards (plugin version or installed tag)             |

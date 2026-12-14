@@ -57,6 +57,7 @@ else
     --arg at "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
     {run_id: $id, agent: $agent, model: $model, skill: $skill, identity: "interactive",
      started_at: $at, duration_s: null, turns: null, cost_usd: null, tokens: null,
+     tokens_input: null, tokens_cache_read: null, tokens_cache_write: null, tokens_output: null,
      assumptions: $a, result: $result, standards: $v}')
 fi
 
@@ -72,7 +73,7 @@ body=$(jq -r '
   def v: if . == null then "n/a" else tostring end;
   "<!-- agentic-trace -->\n**Agent run** `\(.run_id)`\n\n| Field | Value |\n|---|---|\n" +
   ([ "agent", "model", "skill", "identity", "started_at", "duration_s", "turns", "cost_usd",
-     "tokens", "assumptions", "result", "standards" ] as $k
+     "tokens", "tokens_input", "tokens_cache_read", "tokens_cache_write", "tokens_output", "assumptions", "result", "standards" ] as $k
    | . as $r | [$k[] | "| \(.) | \($r[.] | v) |"] | join("\n")) +
   "\n\n<details><summary>Record</summary>\n\n```json\n\(tojson)\n```\n</details>"' <<<"$json")
 gh pr comment "$pr" --body "$body" >/dev/null

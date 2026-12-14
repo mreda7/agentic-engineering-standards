@@ -111,6 +111,16 @@ tokens_of() {
   jq -s '[.[] | select(.type == "turn.completed") | .usage
           | (.input_tokens // 0) + (.output_tokens // 0)] | add // 0' "$raw" 2>/dev/null || echo 0
 }
+# Codex counts cached and cache-write input inside input_tokens: subtract them, so that the types
+# add up to the total.
+codex_types() {
+  jq -s '[.[] | select(.type == "turn.completed") | .usage] | if length == 0 then null else
+         {tokens_input: (map((.input_tokens // 0) - (.cached_input_tokens // 0)
+                             - (.cache_write_input_tokens // 0)) | add),
+          tokens_cache_read: (map(.cached_input_tokens // 0) | add),
+          tokens_cache_write: (map(.cache_write_input_tokens // 0) | add),
+          tokens_output: (map(.output_tokens // 0) | add)} end' "$raw" 2>/dev/null || true
+}
 while kill -0 "$pid" 2>/dev/null; do
   sleep 5
   elapsed=$(($(date +%s) - start))
@@ -126,15 +136,19 @@ wait "$pid"; code=$?
 duration=$(($(date +%s) - start))
 
 # Normalize what each agent reports.
-turns=null cost=null tokens=null model=unknown
+turns=null cost=null tokens=null types=null model=unknown
 if [[ "$agent" == claude ]]; then
   jq -r '.result // ""' "$raw" >"$out/last-message.txt" 2>/dev/null || true
   turns=$(jq '.num_turns // null' "$raw" 2>/dev/null || echo null)
   cost=$(jq '.total_cost_usd // null' "$raw" 2>/dev/null || echo null)
   # modelUsage includes the subagents; usage does not. Empty or zeroed (crash): unknown, not 0.
-  tokens=$(jq '[.modelUsage // {} | .[] | (.inputTokens // 0) + (.outputTokens // 0)
-                + (.cacheReadInputTokens // 0) + (.cacheCreationInputTokens // 0)]
-               | add // 0 | if . == 0 then null else . end' "$raw" 2>/dev/null || true)
+  types=$(jq '[.modelUsage // {} | .[]]
+              | {tokens_input: (map(.inputTokens // 0) | add // 0),
+                 tokens_cache_read: (map(.cacheReadInputTokens // 0) | add // 0),
+                 tokens_cache_write: (map(.cacheCreationInputTokens // 0) | add // 0),
+                 tokens_output: (map(.outputTokens // 0) | add // 0)}
+              | if add == 0 then null else . end' "$raw" 2>/dev/null || true)
+  tokens=$(jq 'if . == null then null else add end' <<<"${types:-null}")
   model=$(jq -r '(.modelUsage // {} | keys | first) // "unknown"' "$raw" 2>/dev/null || echo unknown)
   # A run killed before its JSON result leaves an empty file: jq then prints nothing, without error.
   turns=${turns:-null} cost=${cost:-null} tokens=${tokens:-null} model=${model:-unknown}
@@ -142,7 +156,9 @@ if [[ "$agent" == claude ]]; then
   [[ "$subtype" == *max_turns* || "$subtype" == *budget* ]] && killed="${killed:-$subtype}"
 else
   tokens=$(tokens_of)
+  types=$(codex_types)
 fi
+types=${types:-null}
 
 first_line=$(head -n 1 "$out/last-message.txt" 2>/dev/null || true)
 if [[ -n "$killed" ]]; then result=budget_exhausted; rc=4
@@ -155,11 +171,13 @@ jq -n --arg r "$result" --argjson c "$code" '{result: $r, exit_code: $c}' >"$out
 
 jq -n --arg id "$run_id" --arg agent "$agent" --arg model "$model" --arg skill "$skill${args:+ $args}" \
   --arg identity "$identity" --arg at "$started_at" --argjson d "$duration" --argjson turns "$turns" \
-  --argjson cost "$cost" --argjson tokens "$tokens" --arg result "$result" \
+  --argjson cost "$cost" --argjson tokens "$tokens" --argjson types "$types" --arg result "$result" \
   --arg v "$(jq -r '.version // "unknown"' "$here/../.claude-plugin/plugin.json" 2>/dev/null || cat "$here/../VERSION" 2>/dev/null || echo unknown)" '
   {run_id: $id, agent: $agent, model: $model, skill: $skill, identity: $identity, started_at: $at,
-   duration_s: $d, turns: $turns, cost_usd: $cost, tokens: $tokens, assumptions: null,
-   result: $result, standards: $v}' >"$out/trace.json"
+   duration_s: $d, turns: $turns, cost_usd: $cost, tokens: $tokens,
+   tokens_input: $types.tokens_input, tokens_cache_read: $types.tokens_cache_read,
+   tokens_cache_write: $types.tokens_cache_write, tokens_output: $types.tokens_output,
+   assumptions: null, result: $result, standards: $v}' >"$out/trace.json"
 
 # The pull request the skill named, if any: it may have worked outside this checkout's branch.
 pr=$(head -n 1 "$AGENTIC_PR_FILE" 2>/dev/null | tr -d '[:space:]' || true)

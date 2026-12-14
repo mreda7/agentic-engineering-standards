@@ -99,7 +99,9 @@ scripts/run-agent.sh --agent claude --budget ticket --skill implement --args ABC
 
 ## Verified and unverified
 
-Checked against the official documentation on 2026-12-13: the token counts of the Claude Code JSON
+Checked on 2026-12-14: the `usage` fields of `codex exec --json` (source code of Codex). Unverified:
+that its `input_tokens` includes the cached and cache-write tokens, which the split by type of the
+trace assumes. Checked against the official documentation on 2026-12-13: the token counts of the Claude Code JSON
 result (`modelUsage`, subagents included). Checked on 2026-12-12: the Claude Code plugin, marketplace,
 settings, hook and headless formats; Codex skills (`.agents/skills`), custom agents
 (`.codex/agents/*.toml`), rules (`.codex/rules`) and `codex exec --json`. Two points are

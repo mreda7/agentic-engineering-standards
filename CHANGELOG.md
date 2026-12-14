@@ -4,6 +4,9 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- `run-agent.sh`, `trace.sh`: the trace splits the tokens by type (`tokens_input`,
+  `tokens_cache_read`, `tokens_cache_write`, `tokens_output`); `tokens` stays their total.
+
 ## 0.3.0 - 2026-12-13
 
 - Skill `review`: no longer ends after 3 reviews whatever remains, and never stops for a human
