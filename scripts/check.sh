@@ -14,6 +14,9 @@ fi
 echo "== guard rules"
 scripts/guard.sh --self-test
 
+echo "== CodeRabbit parser"
+scripts/coderabbit.sh --self-test
+
 echo "== JSON files"
 find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty
 
