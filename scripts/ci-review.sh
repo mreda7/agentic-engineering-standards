@@ -71,7 +71,9 @@ state_of() {
        check: $c}
     # The summary must come from the latest run, not from an earlier one on the same head, and from a
     # review against the current merge base: another one changes the diff and the rules.
-    | .complete = (.reviewed_head == $head and $last.base == $base and $c != null and $c.status == "completed" and .reviewed_at >= $c.started_at)
+    | (.reviewed_head == $head and $c != null and $c.status == "completed" and .reviewed_at >= $c.started_at) as $done
+    | .complete = ($done and $last.base == $base)
+    | .base_changed = ($done and $last.base != $base)
     | .clean_on_head = (.complete and (.open | length) == 0 and (.workflow_changed | not))'
 }
 
@@ -358,9 +360,11 @@ wait_review() {
   deadline=$(( $(date +%s) + ${2:-30} * 60 ))
   while :; do
     if head=$(gh pr view "$pr" --json headRefOid --jq .headRefOid) && c=$(check_of "$head"); then
-      errors=0
-      if [[ "$(jq -r '.status // ""' <<<"$c")" == completed ]]; then
+      if [[ "$(jq -r '.status // ""' <<<"$c")" != completed ]]; then
+        errors=0
+      else
         if s=$(state "$pr"); then
+          errors=0
           # A push or a new run during the reads: wait for that review.
           if [[ "$(jq -r '"\(.head) \(.check.status)"' <<<"$s")" == "$head completed" ]]; then
             jq . <<<"$s"
@@ -429,6 +433,10 @@ self_test() {
   check "rerun without summary" "$(state_of h1 '[]' "$s" '["a.ts"]' '{"status": "completed", "started_at": "2026-01-03"}' b1 | jq .clean_on_head)" false
   check "rerun in progress" "$(state_of h1 '[]' "$s" '["a.ts"]' '{"status": "in_progress", "started_at": "2025-12-31"}' b1 | jq .clean_on_head)" false
   check "another merge base" "$(state_of h1 '[]' "$s" '["a.ts"]' "$ok" b2 | jq .clean_on_head)" false
+  check "base changed" "$(state_of h1 '[]' "$s" '["a.ts"]' "$ok" b2 | jq .base_changed)" true
+  check "base changed, rerun failed" "$(state_of h1 '[]' "$s" '["a.ts"]' '{"status": "completed", "started_at": "2026-01-03"}' b2 | jq .base_changed)" false
+  check "wait gives up" "$(snapshot() { return 1; }; gh() { echo h1; }; check_of() { echo "$ok"; }
+    (POLL_SEC=0 wait_review 1 1) 2>&1 || true)" "ci-review.sh: GitHub cannot be read: 5 failures in a row"
   check "no check on the commit" "$(gh() { echo '{"check_runs": []}'; }; check_of h1)" null
   check "pull request number" "$(gh() { echo https://github.com/o/r; }; pr_number 12; pr_number https://github.com/o/r/pull/7/files)" $'12\n7'
   check "other repository" "$(gh() { echo https://github.com/o/r; }; (pr_number https://github.com/o/z/pull/7) 2>/dev/null || echo refused)" refused

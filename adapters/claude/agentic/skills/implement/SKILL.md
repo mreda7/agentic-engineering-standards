@@ -175,8 +175,9 @@ Any incremental review that reports a locked test that looks wrong: block (case 
    (`gh pr view <pr> --json state,baseRefName`), then move the ticket to `done` and comment with the
    merge commit. On a conflict with the story branch, merge `origin/<base>` into the ticket branch
    (a merge commit, never a rebase of pushed commits), go back to Step 4, then Step 6.
-5. **Standalone mode:** never merge. The pull request is ready when CI is green, `/coderabbit`
-   concluded and, with the CI review, `clean_on_head` is true, all on the same head; otherwise state what remains.
+5. **Standalone mode:** never merge. The pull request is ready when CI is green, the last `/review`,
+   incremental ones included, is complete with no blocking finding left unfixed, `/coderabbit` concluded
+   and, with the CI review, `clean_on_head` is true, all on the same head; otherwise state what remains.
 
 ## Step 7: Report
 
