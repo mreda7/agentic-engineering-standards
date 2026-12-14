@@ -10,7 +10,7 @@ the pull request of the current branch, `gh pr view --json number`).
 **Goal:** every required check of the pull request's **current head** is green. `ci.sh checks`
 says which checks are required (`required`); informative checks (`agentic.config.json`
 `ci.informativeChecks`) never block. The `CodeRabbit` check belongs to `/coderabbit`: `/ci` lists
-it without handling it.
+it without handling it. So does `agentic-review`, which belongs to `/ci-review`.
 
 All GitHub plumbing goes through `${CLAUDE_PLUGIN_ROOT}/scripts/ci.sh` (compact JSON). Code rules are in the
 `AGENTS.md` files; delivery rules in `${CLAUDE_PLUGIN_ROOT}/standards/delivery.md`.

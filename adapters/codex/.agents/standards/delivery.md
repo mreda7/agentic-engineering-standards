@@ -26,6 +26,32 @@ CodeRabbit reviews only pull requests that target the default branch: the
 `templates/coderabbit.yaml` template sets no `base_branches`. Ticket pull requests into a story
 branch are reviewed by `/review` (independent reviewer agents) and CI only.
 
+## CI review
+
+Optional, per project: it is on when the base of the pull request has
+`.github/workflows/agentic-review.yml`: a branch that deletes the file does not turn it off. A
+reviewer that has seen neither the session nor the description of its author then reviews each ticket
+and standalone pull request, in CI.
+
+- **Split:** the CI reviewer applies `review/code.md`; `/review` leaves that checklist out and keeps the
+  others. The final pull request of a story is not reviewed again: its tickets were.
+- **One fixer:** the agent that wrote the code answers with `/ci-review`, in the same session. If that
+  session is gone, a new agent takes over from the pull request and the ticket alone.
+- **The reviewer closes:** the author fixes, or disputes with evidence, in the thread of the finding. Only
+  the reviewer's verdict closes it (`resolved`, `withdrawn`); without one, it stays open. Suggestions
+  are in the summary of the round and need no answer.
+- **Rounds:** each push starts a review. From the second one, it judges the answers and, on the same merge base, only looks for
+  defects in the new commits. 3 rounds of fixes at most, then a human decides.
+- **Merge:** besides its other checks, a pull request needs a review complete on its head, with no
+  blocking or must-fix finding open. A review that did not complete is never a pass, and a branch that
+  changes anything in `.github/workflows/` or `.github/actions/` needs a human.
+  Another merge base with the target branch (target changed, or merged into the branch) makes the review
+  incomplete: the next one covers the whole diff again.
+- **Trust:** a branch runs its own version of the workflows, with their secrets, and every workflow
+  writes as `github-actions[bot]`. So the agent's GitHub App never gets the Workflows permission
+  (`identity.md`), and no workflow that runs the code of a branch gets `pull-requests: write`. The branch name chooses
+  the ticket that the reviewer reads, only in the team of `agentic.config.json` at the base.
+
 ## Definition of Ready
 
 A ticket is ready when its status is `Todo` (or the project's equivalent). Only `/spec` moves a

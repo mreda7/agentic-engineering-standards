@@ -16,6 +16,14 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   `implement` and the code checklist no longer contradict `delivery.md` on this.
 - Tests first: tests check behavior and mock only external boundaries; visual rendering, configuration
   and renames are exempt. The code reviewer checks that each test would fail without its criterion.
+- CI review (optional, pilot): the workflow `agentic-review.yml` has an independent reviewer apply the
+  code checklist to ticket pull requests, with one thread per finding. New skill `ci-review` (3 rounds):
+  the author fixes or disputes, only the reviewer closes. `implement` uses both when the project has the
+  workflow, and `review` has a new option `--without <checklist>`. To enable it:
+  `init-project.sh <project-dir> --ci-review`, two secrets, and Actions read and write for the GitHub App.
+  A branch that changes any workflow then needs a human before its merge (new item of blocking case 2).
+- Autonomy: blocking case 5 also covers a check or a blocking review finding that is still there after the
+  fix attempts a skill allows; `implement` already used it for checks.
 
 ## 0.4.0 - 2026-12-14
 

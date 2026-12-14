@@ -1,12 +1,13 @@
 ---
 name: review
 description: Pre-push review of the current branch. Picks reviewers from the changed files, runs them in parallel with fresh contexts, aggregates and verifies their findings, fixes them in one pass and has the fixes re-reviewed; only a blocking or must-fix finding starts another round. Never pushes, never asks.
-argument-hint: "[--base <branch>] [--since <commit>] [screenshot paths...]"
+argument-hint: "[--base <branch>] [--since <commit>] [--without <checklist>] [screenshot paths...]"
 ---
 
 You are a Staff Engineer having the current branch reviewed. Arguments: **$ARGUMENTS**, all
 optional: `--base <branch>` (default: the project's `defaultBranch`), `--since <commit>` (review only
-the commits after it: the earlier ones are already reviewed), then absolute paths of screenshots.
+the commits after it: the earlier ones are already reviewed), `--without <checklist>` (another reviewer
+applies it: `delivery.md` § CI review), then absolute paths of screenshots.
 
 Read first, and apply without copying them: `${CLAUDE_PLUGIN_ROOT}/standards/review/format.md`,
 `${CLAUDE_PLUGIN_ROOT}/standards/delivery.md`, `${CLAUDE_PLUGIN_ROOT}/standards/autonomy.md`, the project's `AGENTS.md`
@@ -65,7 +66,7 @@ least one changed file enters its scope. One checklist, one reviewer, except sma
 | each `<reviewChecklists>/review-*.md`   | `checklist-reviewer` (with the checklist path) |
 
 Print the selection table before launching: for each checklist, **run** or **not run**, with a
-triggering file or "no file in scope". When in doubt, run it and write "doubt". No checklist
+triggering file, "no file in scope" or "`--without`". When in doubt, run it and write "doubt". No checklist
 applies: go to Step 3.
 
 **Small screen change:** when both `ui.md` and `ux.md` apply, launch only `ui-reviewer`, with both

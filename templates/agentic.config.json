@@ -38,6 +38,10 @@
       "maxUsd": 20,
       "maxMinutes": 600,
       "maxTokens": 4000000
+    },
+    "ciReview": {
+      "maxTurns": 80,
+      "maxUsd": 5
     }
   },
   "migrations": {

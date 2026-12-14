@@ -8,7 +8,9 @@ there is still something to save.
 
 `agentic.config.json` § `budgets` holds one budget per kind of run: `spec`, `ticket`, `story`,
 `delivery` (the CI and CodeRabbit loops `/implement` starts in their own session).
-`scripts/run-agent.sh --budget <kind>` applies it. Starting values are in
+`scripts/run-agent.sh --budget <kind>` applies it. The CI review (`delivery.md`
+§ CI review) reads `ciReview` (`maxTurns` and `maxUsd` of one review; its workflow limits the time).
+Starting values are in
 `templates/agentic.config.json`; tune them from the traces (`traceability.md`).
 
 ## How each agent enforces them
@@ -37,7 +39,8 @@ pushed. Nothing restarts automatically with a larger budget.
 
 ## Loop limits inside skills
 
-Skills keep their own round limits, which are budgets too: `/ci` 3 rounds, `/coderabbit` 5 rounds.
+Skills keep their own round limits, which are budgets too: `/ci` 3 rounds, `/ci-review` 3 rounds,
+`/coderabbit` 5 rounds.
 `/review` has no fixed maximum: it starts another round only for a blocking or must-fix
 finding, and only while its fixes make progress. Reaching a limit ends the loop with a report, as
 each skill describes.
