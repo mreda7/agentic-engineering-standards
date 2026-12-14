@@ -77,9 +77,8 @@ git clone https://github.com/mreda7/agentic-engineering-standards ~/dev/agentic-
 `LINEAR_API_KEY` (restricted to the Read permission and to the project's team), and `ANTHROPIC_API_KEY` or `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`). To
 turn it off, delete the workflow on the default branch.
 
-The skill and the workflow come with `v0.5.0`. Before that tag exists, replace two refs in the project
-with the full sha of the same commit of this repository: `ref: v0.5.0` in `agentic-review.yml`, and the
-plugin's `ref` (`v0.4.0`) in `.claude/settings.json` (a sha needs Claude Code 2.1.324 or later).
+The skill and the workflow need `v0.5.0` or later. Keep the same version in both: the `ref` of the
+standards checkout in `agentic-review.yml`, and the plugin's `ref` in `.claude/settings.json`.
 
 The repository is public: contributors and CI jobs need no token to read it. From a private copy, they
 need one with read access, also as the `token` of the standards checkout in `agentic-review.yml`.

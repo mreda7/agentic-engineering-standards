@@ -35,7 +35,7 @@ place github/workflows/agentic-pr-checks.yml .github/workflows/agentic-pr-checks
 if [[ -n "$ci_review" ]]; then
   place github/workflows/agentic-review.yml .github/workflows/agentic-review.yml
   echo "CI review: add the repository secrets LINEAR_API_KEY, and ANTHROPIC_API_KEY or CLAUDE_CODE_OAUTH_TOKEN"
-  echo "CI review: before the tag v0.5.0 exists, pin a commit sha instead (README.md, CI review)"
+  echo "CI review: keep the same version in agentic-review.yml and in .claude/settings.json (v0.5.0 or later)"
 fi
 if [[ "$agent" == claude || "$agent" == both ]]; then
   place claude/settings.json .claude/settings.json
