@@ -80,8 +80,10 @@ Pilot, checked on 2026-12-15 on GitHub runners: a run of `Factory ticket` starte
 `workflow_run` (GitHub documentation: such events start no workflow, except a dispatch); with
 `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on, Claude Code refuses to run Bash without its sandbox, which `claude-code-action`
 v1.0.298 installs only for `allowed_non_write_users` (its `action.yml`); once installed, the sandbox blocks Docker and
-the step summary, and adds dotfiles to the repository. Unverified until the next run: that a session started by the
-App sends `workflow_run`.
+the step summary, and adds dotfiles to the repository. A session started by the App sends `workflow_run` (seen on
+showroom). CodeRabbit can end its check with "Prior review carried forward" and no review. GitHub documentation:
+`check_run` runs the workflow of the default branch, and not for a check suite created by GitHub Actions. Unverified
+until the next run: that the check of CodeRabbit starts `factory`.
 
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge

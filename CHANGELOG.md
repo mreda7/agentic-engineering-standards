@@ -4,6 +4,12 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.6.2 - 2026-12-15
+
+- The caller `factory.yml` also runs when the check of CodeRabbit ends on a final pull request. When CodeRabbit
+  carries its previous review forward, or is rate limited, its check passes without a review, so no
+  `pull_request_review` started `factory`, and asking CodeRabbit again waited for the hourly schedule.
+
 ## 0.6.1 - 2026-12-15
 
 - Fixes found by the pilot. The GitHub App of the factory now needs **Actions: read and write**: `factory.py` starts
