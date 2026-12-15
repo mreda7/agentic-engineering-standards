@@ -6,6 +6,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## 0.6.0 - 2026-12-15
 
+- Set-up: the default branch requires `decisions` but not an up-to-date branch. The access check of a human ticket
+  is dropped: a session that still lacks the access fails and says so. `/spec` names `Spec Review` in its rules.
 - The factory runs on events: a failed session of `Factory ticket` or `Factory CodeRabbit`, a CodeRabbit review of a
   final pull request, and a change of status in Linear through the new Supabase Edge Function
   `templates/supabase/functions/linear-to-factory`. The schedule of `factory.yml` goes from every 15 minutes to every

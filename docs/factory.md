@@ -42,8 +42,8 @@ example, is not specified: `factory` does not start it, and says so in the summa
 
 **Human tickets.** When a story needs an account, a secret or a permission, `/spec` still completes the spec and
 creates a ticket labelled `human`: steps, exact secret names, where to put them (never in Linear). It blocks only the
-tickets that need it. A need shared by several stories gets one ticket, on the milestone. When it is done, a check
-tests the access; if that fails, the ticket is reopened with the error (this check is not built yet).
+tickets that need it. A need shared by several stories gets one ticket, on the milestone. When it is done, the
+tickets it blocks start; if the access still fails, their session fails and says so.
 
 ## Workflows
 
@@ -118,7 +118,9 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
 4. Make the end-to-end tests upload their screenshots as the artifact `screenshots`.
 5. Allow auto-merge and squash merging. Protect the story branches with a ruleset that requires the check `review`:
-   without it, `ticket` opens its pull requests but does not merge them. Require `decisions` on the default branch.
+   without it, `ticket` opens its pull requests but does not merge them. Require `decisions` on the default branch,
+   but not an up-to-date branch: the story branch refuses direct pushes, and the CI of a pull request already runs on
+   its merge with the default branch.
 6. In Linear, add the status `Spec Review`, set `tracker.statuses.specReview` in `agentic.config.json`, and connect the
    GitHub integration.
 7. Add the Linear relay (below), so that a story moved to `Todo` starts at once instead of within the hour.
@@ -162,10 +164,6 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 
 ## Remaining work
 
-- Decide how a final pull request behind the default branch is updated: the default branch requires an up-to-date
-  branch, and the story branches refuse direct pushes.
-- The check of a ticket that gives a missing access (§ Statuses of a story) is not built.
-- `/spec`: its description and the rule "only `Backlog` becomes `Todo`" do not mention `Spec Review`.
 - Everything in § To test in the pilot.
 
 ## Pilot on showroom
@@ -184,7 +182,7 @@ Remove this section after the pilot. Version: `v0.6.0`.
    - Copy the relay to `supabase/functions/linear-to-factory/` (without `relay.test.ts`), and add
      `"functions": { "linear-to-factory": { "verify_jwt": false } }` to `supabase/config.jsonc`.
 3. **GitHub settings.** Allow auto-merge and squash merging. Ruleset on `story/**`: require the check `review`.
-   Ruleset on `main`: require `decisions`. CodeRabbit (free plan) stays installed.
+   Ruleset on `main`: require `decisions`, and turn off "require branches to be up to date". CodeRabbit (free plan) stays installed.
 4. **Linear.** Add the status `Spec Review` to the team, check that the GitHub integration is on, and add the webhook
    of the relay (§ Linear relay, step 3).
 5. **Supabase.** Create the GitHub token of the relay (§ Linear relay, step 2), then `supabase secrets set` and
