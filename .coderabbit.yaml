@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
-# CodeRabbit configuration for this repository (not for projects: they start from
-# templates/coderabbit.yaml). Same review flow: only pull requests to the default branch.
+# CodeRabbit configuration for this repository only: the factory no longer uses CodeRabbit.
+# Only pull requests to the default branch.
 # Rules a tool already checks (shellcheck, bash -n, Markdown links: see
 # scripts/check.sh) are not repeated here.
 language: en-US

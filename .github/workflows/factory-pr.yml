@@ -1,6 +1,6 @@
 # A pull request to a story branch, until it merges (docs/factory.md): rounds of CI, review and fix, then the merge.
 # 7 rounds at most: 3 fixes of red checks, 2 of findings and 1 removal (docs/factory.md § Limits).
-# Called by factory-story-ticket.yml and factory-story-coderabbit.yml.
+# Called by factory-story-ticket.yml.
 name: Software factory pull request
 
 on:
@@ -41,7 +41,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       pr: ${{ inputs.pr }}
       bot: ${{ inputs.bot }}
@@ -62,7 +61,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       pr: ${{ inputs.pr }}
       bot: ${{ inputs.bot }}
@@ -83,7 +81,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       pr: ${{ inputs.pr }}
       bot: ${{ inputs.bot }}
@@ -104,7 +101,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       pr: ${{ inputs.pr }}
       bot: ${{ inputs.bot }}
@@ -125,7 +121,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       pr: ${{ inputs.pr }}
       bot: ${{ inputs.bot }}
@@ -146,7 +141,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       pr: ${{ inputs.pr }}
       bot: ${{ inputs.bot }}
@@ -167,7 +161,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       pr: ${{ inputs.pr }}
       bot: ${{ inputs.bot }}

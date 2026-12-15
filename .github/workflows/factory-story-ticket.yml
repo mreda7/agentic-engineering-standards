@@ -77,7 +77,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
       bot: ${{ inputs.bot }}

@@ -1,15 +1,14 @@
-"""Stories: the launcher (command `start`) and the steps of a story pipeline (`story-plan`, `story-final`,
-`story-merge`), which carries the story from its tickets to the merge of its final pull request."""
+"""Stories: the launcher (command `start`) and the steps of a story pipeline (`story-plan`, `story-final`), which
+carries the story from its tickets to the auto-merge of its final pull request."""
 import json
 import os
 import re
 
-from .coderabbit import wait_verdict
 from .config import settings
 from .github import api, as_app, auto_merge, label, output, ours, owner, pages, run
 from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .review_rules import STOPPED, decode
-from .story_rules import (CODERABBIT_ROW, FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id,
+from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id,
                           slug, waves)
 
 PIPELINE = "factory-story.yml"
@@ -78,41 +77,37 @@ def final_pull(story, default):
     return next((p for p in found if p["merged_at"]), None) or next((p for p in found if p["state"] == "open"), None)
 
 
-def open_final(story, kind, default, verdict=None):
-    """Opens or refreshes the final pull request of a story. `verdict`: that of CodeRabbit (cr_verdict), once its
-    rounds are over; it turns on the auto-merge when CodeRabbit is done. -> (the pull request, a line about
-    CodeRabbit)"""
+def open_final(story, kind, default):
+    """Opens or refreshes the final pull request of a story. Ready, it gets its auto-merge, with no human: the required
+    checks of the default branch decide. -> (the pull request, a line for the summary)"""
     findings, unreviewed = decisions_of(story)
     current = final_pull(story, default)
     if current and current["merged_at"]:
-        return current, ""
-    line, left, done = verdict or ("", None, False)
-    # No verdict on the last commit: its findings already published stay, with the blocking marker.
-    carried = []
-    if current and left is None:
-        carried = [r for r in (current["body"] or "").splitlines() if r.startswith(CODERABBIT_ROW)]
-    body = final_body(story, findings, unreviewed, left or [], carried)
+        return current, "merged"
+    body = final_body(story, findings, unreviewed)
     if not current:
-        pr = api("pulls", "POST", title=f"feat: {story['title']} ({story['id']})", head=story["branch"], base=default,
-                 body=body, draft=kind == "draft")
-        label(pr["number"], "agent:claude")
-        return pr, line
-    # Once ready, the description belongs to the humans: only the part of the factory changes.
-    old = current["body"] or ""
-    part = re.search(re.escape(FINAL[0]) + r"[\s\S]*?" + re.escape(FINAL[1]) + r"\n?", old)
-    new = old[:part.start()] + body + old[part.end():] if part else body if current["draft"] else old
-    if new != old:
-        api(f"pulls/{current['number']}", "PATCH", body=new)
-    if kind == "ready" and current["draft"]:
-        as_app(lambda: run("gh", "pr", "ready", str(current["number"]), "-R", os.environ["GH_REPO"]))
-        current["draft"] = False
-    if done:  # no human gate after CodeRabbit: the required checks of the default branch decide
-        notify = settings()[0].get("notify", [])
-        if notify and not current["assignees"]:  # GitHub mails its assignees when it merges
-            api(f"issues/{current['number']}/assignees", "POST", assignees=notify)
-        if not current["auto_merge"] and auto_merge(current, default, current["title"], needs=None):
-            line += " Auto-merge on."
-    return current, line
+        current = api("pulls", "POST", title=f"feat: {story['title']} ({story['id']})", head=story["branch"],
+                      base=default, body=body, draft=kind == "draft")
+        label(current["number"], "agent:claude")
+        current.setdefault("assignees", [])
+    else:
+        # Once ready, the description belongs to the humans: only the part of the factory changes.
+        old = current["body"] or ""
+        part = re.search(re.escape(FINAL[0]) + r"[\s\S]*?" + re.escape(FINAL[1]) + r"\n?", old)
+        new = old[:part.start()] + body + old[part.end():] if part else body if current["draft"] else old
+        if new != old:
+            api(f"pulls/{current['number']}", "PATCH", body=new)
+        if kind == "ready" and current["draft"]:
+            as_app(lambda: run("gh", "pr", "ready", str(current["number"]), "-R", os.environ["GH_REPO"]))
+            current["draft"] = False
+    if kind != "ready":
+        return current, "draft: a ticket stopped"
+    notify = settings()[0].get("notify", [])
+    if notify and not current["assignees"]:  # GitHub mails its assignees when it merges
+        api(f"issues/{current['number']}/assignees", "POST", assignees=notify)
+    if not current.get("auto_merge") and auto_merge(current, default, current["title"], needs=None):
+        return current, "auto-merge on"
+    return current, "ready"
 
 
 def report_of(story, line=""):
@@ -165,39 +160,20 @@ def story_plan(identifier):
 
 
 def story_final(identifier, planned):
-    """After the waves: opens or refreshes the final pull request. Prints the output `pr` when it is ready for
-    CodeRabbit. `planned`: the tickets of this run; one that did not merge is stopped."""
+    """After the waves: opens or refreshes the final pull request, with its auto-merge when every ticket is done.
+    `planned`: the tickets of this run; one that did not merge is stopped."""
     planned = json.loads(planned or "[]")
     # A ticket of this run without a pull request: its sessions failed, or it was refused.
     story, why, _, _, default = load(identifier, failed=planned)
     if not story:
-        output(pr="")
         return summary(f"### Final pull request\n\n{why}")
     for t in story["tickets"]:
         if t["id"] in planned and t["status"] == "running":  # its pull request did not merge in this run
             t["status"], t["reason"] = "stopped", "its pull request did not merge: see the jobs of this run"
     kind = final_of(story["tickets"])
-    pr = open_final(story, kind, default)[0] if kind else None
-    ready = pr and not pr.get("merged_at") and not pr["draft"]
-    output(pr=pr["number"] if ready else "")
+    pr, line = open_final(story, kind, default) if kind else (None, "not yet")
     where = f" #{pr['number']}" if pr else ""
-    summary(report_of(story, f"Final pull request{where}: {kind or 'not yet'}."))
-
-
-def story_merge(identifier):
-    """Last job: once CodeRabbit is done, the decisions in the final description, then the auto-merge."""
-    story, why, _, _, default = load(identifier)
-    if not story:
-        return summary(why)
-    current = final_pull(story, default)
-    if not current or current["merged_at"]:
-        return summary("No final pull request to merge.")
-    verdict = wait_verdict(current["number"])
-    pr, line = open_final(story, final_of(story["tickets"]) or "ready", default, verdict)
-    summary(f"### Final pull request #{pr['number']}\n\n{line}")
-    if not verdict[2]:
-        raise SystemExit(f"factory.py: CodeRabbit still has findings to fix on #{pr['number']}: "
-                         "start the pipeline again")
+    summary(report_of(story, f"Final pull request{where}: {line}."))
 
 
 def to_do(story, default):

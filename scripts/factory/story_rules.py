@@ -2,7 +2,6 @@
 import re
 import unicodedata
 
-from .coderabbit_rules import CR_ROUNDS
 from .linear import blockers_of, truncated
 from .text import cell, clean, table
 
@@ -10,7 +9,6 @@ MAX_WAVES = 5  # waves of a story pipeline: the jobs of a run are fixed in advan
 BLOCKING = "<!-- factory: blocking decision -->"  # a decision that the developer should read first
 # The part of the final description that the factory writes.
 FINAL = ("<!-- factory: start -->", "<!-- factory: end -->")
-CODERABBIT_ROW = "| CodeRabbit: "  # start of a CodeRabbit row in the final description
 
 
 def slug(text):
@@ -129,37 +127,21 @@ def final_of(tickets):
     return "ready" if found <= {"done", "ignored"} else "draft"
 
 
-def final_body(story, findings, unreviewed=(), coderabbit=(), carried=()):
+def final_body(story, findings, unreviewed=()):
     """The part of the final description that the factory writes.
     - findings: (pull request, finding) decided by the reviewers in the merged pull requests;
-    - unreviewed: merged pull requests whose last commit has no factory review: their decisions are unknown;
-    - coderabbit: its Critical, Major or unreadable findings left after its rounds of fixes;
-    - carried: its rows already published, kept while it has no verdict on the last commit."""
+    - unreviewed: merged pull requests whose last commit has no factory review: their decisions are unknown."""
     rows = []
     for n, f in findings:
         choice = "kept" if f["status"] == "kept" else "removed, to redo in a new ticket"
         rows.append(f"| #{n} {cell(f['title'])} | {f['severity']} | {choice} | {cell(f['risk'])} "
                     f"| `{cell(f['file'])}:{f['line']}` |")
-    for f in coderabbit:
-        where = cell(f["path"] or "review") + (f":{f['line']}" if f["line"] else "")
-        answer = f.get("answer")
-        choice = (f"[{answer} by the agent]({f['answer_url']})" if answer else "not handled") + \
-            f", after {CR_ROUNDS} rounds of fixes"
-        rows.append(f"{CODERABBIT_ROW}[{cell(f['title'])}]({f['url']}) | {f['severity']} "
-                    f"| {choice} | not judged by a reviewer | `{where}` |")
-    rows += list(carried)
     notes = []
     if any(f["severity"] == "blocking" and f["status"] == "kept" for _, f in findings):
         notes.append("**A blocking finding was kept.**")
     if unreviewed:
         numbers = ", ".join(f"#{n}" for n in unreviewed)
         notes.append(f"**The factory did not review the last commit of {numbers}.**")
-    if any(not f.get("answer") for f in coderabbit):
-        notes.append("**CodeRabbit findings were not handled.**")
-    elif coderabbit:
-        notes.append("**CodeRabbit findings are left, each answered by the agent.**")
-    elif carried:
-        notes.append("**CodeRabbit findings are left.**")
     out = [f"Closes {story['id']}", "## Decisions"]
     if notes:
         out.append(f"{BLOCKING}\n" + " ".join(notes) + " It does not stop the merge: read it first.")

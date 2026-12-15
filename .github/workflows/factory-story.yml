@@ -1,6 +1,6 @@
 # The pipeline of one story (docs/factory.md): its tickets in waves, each one implemented, checked, reviewed and
-# merged into the story branch; then the final pull request, the CodeRabbit rounds and the auto-merge. One run per
-# story, started by the launcher (factory.yml) or by hand. scripts/factory.py decides; agents judge.
+# merged into the story branch; then the final pull request, with its auto-merge. One run per story, started by the
+# launcher (factory.yml) or by hand. scripts/factory.py decides; agents judge.
 name: Software factory
 
 on:
@@ -97,7 +97,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
@@ -123,7 +122,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
@@ -149,7 +147,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
@@ -175,7 +172,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
@@ -201,7 +197,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
@@ -221,8 +216,6 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    outputs:
-      pr: ${{ steps.final.outputs.pr }}
     steps:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -245,8 +238,7 @@ jobs:
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      - name: Open or refresh the final pull request
-        id: final
+      - name: Open or refresh the final pull request, and turn on its auto-merge
         working-directory: repo
         env:
           GH_TOKEN: ${{ github.token }}
@@ -254,85 +246,3 @@ jobs:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
           PLANNED: ${{ needs.plan.outputs.planned }}
         run: ../standards/scripts/factory.py story-final "$STORY" "$PLANNED"
-
-  coderabbit-1:
-    name: CodeRabbit round 1
-    needs: final
-    if: needs.final.outputs.pr != ''
-    uses: $/.github/workflows/factory-story-coderabbit.yml
-    permissions:
-      contents: read
-      pull-requests: write
-      statuses: write
-      actions: read
-      checks: read
-    with:
-      pr: ${{ needs.final.outputs.pr }}
-      bot: ${{ inputs.bot }}
-      client-id: ${{ inputs.client-id }}
-      ci: ${{ inputs.ci }}
-    secrets:
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-
-  coderabbit-2:
-    name: CodeRabbit round 2
-    needs: [final, coderabbit-1]
-    if: needs.final.outputs.pr != ''
-    uses: $/.github/workflows/factory-story-coderabbit.yml
-    permissions:
-      contents: read
-      pull-requests: write
-      statuses: write
-      actions: read
-      checks: read
-    with:
-      pr: ${{ needs.final.outputs.pr }}
-      bot: ${{ inputs.bot }}
-      client-id: ${{ inputs.client-id }}
-      ci: ${{ inputs.ci }}
-    secrets:
-      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-
-  merge:
-    name: Merge
-    needs: [final, coderabbit-2]
-    if: needs.final.outputs.pr != ''
-    runs-on: ubuntu-latest
-    timeout-minutes: 70
-    permissions:
-      contents: read
-      pull-requests: read
-      checks: read # the check of CodeRabbit
-    steps:
-      - name: Check out the project
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.repository.default_branch }}
-          path: repo
-          persist-credentials: false
-      - name: Check out the standards
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ job.workflow_repository }}
-          ref: ${{ job.workflow_sha }}
-          path: standards
-          persist-credentials: false
-      - name: Get the token of the factory
-        id: app
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ inputs.client-id }}
-          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-      - name: Turn on the auto-merge once CodeRabbit is done
-        working-directory: repo
-        env:
-          GH_TOKEN: ${{ github.token }}
-          APP_TOKEN: ${{ steps.app.outputs.token }}
-          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-        run: ../standards/scripts/factory.py story-merge "$STORY"

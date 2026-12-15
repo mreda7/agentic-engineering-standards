@@ -32,7 +32,6 @@ jobs:
       pull-requests: write
       statuses: write
       actions: read
-      checks: read
     with:
       story: ${{ inputs.story }}
       bot: ${{ vars.FACTORY_APP_SLUG }}

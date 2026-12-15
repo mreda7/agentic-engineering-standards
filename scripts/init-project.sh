@@ -20,7 +20,6 @@ place() { # <template> <target relative to the project>
 
 place AGENTS.md AGENTS.md
 place agentic.config.json agentic.config.json
-place coderabbit.yaml .coderabbit.yaml
 place pull_request_template.md .github/pull_request_template.md
 place claude/settings.json .claude/settings.json
 for w in agentic-pr-checks factory factory-story; do

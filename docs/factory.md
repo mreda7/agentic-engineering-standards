@@ -23,9 +23,8 @@ factory    the launcher starts the pipeline of the story: one run, "Software fac
 plan       sorts the ready tickets into waves
 wave       per ticket, in parallel: one session (tests, then code) → pull request to the story branch,
            then rounds of CI, review and fix → auto-merge into the story branch
-final      no ticket left → opens the final pull request
-coderabbit up to 2 rounds of fixes, each a pull request to the story branch with its own rounds
-merge      auto-merge into the default branch, GitHub mails the developer
+final      no ticket left → opens the final pull request, with its auto-merge
+GitHub     merges it into the default branch once its CI passes, mails the developer
 ```
 
 In GitHub Actions, the run of the story shows each of these steps as a job: passed, running, failed or skipped.
@@ -68,9 +67,7 @@ The jobs of a pipeline:
 | Wave n · ticket | Implement (one session), Implement again if it failed, then the rounds of its pull request |
 | Round n | CI (waits for the CI of the head), Review (the reviewers), Fix (one session, if something is red) |
 | Merge | waits for the auto-merge of the pull request into the story branch |
-| Final pull request | opens or refreshes it |
-| CodeRabbit round n | waits for its verdict; if Critical or Major findings are left, Fix, then the rounds of that pull request |
-| Merge | once CodeRabbit is done, the decisions in the description, then the auto-merge |
+| Final pull request | opens or refreshes it, the decisions in its description, and turns on its auto-merge |
 
 **Waves.** A ticket runs after the tickets that block it, and never in the same wave as a ticket of the same area
 (`**Area:**` in its spec; without it, the ticket is alone in its wave). At most `factory.maxTickets` tickets run at
@@ -111,7 +108,6 @@ comment of the pull request.
 | Red build or tests           | 3             | the ticket stops; those that do not depend on it continue     |
 | Blocking or must-fix finding | 2             | the reviewer decides, records it, and the ticket is merged    |
 | Suggestion                   | 0             | recorded                                                     |
-| CodeRabbit Critical or Major finding, on the final pull request | 2 rounds | joins the decisions |
 
 **The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
 concerned, through `fix`. The final pull request lists what to redo in a new ticket.
@@ -124,17 +120,12 @@ branch stops it too: resolve it on the branch of its pull request, then re-run t
 
 - The description starts with the decisions: ticket, remaining problem, choice, risk, how to reverse it.
 - It stays a draft if a ticket stopped.
-- CodeRabbit reviews it. When its review of the last commit leaves Critical or Major findings, the pipeline runs a
-  round of fixes: the agent fixes what is true and declines what is wrong, in a pull request to the story branch that
-  goes through its rounds like a ticket, and answers each thread. After 2 rounds, the findings left join the
-  decisions. When CodeRabbit did not review the last commit (its check also passes when it carries its previous review
-  forward or is rate limited), the pipeline asks it once more. A commit that changes no file, such as a round that
-  only declined findings, keeps the review of the commit before it. Once nothing is left to fix, the pipeline
-  dismisses the CodeRabbit reviews that request changes, which would block the merge.
-- Then the pipeline turns on its auto-merge (squash), with no human: the required checks of the default branch decide.
-  A kept blocking finding or a destructive migration is listed, and stops nothing. Each CodeRabbit finding left says
-  whether the agent declined it, fixed it, or did not handle it, with a link to its answer. The pipeline first assigns the
-  pull request to the GitHub logins of `notify` in `agentic.config.json`, so GitHub mails them the merge.
+- Once every ticket is merged, the pipeline turns on its auto-merge (squash), with no human: the required checks of
+  the default branch decide. A kept blocking finding or a destructive migration is listed, and stops nothing. The
+  pipeline first assigns the pull request to the GitHub logins of `notify` in `agentic.config.json`, so GitHub mails
+  them the merge.
+- No external reviewer on it for now: each ticket was reviewed by the reviewers of the factory. A review of the whole
+  story (Claude's code review, or a reviewer of the factory) is to try next.
 
 ## Set up a project
 
@@ -189,11 +180,11 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 ## Cost
 
 Measured on showroom (story M2-US1, 2 tickets in a row, before the pipeline): about 27 minutes up to the final pull
-request, then about 10 minutes per CodeRabbit round. A ticket took 10 to 17 minutes: session 6 to 8, CI 2 to 6,
+request, then 10 minutes or more per CodeRabbit round, now gone. A ticket took 10 to 17 minutes: session 6 to 8, CI 2 to 6,
 review 1 to 2.
 
 - The run of a pipeline uses no runner; only its jobs do. The Claude sessions are the same as before the pipeline.
-- Runner time spent waiting: the CI of each round, and CodeRabbit (5 to 10 minutes a round). Standard GitHub-hosted
+- Runner time spent waiting: the CI of each round. Standard GitHub-hosted
   runners are free in a public repository; in a private one, Linux costs $0.006 a minute.
 - A waiting job takes one of the concurrent jobs of the plan: 20 on GitHub Free.
 
@@ -216,7 +207,7 @@ Remove this section after the pilot. Version: `v0.8.0`. Showroom already runs `v
 rulesets, Linear, relay): only the workflows change.
 
 1. **One pull request in showroom**, on a branch from `main`: delete `factory-ticket.yml`, `factory-review.yml` and
-   `factory-coderabbit.yml` from `.github/workflows/`; replace `factory.yml` by the template, and add
+   `factory-coderabbit.yml` from `.github/workflows/`, and `.coderabbit.yaml`; replace `factory.yml` by the template, and add
    `factory-story.yml` with `ci` set to the `name` of its CI; set the `ref` of `.claude/settings.json` to `v0.8.0`.
 2. **Before the merge**, let no story run: no story in `Todo` or `In Progress`, or a run of `Factory ticket` or
    `Factory review` still going.
@@ -232,9 +223,7 @@ rulesets, Linear, relay): only the workflows change.
 - The jobs of a ticket in a later wave wait for the merge of the tickets it waits for.
 - A status posted by the pipeline satisfies the required check `review`, and the job Merge sees the auto-merge.
 - The agent of `fix` can run the project's checks, its local database included.
-- On the final pull request, the round of fixes merges into the story branch, its answers reach the threads, and
-  CodeRabbit answers a `@coderabbitai review` written by the GitHub App.
 - A story moved to `Todo` in Linear starts the launcher through the relay, which starts the pipeline; the hourly
   launcher starts nothing while it runs, and nothing after it failed.
-- The final pull request merges once CodeRabbit is done, and GitHub mails its assignees the merge.
+- The final pull request merges once its CI passes, and GitHub mails its assignees the merge.
 - Installing the project is fast enough on a GitHub runner. If not, consider Cursor cloud agents for `ticket`.

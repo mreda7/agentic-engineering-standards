@@ -143,8 +143,7 @@ def render(state, summary, suggestions, unverified):
 def message(reason, answers):
     """Commit message of a fix: the reviewers read the answers there, and `plan` counts the trailer."""
     title = {"ci": "fix(ci): repair the checks", "review": "fix(review): address the findings",
-             "remove": "fix(review): remove what the reviewers refused",
-             "coderabbit": "fix: address the CodeRabbit review"}[reason]
+             "remove": "fix(review): remove what the reviewers refused"}[reason]
     if answers is None:
         body = ["The session ended before it finished."]
     else:

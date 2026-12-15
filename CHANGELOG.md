@@ -13,6 +13,9 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   every hour. To upgrade: delete `factory-ticket.yml`, `factory-review.yml` and `factory-coderabbit.yml`, copy
   `factory.yml` and the new `factory-story.yml` from the templates, and set its `ci` to the name of the CI.
 - The tickets of a story run in waves: a ticket after those that block it, never with one of its area.
+- **Breaking.** No CodeRabbit in the factory: its rounds took too long. The final pull request gets its auto-merge as
+  soon as every ticket is merged, and the CI of the default branch decides. `templates/coderabbit.yaml` is gone; a
+  project may delete its `.coderabbit.yaml` and uninstall CodeRabbit. A review of the whole story is to try next.
 
 ## 0.7.1 - 2026-12-15
 

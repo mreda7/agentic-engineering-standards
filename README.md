@@ -7,7 +7,7 @@ Claude. Design and setup: [docs/factory.md](docs/factory.md).
 
 - **The factory:** one GitHub Actions run per story, whose graph a human follows: it implements the ready tickets in
   parallel, reviews them with separate reviewers, fixes what is red, merges them into the story branch, opens the
-  final pull request, and fixes what CodeRabbit finds there.
+  final pull request and merges it once its CI passes.
 - **Skills for the developer** (Claude Code plugin): `/spec` makes a story ready, `/discovery` and `/plan-prd` plan
   stories in Linear.
 - **Rules:** autonomy and assumptions ([standards/autonomy.md](standards/autonomy.md)), delivery
@@ -19,7 +19,7 @@ Claude. Design and setup: [docs/factory.md](docs/factory.md).
 ```
 Backlog ──/spec──▶ Spec Review ──developer──▶ Todo ──factory──▶ ticket pull requests ──review, fix──▶ story branch
                                                                                                         │
-                                    auto-merge, mail to the developer ◀── CodeRabbit, CI ◀── final pull request
+                                                auto-merge, mail to the developer ◀── CI ◀── final pull request
 ```
 
 ## Skills and reviewers
@@ -41,7 +41,7 @@ git clone https://github.com/mreda7/agentic-engineering-standards ~/dev/agentic-
 ```
 
 `init-project.sh` creates, without overwriting anything: `AGENTS.md` and `agentic.config.json` (the project contract:
-[standards/project-contract.md](standards/project-contract.md)), `.coderabbit.yaml`, the pull request template, the
+[standards/project-contract.md](standards/project-contract.md)), the pull request template, the
 workflows of the factory, and `.claude/settings.json`, which pins the Claude Code plugin to a tag. Each contributor
 installs the plugin once: `claude plugin install agentic@agentic-engineering-standards --scope project`. Then follow
 [docs/factory.md](docs/factory.md) § Set up a project.
@@ -79,10 +79,7 @@ Pilot, checked on 2026-12-15 on GitHub runners: what `GITHUB_TOKEN` does starts 
 (GitHub documentation), hence pushes and pull requests as the App. With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on,
 Claude Code refuses to run Bash without its sandbox, which `claude-code-action` v1.0.298 installs only for
 `allowed_non_write_users` (its `action.yml`); once installed, the sandbox blocks Docker and the step summary, and adds
-dotfiles to the repository. CodeRabbit can end its check with "Prior review carried forward" and no review. GitHub
-documentation: dismissing a review is `PUT pulls/{n}/reviews/{id}/dismissals`; on a branch protection, only an
-administrator or an allowed dismisser may. The App, with Pull requests write, dismisses a review under a ruleset (seen
-on showroom #28). Unverified until the next run: that GitHub mails the assignees of a pull request when it merges.
+dotfiles to the repository. Unverified until the next run: that GitHub mails the assignees of a pull request when it merges.
 
 Pipeline of a story, checked on 2026-12-15 (GitHub documentation, reusing workflows, workflow syntax and limits): up
 to ten levels of workflows and 50 unique reusable workflows per run; a job with a matrix can call a reusable
