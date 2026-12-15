@@ -46,8 +46,8 @@ def merge_wait(number):
         if any(lb["name"] == STOPPED for lb in pr["labels"]):
             sys.exit(f"factory.py: #{number} stopped: its checks are still red after its fixes. A human must look.")
         if pr["mergeable_state"] == "dirty":
-            sys.exit(f"factory.py: #{number} conflicts with the story branch: resolve it on its branch, then re-run "
-                     "the failed jobs")
+            sys.exit(f"factory.py: #{number} conflicts with the story branch: resolve it on its branch, then start "
+                     "the pipeline of the story again, so that the new head gets its CI and its review")
         review = next((s for s in pages(f"commits/{pr['head']['sha']}/statuses?per_page=100")
                        if s["context"] == "review"), None)  # the newest first
         if not review or review["state"] != "success":

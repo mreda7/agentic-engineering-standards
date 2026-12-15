@@ -114,7 +114,8 @@ concerned, through `fix`. The final pull request lists what to redo in a new tic
 
 A session that does not finish pushes its commits, and the job Implement again continues from the branch. After two
 failed sessions, the ticket stops, with the tickets that wait for it; the others go on. A conflict with the story
-branch stops it too: resolve it on the branch of its pull request, then re-run the failed jobs of the pipeline.
+branch stops it too: resolve it on the branch of its pull request, then start the pipeline of the story again, not
+"Re-run failed jobs": the new head needs its CI and its review, and the new run takes the pull request where it is.
 
 ## Final pull request
 

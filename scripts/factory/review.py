@@ -10,7 +10,7 @@ from pathlib import Path
 from .config import PLUGIN
 from .github import BOT, api, git, label, ours, output, pages, show
 from .linear import fetch_ticket
-from .review_rules import LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, render, select
+from .review_rules import LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, pending_fix, render, select
 from .text import prompt
 
 LOCKFILES = [":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml",
@@ -98,7 +98,7 @@ def plan():
     # A run that stopped between the comment and the status: review the head again, which posts the status.
     posted = reviewed != ctx.head or any(s["context"] == "review" and s["creator"]["login"] == BOT
                                          for s in pages(f"commits/{ctx.head}/statuses?per_page=100"))
-    action, fix = decide(conclusion, ctx.counts, reviewed, ctx.head, posted)
+    action, fix = decide(conclusion, ctx.counts, reviewed, ctx.head, posted, pending_fix(ctx.state["findings"]))
     reviewers = []
     if action == "review":
         lists = checklists_of(ctx.base, ctx.config)

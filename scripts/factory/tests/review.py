@@ -1,7 +1,7 @@
 """Review of a ticket pull request: what to do after CI, which reviewers, how their results merge."""
 from ..github import BOT, run
 from ..review import model_of, role_of
-from ..review_rules import SCREENS, decide, decode, empty_state, merge, message, render, select
+from ..review_rules import SCREENS, decide, decode, empty_state, merge, message, pending_fix, render, select
 
 
 def count(ci=0, review=0, remove=0):
@@ -29,6 +29,10 @@ def cases(check):
     check("green CI", decide("success", count(), "g", "h"), ("review", ""))
     check("already reviewed", decide("success", count(), "h", "h"), ("none", ""))
     check("reviewed, no status", decide("success", count(), "h", "h", posted=False), ("review", ""))
+    check("reviewed, fix not pushed", decide("success", count(), "h", "h", pending="review"), ("fix", "review"))
+    check("pending fix", [pending_fix([{"status": s} for s in found]) for found in
+                          ([], ["resolved", "kept"], ["open", "kept"], ["open", "removing"])],
+          ["", "", "review", "remove"])
 
     # Reviewers
     lists, none = {"billing": ["src/billing/*"]}, empty_state()

@@ -20,14 +20,23 @@ MARK = re.compile(r"<!-- factory-review state=(\S+) -->")
 OPEN = ("open", "removing")  # findings that wait for a fix
 
 
-def decide(conclusion, counts, reviewed_head, head, posted=True):
+def decide(conclusion, counts, reviewed_head, head, posted=True, pending=""):
     """What to do after a CI run. -> (action, fix), with action none|fix|stop|review.
-    `posted`: the head has its `review` status."""
+    `posted`: the head has its `review` status. `pending`: the fix that its review asked for, when that review is
+    saved: a run stopped before the fix runs it again, instead of waiting for a commit that never comes."""
     if conclusion in ("failure", "timed_out"):
         return ("fix", "ci") if counts["ci"] < LIMITS["ci"] else ("stop", "")
-    if conclusion != "success" or (reviewed_head == head and posted):
+    if conclusion != "success":
         return "none", ""
+    if reviewed_head == head and posted:
+        return ("fix", pending) if pending else ("none", "")
     return "review", ""
+
+
+def pending_fix(findings):
+    """The fix that saved findings still wait for: remove, review or nothing."""
+    statuses = {f["status"] for f in findings}
+    return "remove" if "removing" in statuses else "review" if "open" in statuses else ""
 
 
 def matches(files, globs):
