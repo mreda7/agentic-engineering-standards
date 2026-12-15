@@ -1,0 +1,34 @@
+# Software factory: starts the ready tickets of the stories in Todo or In Progress, and opens the final pull request
+# of each story. From agentic-engineering-standards (docs/factory.md). Variables and secrets: factory-review.yml.
+# To start now: Actions > Factory > Run workflow. The summary of a run says where each ticket is.
+name: Factory
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  # A merged ticket can free others.
+  pull_request:
+    types: [closed]
+    branches: ['story/**']
+
+permissions: {}
+
+# Two runs at once would start the same ticket twice.
+concurrency:
+  group: factory
+  cancel-in-progress: false
+
+jobs:
+  start:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory.yml@v0.6.0
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    with:
+      client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
+    secrets:
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}

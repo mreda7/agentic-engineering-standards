@@ -61,6 +61,12 @@ Merge the reviewers' outputs into one completed specification per ticket:
   replace it if a more conventional option exists.
 - Apply the split item of `review/spec.md`: tickets to create, split, reorder, and "blocked by"
   relations. A story with a user journey and no end-to-end acceptance test ticket gets one, first.
+- Give each ticket its **area**: the paths it will change, as narrow as you can. Tickets of one story with
+  separate areas run in parallel.
+- **Factory project** (`tracker.statuses.specReview` is set): a missing account, secret or permission does not
+  block. Create a ticket labelled `human` with the steps, the exact names of the secrets and where to put them
+  (never in Linear). It blocks only the tickets that need it. If other stories need it too, create it once, outside
+  the story, on the milestone.
 - A blocking case reported by a reviewer and confirmed by you: block (`autonomy.md` § How to block),
   listing the tickets that could not be completed. Tickets unaffected by the block are still
   written (Step 4) but stay in `Backlog` until the block is lifted, because the story is specified
@@ -71,14 +77,15 @@ Merge the reviewers' outputs into one completed specification per ticket:
 1. For each ticket, append to its description (`save_issue` with `patch`, append mode), never
    replacing the existing text:
    - `## Spec` (completed criteria, contracts, states, non-functional requirements, expected
-     tests, out of scope);
+     tests, out of scope), starting with the line ``**Area:** `src/invoices/*`, `tests/invoices/*` ``;
    - `## Assumptions` (the table, or `None.`).
 2. Create the new tickets (same team, project, milestone and parent as their siblings), with the
    same two sections and the planning identifier pattern of `AGENTS.md` § Planning identifiers if
    any; then the "blocked by" relations, blocking tickets first, using only identifiers Linear
    returned. Never create a relation that makes a cycle.
 3. Move the story and each specified ticket from `backlog` to `todo` (statuses from
-   `agentic.config.json`), only if no block remains.
+   `agentic.config.json`), only if no block remains. In a factory project, move the story to `specReview`
+   instead: the developer reads the assumptions, then moves it to `todo`, which starts the factory.
 4. Comment on the story: one line per ticket (identifier, what was added, number of assumptions),
    tickets created, and relations added.
 

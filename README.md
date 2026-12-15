@@ -116,7 +116,9 @@ Factory, checked on 2026-12-14: `job.workflow_repository` and `job.workflow_sha`
 called workflow (GitHub documentation); the inputs of `claude-code-action` and its checks on bots (source code of
 v1.0.298). `factory.py` ran a full cycle (review, fix, last round, removal, stop) with real reviewers and real fixes
 on a sample project, with GitHub simulated and no ticket. Unverified until the pilot: the workflows on GitHub, the
-Linear call, the screenshots, and a fix that runs the checks of the project.
+Linear call, the screenshots, and a fix that runs the checks of the project. The orchestration (`start`, `ticket-pr`)
+ran on two simulated stories, GitHub and Linear replaced; its Linear fields were checked in the public schema. No
+real session of `factory-ticket.yml` ran yet.
 
 Skills, checked on 2026-12-14: the limit of 500 lines for a `SKILL.md`, and supporting files one level
 deep in `references/` (Agent Skills specification). Path variables are documented as replaced in

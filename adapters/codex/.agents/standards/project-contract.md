@@ -55,8 +55,12 @@ Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` an
 
 - `tracker.statuses` maps the five workflow states to the project's status names. Only `linear` is
   supported in this version.
+  With the software factory (`docs/factory.md`), `specReview` names the status where `/spec` leaves a story.
+- `factory`: optional settings of the software factory: `maxTickets` (tickets in progress at once, 3 by default)
+  and `screens` (globs of the files that wake the UI and UX reviewers).
 - `reviewChecklists`: optional directory of project checklists (`review-*.md`), added to the
-  standard ones (`review/`). Each checklist states in its first paragraph which files trigger it.
+  standard ones (`review/`). Each checklist states in its first paragraph which files trigger it; for the
+  factory, also as globs in its front matter: `paths: ["src/billing/*"]`.
 - `budgets`: see `budgets.md`. The story budget covers the orchestrator only; each ticket session
   it starts gets the ticket budget. `delivery` covers the session in which `/implement` runs CI and
   CodeRabbit; a kind that is missing gets the defaults of `run-agent.sh`.

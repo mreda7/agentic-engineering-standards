@@ -9,6 +9,11 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   checklists) give one `review` status, and one session fixes what is red: 3 fixes at most for the checks, 2 for the
   findings, then the reviewers keep or remove the code and record the risk. Template:
   `templates/github/workflows/factory-review.yml`.
+- Software factory: `factory.yml` starts the ready tickets of every story in `Todo`, in parallel, and opens the final
+  pull request; `factory-ticket.yml` implements one ticket and opens its pull request with auto-merge. A new check,
+  `decisions`, asks for a human label when a blocking finding was kept.
+- Skill `spec`: each ticket declares its area. In a factory project, a missing account becomes a ticket labelled
+  `human`, and the story waits in `Spec Review` for the developer.
 - Reviewers and CodeRabbit report a rare case only if it can lose data, expose a secret or break the main journey,
   and never ask to document one.
 
