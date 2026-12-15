@@ -12,13 +12,13 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 - **Breaking:** the repository is the Claude Code plugin (marketplace source `./`). No generated copy: `adapters/`,
   `scripts/build_adapters.py`, the path tokens and `VERSION` are removed; `roles/` becomes `agents/`; the version is
   in `.claude-plugin/plugin.json`.
-- `coderabbit.sh`: reads the findings of the review layout `actionable-findings-layout:v1`.
-- Skill `coderabbit`: the pull request of a round to the story branch has auto-merge; a conflict is resolved by
-  merging the story branch; if it still cannot merge, the rounds stop.
+- **Breaking:** the factory runs from `factory.py` alone. Removed: the skill `coderabbit`, `coderabbit.sh` and
+  `review-inputs.sh` (its job is in `factory.py`). New reusable workflow `factory-coderabbit.yml`: when CodeRabbit
+  leaves Critical or Major findings on the final pull request, `factory` starts it; it fixes them through a pull
+  request to the story branch with auto-merge and answers each thread, 2 rounds at most, then the findings left join
+  the decisions. `factory.yml` needs `checks: read`. Template: `templates/github/workflows/factory-coderabbit.yml`.
 - The final pull request lists the decisions of every pull request merged into the story branch, rounds of fixes
   included. Only a kept blocking finding needs the label `approved:factory-decisions`.
-- Skill `coderabbit`: for the final pull request of a story, 2 rounds of fixes, pushed through a pull request to the
-  story branch.
 - Software factory, in construction (`docs/factory.md`): reusable workflows `factory-review.yml` and
   `factory-fix.yml`. After the CI of a ticket pull request, separate reviewers (code, security, UI, UX, project
   checklists) give one `review` status, and one session fixes what is red: 3 fixes at most for the checks, 2 for the

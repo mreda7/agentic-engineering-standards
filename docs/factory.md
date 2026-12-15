@@ -53,6 +53,7 @@ tests the access; if that fails, the ticket is reopened with the error (this che
 | `ticket`  | `factory`                                              | implements one ticket, opens its pull request | yes |
 | `review`  | end of the CI of a ticket pull request                 | if green, runs the reviewers, gives one check | yes |
 | `fix`     | `review`, when the CI or a finding is red              | fixes, pushes once                          | yes   |
+| `coderabbit` | `factory`, when CodeRabbit left Critical or Major findings on the last commit of a final pull request | fixes them in a pull request to the story branch, answers each thread | yes |
 
 `factory` only reads Linear: the GitHub integration of Linear moves the tickets. The summary of each of its runs says
 where every ticket is, and why.
@@ -87,6 +88,7 @@ comment of the pull request.
 | Red build or tests           | 3             | the ticket stops; those that do not depend on it continue     |
 | Blocking or must-fix finding | 2             | the reviewer decides, records it, and the ticket is merged    |
 | Suggestion                   | 0             | recorded                                                     |
+| CodeRabbit Critical or Major finding, on the final pull request | 2 rounds | joins the decisions, and needs the human label |
 
 **The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
 concerned, through `fix`. The final pull request lists what to redo in a new ticket.
@@ -99,15 +101,18 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 
 - The description starts with the decisions: ticket, remaining problem, choice, risk, how to reverse it.
 - It stays a draft if a ticket stopped.
-- CodeRabbit reviews it: 2 fixes at most, then its open findings join the decisions. Its check also passes when it is
-  rate limited: check that it reviewed the last commit. This loop is not built yet: run `/coderabbit` by hand.
+- CodeRabbit reviews it. When its review of the last commit leaves Critical or Major findings, `factory` starts
+  `coderabbit`: the agent fixes what is true and declines what is wrong, in a pull request to the story branch that
+  goes through CI and `review` like a ticket, and answers each thread. After 2 rounds, the findings left join the
+  decisions. When CodeRabbit did not review the last commit (its check also passes when it is rate limited), `factory`
+  asks it once more.
 - Keeping a **blocking** finding needs a label added by a human before the merge.
 
 ## Set up a project
 
 1. Create a GitHub App for the factory, installed on the project only: Contents and Pull requests (read and write),
    nothing else.
-2. Copy `factory.yml`, `factory-ticket.yml`, `factory-review.yml` and `agentic-pr-checks.yml` from
+2. Copy `factory.yml`, `factory-ticket.yml`, `factory-review.yml`, `factory-coderabbit.yml` and `agentic-pr-checks.yml` from
    [the templates](../templates/github/workflows/), and add the variables and secrets that `factory-review.yml` lists.
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
 4. Make the end-to-end tests upload their screenshots as the artifact `screenshots`.
@@ -128,7 +133,7 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 ## Claude only
 
 The factory runs Claude through `claude-code-action`. The Claude Code plugin of these standards gives the developer
-`/spec`, the planning skills (`/discovery`, `/plan-prd`) and `/coderabbit`; the factory reads its reviewer roles.
+`/spec` and the planning skills (`/discovery`, `/plan-prd`); the factory reads its reviewer roles.
 
 ## Build order
 
@@ -143,7 +148,7 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 Remove this section after the pilot.
 
 1. Merge #15, then #16 (based on #15: point it to `main` first).
-2. In the pilot project, one pull request: add `factory.yml` and `factory-ticket.yml`, add the job `decisions` to
+2. In the pilot project, one pull request: add `factory.yml`, `factory-ticket.yml` and `factory-coderabbit.yml`, add the job `decisions` to
    `agentic-pr-checks.yml`, pin every `uses` of the factory to the merge commit, set `tracker.statuses.specReview`,
    and move the plugin `ref` of `.claude/settings.json` to the same version.
 3. Settings: require `review` on the story branches and `decisions` on the default branch; add the status
@@ -158,4 +163,6 @@ Remove this section after the pilot.
 - `factory` starts `ticket`, and a merged ticket starts `factory` again.
 - A status posted by the workflow satisfies the required check `review`.
 - The agent of `fix` can run the project's checks, its local database included, without the credentials of the session.
+- On the final pull request, `factory` starts `coderabbit`, its pull request merges into the story branch, its answers
+  reach the threads, and CodeRabbit answers a `@coderabbitai review` written by the GitHub App.
 - Installing the project is fast enough on a GitHub runner. If not, consider Cursor cloud agents for `ticket`.

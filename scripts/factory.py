@@ -206,7 +206,8 @@ def render(state, summary, suggestions, unverified):
 def message(reason, answers):
     """Commit message of a fix: the reviewers read the answers there, and `plan` counts the trailer."""
     title = {"ci": "fix(ci): repair the checks", "review": "fix(review): address the findings",
-             "remove": "fix(review): remove what the reviewers refused"}[reason]
+             "remove": "fix(review): remove what the reviewers refused",
+             "coderabbit": "fix: address the CodeRabbit review"}[reason]
     line = lambda s: " ".join(clean(s).split())
     if answers is None:
         body = ["The session ended before it finished."]
@@ -330,14 +331,19 @@ def final_of(tickets):
     return "ready" if found <= {"done", "ignored"} else "draft"
 
 
-def final_body(story, findings, unreviewed=()):
+def final_body(story, findings, unreviewed=(), coderabbit=()):
     """`findings`: (pull request, finding) decided by the reviewers in the merged tickets. `unreviewed`: merged ticket
-    pull requests whose last commit has no factory review: their decisions are unknown."""
+    pull requests whose last commit has no factory review: their decisions are unknown. `coderabbit`: its Critical,
+    Major or unreadable findings left after its rounds of fixes."""
     rows = [f"| #{n} {cell(f['title'])} | {f['severity']} | {'kept' if f['status'] == 'kept' else 'removed, to redo in a new ticket'} "
             f"| {cell(f['risk'])} | `{cell(f['file'])}:{f['line']}` |" for n, f in findings]
+    rows += [f"| CodeRabbit: [{cell(f['title'])}]({f['url']}) | {f['severity']} | kept, after {CR_ROUNDS} rounds of fixes | not judged "
+             f"by a reviewer | `{cell(f['path'] or 'review')}{':' + str(f['line']) if f['line'] else ''}` |" for f in coderabbit]
     notes = ["**A blocking finding was kept.**"] if any(f["severity"] == "blocking" and f["status"] == "kept" for _, f in findings) else []
     if unreviewed:
         notes.append("**The factory did not review the last commit of " + ", ".join(f"#{n}" for n in unreviewed) + ".**")
+    if coderabbit:
+        notes.append("**CodeRabbit findings are left.**")
     stopped = [t for t in story["tickets"] if t["status"] not in ("done", "ignored")]
     out = [f"Closes {story['id']}", "## Decisions to review"]
     if notes:
@@ -376,6 +382,35 @@ def checklists_of(base, config):
             scope = re.match(r"---\n(?:.*\n)*?paths: *(\[.*\])\n(?:.*\n)*?---\n", show(base, path))
             found[m[1]] = json.loads(scope[1]) if scope else ["*"]
     return found
+
+
+LOCKFILES = [":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml", ":(exclude,glob)**/*.lock",
+             ":(exclude,glob)**/go.sum"]
+
+
+def review_inputs(d, base, since=""):
+    """What a reviewer receives (standards/review/format.md), in `d`: diff.patch without lockfiles, since.patch when
+    `since` is set, base-rules/ (the rule files that the branch changes, at the base: that version applies), and
+    tests-first.txt (what happened since to the files of each "add failing tests" commit). The checkout is the head."""
+    if git("status", "--porcelain").strip():  # an uncommitted change would be judged by nobody
+        sys.exit("factory.py: the working tree is not clean")
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "diff.patch").write_text(git("diff", base, "HEAD", "--", ".", *LOCKFILES))
+    if since:
+        (d / "since.patch").write_text(git("diff", since, "HEAD", "--", ".", *LOCKFILES))
+    for f in git("diff", "--no-renames", "--name-only", base, "HEAD").splitlines():
+        if re.search(r"(^|/)(AGENTS\.md|CLAUDE\.md|review-[^/]*\.md)$", f) and (text := show(base, f)) is not None:
+            (d / "base-rules" / f).parent.mkdir(parents=True, exist_ok=True)
+            (d / "base-rules" / f).write_text(text)
+    (d / "base-rules").mkdir(exist_ok=True)
+    out = []
+    for line in git("log", "--reverse", "--format=%H %s", f"{base}..HEAD").splitlines():
+        sha, subject = line.split(" ", 1)
+        if subject.startswith("test") and "add failing tests" in subject:
+            files = git("diff-tree", "--no-commit-id", "--name-only", "-r", "-z", sha).split("\0")[:-1]
+            out += [f"### Test files of {sha}: commits since, then diff to the head",
+                    git("log", "--format=%h %s%n%b", f"{sha}..HEAD", "--", *files), git("diff", sha, "HEAD", "--", *files)]
+    (d / "tests-first.txt").write_text("\n".join(out))
 
 
 class Context:
@@ -483,7 +518,7 @@ def model_of(reviewer):
 
 def inputs(reviewer, folder):
     ctx, d = Context(os.environ["PR"]), Path(folder).resolve()
-    run(str(ROOT / "scripts/review-inputs.sh"), str(d), ctx.base, *(["--since", ctx.since] if ctx.since else []))
+    review_inputs(d, ctx.base, ctx.since)
     (d / "ticket.md").write_text(fetch_ticket(ctx.pr["head"]["ref"], ctx.config.get("tracker", {}).get("team")))
     mine = [f for f in ctx.state["findings"] if f["reviewer"] == reviewer]
     (d / "open.json").write_text(json.dumps([f for f in mine if f["status"] in ("open", "removing")], indent=1))
@@ -618,7 +653,8 @@ def read_story(node, statuses, prefix, runs, now):
     return {"id": node["identifier"], "title": node["title"], "branch": branch, "tickets": tickets}
 
 
-def open_final(story, kind, default):
+def open_final(story, kind, default, coderabbit=()):
+    """Opens or refreshes the final pull request of a story. -> the pull request, or None once merged."""
     findings, unreviewed = [], []
     # Every pull request merged into the story branch, not only those of tickets: a round of fixes is reviewed too.
     merged = [p for p in pages(f"pulls?state=closed&per_page=100&base={story['branch']}")
@@ -632,13 +668,14 @@ def open_final(story, kind, default):
     owner = os.environ["GH_REPO"].split("/")[0]
     found = api(f"pulls?state=all&base={default}&head={owner}:{story['branch']}")
     current = next((p for p in found if p["state"] == "open"), None)
-    body = final_body(story, findings, unreviewed)
+    body = final_body(story, findings, unreviewed, coderabbit)
     if any(p["merged_at"] for p in found):
-        return
+        return None
     if not current:
         pr = api("pulls", "POST", title=f"feat: {story['title']} ({story['id']})", head=story["branch"], base=default, body=body,
                  draft=kind == "draft")
         api(f"issues/{pr['number']}/labels", "POST", labels=["agent:claude"])
+        return pr
     else:
         # Once ready, the description belongs to the humans: only the part of the factory changes.
         old = current["body"] or ""
@@ -650,6 +687,8 @@ def open_final(story, kind, default):
             api(f"pulls/{current['number']}", "PATCH", body=new)
         if kind == "ready" and current["draft"]:
             as_app(lambda: run("gh", "pr", "ready", str(current["number"]), "-R", os.environ["GH_REPO"]))
+            current["draft"] = False
+        return current
 
 
 def start():
@@ -690,15 +729,207 @@ def start():
         api("actions/workflows/factory-ticket.yml/dispatches", "POST", ref=default, inputs={"ticket": t["id"]})
         t["status"], t["reason"] = "running", "started now"
     for story in stories:
-        kind = final_of(story["tickets"])
-        if kind:
-            open_final(story, kind, default)
-        report.append(f"### {story['id']}" + (f": final pull request {kind}" if kind else "") + "\n\n| Ticket | Status | Reason |\n| --- | --- | --- |\n"
+        kind, line = final_of(story["tickets"]), ""
+        pr = open_final(story, kind, default) if kind else None
+        if pr and not pr["draft"]:  # CodeRabbit reviews no draft
+            line, left = coderabbit_step(pr, default)
+            if left:  # its findings join the decisions
+                open_final(story, kind, default, left)
+        report.append(f"### {story['id']}" + (f": final pull request {kind}" if kind else "") + (f"\n\n{line}" if line else "")
+                      + "\n\n| Ticket | Status | Reason |\n| --- | --- | --- |\n"
                       + "\n".join(f"| {t['id']} | {t['status']} | {t['reason']} |" for t in story["tickets"]))
     text = "\n\n".join(report) or f"No story in {statuses['todo']} or {statuses['inProgress']}."
     print(text)
     if "GITHUB_STEP_SUMMARY" in os.environ:
         Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(text + "\n")
+
+
+# --- CodeRabbit on the final pull request ---------------------------------------------------------------
+
+CR_REST, CR_GQL = "coderabbitai[bot]", "coderabbitai"  # one account: REST keeps the suffix, GraphQL drops it
+CR_ROUNDS = 2
+CR_BRANCH = "coderabbit/"  # branch of a round: coderabbit/<final pull request>-<round>
+CR_SEVERITIES = ["Critical", "Major", "Minor", "Trivial", "Nitpick", "Info"]
+CR_BLOCKING = ("Critical", "Major", "unknown")
+CR_ROW = re.compile(r"<!-- actionable-architecture-row:start -->([\s\S]*?)<!-- actionable-architecture-row:end -->")
+CR_REMARK = re.compile(r"`([0-9]+(?:-[0-9]+)?)`: \*\*<picture>(?:(?!</picture>)[\s\S])*</picture> (Critical|Major)\*\*[\s\S]*?\n\*\*([^*\n]+)\*\*")
+CR_BADGE = r'<img[^>]*alt="(Critical|Major|Minor|Trivial|Nitpick|Info)"[^>]*>\s*</picture>\s*</sub> · '
+CR_THREADS = ("query($owner: String!, $name: String!, $pr: Int!, $endCursor: String) { repository(owner: $owner, name: $name) { "
+              "pullRequest(number: $pr) { reviewThreads(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } "
+              "nodes { id isResolved isOutdated path line originalLine comments(first: 1) { nodes { author { login } body url } } } } } } }")
+
+
+def plain(html):
+    return " ".join(re.sub(r"<[^>]+>", " ", html.replace("&nbsp;", " ").replace("&apos;", "'")).split())
+
+
+def cr_latest(reviews):
+    """The last review of CodeRabbit. Its answers in threads also make reviews, empty and COMMENTED: not reviews of the code."""
+    found = [r for r in reviews if r["user"]["login"] == CR_REST and (r["state"] != "COMMENTED" or (r["body"] or "").strip())]
+    return found[-1] if found else None
+
+
+def cr_body_findings(body):
+    """Critical, Major and unreadable findings that a review gives only in its body. Three layouts are known: rows of
+    "### Architecture review (n)" (severity in an image), "`12-34`: **... Major**" remarks, and the layout
+    "actionable-findings-layout:v1" (rows of "#### Architecture Findings", severity "<!-- severity:major -->", each
+    announced by a badge; its "Inline Comments" only count the threads). What it cannot read is "unknown": fails closed."""
+    b = (body or "").replace("\r", "")
+    v1 = "<!-- actionable-findings-layout:v1 -->" in b
+    unknown = lambda title: {"severity": "unknown", "title": title, "text": title}
+    found = []
+    for row in CR_ROW.findall(b):
+        m = re.search(r"<!-- severity:([a-z]+) -->", row) or re.search(r'alt="([A-Za-z]+)"', row)
+        severity = m[1].capitalize() if m else "unknown"
+        found.append({"severity": severity if severity in CR_SEVERITIES else "unknown", "title": plain(row)[:300], "text": plain(row)[:3000]})
+    rows = len(found)
+    found += [{"severity": s, "title": t, "text": f"Lines {lines}: {t}"} for lines, s, t in CR_REMARK.findall(b)]
+    # What no layout explains. The prompt for agents repeats the findings in a code block; the first line counts threads.
+    rest = CR_REMARK.sub("", CR_ROW.sub("", b))
+    # In v1, the two known sections go: their badges announce rows (checked below) or count threads.
+    rest = re.sub(r"(?:^|\n)#### (?:Architecture Findings|Inline Comments)\n[\s\S]*?(?=\n#### |\n---|$)", "", rest) if v1 else rest
+    rest = re.sub(r"\*\*[0-9]+ actionable comments? [^\n]*", "", re.sub(r"(`{3,})[\s\S]*?\1", "", rest))
+    announced = sum(int(n) for n in re.findall(r"(?:^|\n)### Architecture review \(([0-9]+)\)", b))
+    if announced > rows:
+        found.append(unknown(f"Architecture review: {announced} findings announced, {rows} read"))
+    if v1:
+        arch = re.search(r"(?:^|\n)#### Architecture Findings\n([\s\S]*?)(?=\n#### |\n---|$)", b)
+        badges = [s for s in re.findall(CR_BADGE + r"(?![0-9]+</summary>)", arch[1] if arch else "") if s in ("Critical", "Major")]
+        read = sum(f["severity"] in ("Critical", "Major") for f in found[:rows])
+        if len(badges) > read:
+            found.append(unknown(f"Architecture Findings: {len(badges)} Critical or Major announced, {read} read"))
+        found += [unknown(f"Unrecognized section: {h}") for h in re.findall(r"(?:^|\n)#### ([^\n]+)", rest)
+                  if h not in ("Architecture Findings", "Inline Comments")]
+    found += [unknown(f"Unrecognized section: {h}") for h in re.findall(r"(?:^|\n)### ([^\n]+ \([0-9]+\))", rest)
+              if not h.startswith("Architecture review (")]
+    if re.search(r'alt="(Critical|Major)"|</picture> (Critical|Major)\*\*', rest):
+        found.append(unknown("Critical or Major badge outside the known layouts"))
+    return [f for f in found if f["severity"] in CR_BLOCKING]
+
+
+def cr_threads(number):
+    """Open threads that CodeRabbit started, with their severity."""
+    owner, name = os.environ["GH_REPO"].split("/")
+    out = run("gh", "api", "graphql", "--paginate", "--slurp", "-F", f"owner={owner}", "-F", f"name={name}", "-F", f"pr={number}",
+              "-f", f"query={CR_THREADS}")
+    threads = []
+    for page in json.loads(out):
+        for t in page["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]:
+            first = (t["comments"]["nodes"] or [None])[0]
+            if t["isResolved"] or not first or (first["author"] or {}).get("login") != CR_GQL:
+                continue
+            b = first["body"] or ""
+            severity = re.search(r'alt=""></picture> ([A-Za-z]+)\*\*', b)
+            title = re.search(r"\n\*\*([^*<][^\n]*?)\*\*\n", b)
+            prompt = re.search(r"ai-agent-prompt:start[\s\S]*?```\n([\s\S]*?)\n```", b)
+            threads.append({"id": t["id"], "path": t["path"], "line": t["line"] or t["originalLine"], "outdated": t["isOutdated"],
+                            "severity": severity[1] if severity else "unknown", "url": first["url"],
+                            "title": title[1] if title else plain(b)[:120],
+                            "text": (prompt[1] if prompt else plain(re.sub(r"<details>[\s\S]*?</details>", "", b)))[:4000]})
+    return threads
+
+
+def cr_findings(number, head):
+    """Critical, Major and unreadable findings of CodeRabbit on `head`, or None when it did not review `head`."""
+    review = cr_latest(pages(f"pulls/{number}/reviews?per_page=100"))
+    if not review or review["commit_id"] != head:
+        return None
+    found = [{**t, "kind": "thread"} for t in cr_threads(number) if t["severity"] in CR_BLOCKING and not t["outdated"]]
+    return found + [{**f, "id": f"review-{i}", "kind": "review", "path": "", "line": None, "url": review["html_url"]}
+                    for i, f in enumerate(cr_body_findings(review["body"]), 1)]
+
+
+def cr_rounds(pr):
+    """The pull requests of the rounds of fixes of a final pull request, whatever their state."""
+    prefix = f"{CR_BRANCH}{pr['number']}-"
+    return [p for p in pages(f"pulls?state=all&per_page=100&base={pr['head']['ref']}")
+            if (p["head"]["repo"] or {}).get("full_name") == os.environ["GH_REPO"] and p["head"]["ref"].startswith(prefix)]
+
+
+def coderabbit_step(pr, default):
+    """What to do about CodeRabbit on an open final pull request. -> (line of the summary, findings left for the decisions)."""
+    n, head = pr["number"], pr["head"]["sha"]
+    rounds = cr_rounds(pr)
+    runs = api("actions/workflows/factory-coderabbit.yml/runs?per_page=30")["workflow_runs"]
+    if any(r["display_title"] == str(n) and r["status"] != "completed" for r in runs) or any(p["state"] == "open" for p in rounds):
+        return "CodeRabbit: a round of fixes is running.", []
+    check = (api(f"commits/{head}/check-runs?check_name=CodeRabbit")["check_runs"] or [{}])[0]
+    if check.get("status") != "completed":
+        return "CodeRabbit: waiting for its review.", []
+    findings = cr_findings(n, head)
+    if findings is None:  # its check also passes when it is rate limited: ask once for this commit
+        mark = f"<!-- factory: coderabbit review asked for {head} -->"
+        if not any(mark in (c["body"] or "") for c in pages(f"issues/{n}/comments?per_page=100")):
+            api(f"issues/{n}/comments", "POST", body=f"@coderabbitai review\n\n{mark}")
+        return "CodeRabbit: it did not review the last commit; asked once more.", []
+    if not findings:
+        return "CodeRabbit: no Critical or Major finding left.", []
+    if len(rounds) >= CR_ROUNDS:
+        return f"CodeRabbit: {len(findings)} finding(s) left after {CR_ROUNDS} rounds of fixes: in the decisions.", findings
+    api("actions/workflows/factory-coderabbit.yml/dispatches", "POST", ref=default, inputs={"pr": str(n)})
+    return f"CodeRabbit: round {len(rounds) + 1} of fixes started, {len(findings)} finding(s).", []
+
+
+def coderabbit_inputs(number, folder):
+    """Inputs and prompt of a round of fixes. The checkout moves to the head of the final pull request."""
+    d, pr = Path(folder).resolve(), api(f"pulls/{number}")
+    rounds = cr_rounds(pr)
+    if pr["state"] != "open" or pr["draft"] or len(rounds) >= CR_ROUNDS or any(p["state"] == "open" for p in rounds):
+        sys.exit(f"factory.py: no round of fixes to run on #{number}")
+    findings = cr_findings(number, pr["head"]["sha"])
+    if not findings:
+        sys.exit(f"factory.py: CodeRabbit left nothing to fix on the last commit of #{number}")
+    git("checkout", "--quiet", pr["head"]["sha"])
+    (d / "findings.json").write_text(json.dumps([{k: f[k] for k in ("id", "kind", "severity", "path", "line", "text")} for f in findings],
+                                                indent=1))
+    problem = (f"## Problem\n\nCodeRabbit left findings on the final pull request of this story: `{d}/findings.json`. A finding of "
+               "kind `thread` is a comment on a line; one of kind `review` is in the body of its review. CodeRabbit is a tool: "
+               "check each claim in the code at the head. Fix what is true; decline what is wrong, with the evidence.")
+    (d / "prompt.md").write_text(FIX.format(plugin=PLUGIN, problem=problem, item="finding, with its `id`"))
+    output(head=pr["head"]["sha"], base=pr["head"]["ref"], branch=f"{CR_BRANCH}{number}-{len(rounds) + 1}")
+
+
+def reply(thread, body):
+    query = ("mutation($t: ID!, $b: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $t, body: $b}) "
+             "{ comment { id } } }")
+    as_app(lambda: run("gh", "api", "graphql", "-f", f"query={query}", "-f", f"t={thread}", "-f", f"b={body}"))
+
+
+def auto_merge(pr, base, title):
+    """Auto-merge, only when the check `review` is required on `base`: otherwise it would not wait for the reviewers."""
+    rules = api(f"rules/branches/{base.replace('/', '%2F')}")
+    required = [c["context"] for r in rules if r["type"] == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
+    if "review" not in required:
+        return print(f"::warning::The check `review` is not required on {base}: no auto-merge of #{pr['number']}.")
+    as_app(lambda: run("gh", "pr", "merge", str(pr["number"]), "-R", os.environ["GH_REPO"],
+                       "--auto", "--squash", "--subject", f"{title} (#{pr['number']})", "--body", ""))
+
+
+def coderabbit_pr(number, path):
+    """After the push of a round: its pull request to the story branch, with auto-merge, then an answer in each thread."""
+    branch, base, head = os.environ["BRANCH"], os.environ["BASE"], os.environ["HEAD"]
+    result = json.loads(Path(path).read_text()) if Path(path).exists() else None
+    answers = result["answers"] if result else []
+    findings = {f["id"]: f for f in cr_findings(number, head) or []}  # read again: never trust ids from the session
+    title = f"fix: address the CodeRabbit review of #{number} (round {branch.rsplit('-', 1)[1]})"
+    rows = [f"| {cell(findings[a['id']]['title'])} | {findings[a['id']]['severity']} | {a['action']} | {cell(a['reason'])} |"
+            for a in answers if a["id"] in findings]
+    body = "\n\n".join([f"Round of fixes of the CodeRabbit review of #{number}.", "## Summary",
+                        clean(result["summary"]) if result else "The session ended before it finished.",
+                        "## Findings", "\n".join(["| Finding | Severity | Action | Reason |", "| --- | --- | --- | --- |", *rows]) if rows else "None.",
+                        "## Review", "See the check `review` and its comment.", "## Assumptions", "None."]) + "\n"
+    owner = os.environ["GH_REPO"].split("/")[0]
+    found = api(f"pulls?state=open&head={owner}:{branch}&base={base}")
+    fix = found[0] if found else api("pulls", "POST", title=title, head=branch, base=base, body=body)
+    api(f"issues/{fix['number']}/labels", "POST", labels=["agent:claude"])
+    if not found:  # a re-run does not answer twice
+        for a in answers:
+            f = findings.get(a["id"])
+            if f and f["kind"] == "thread":
+                reason = " ".join(clean(a["reason"]).split())
+                reply(f["id"], f"Fixed in #{fix['number']}, merged into the story branch after its review: {reason}" if a["action"] == "fixed"
+                      else f"Not changing this: {reason}")
+    auto_merge(fix, base, title)
 
 
 TICKET = """You implement one ticket of a story. The current directory is the repository, on the branch of the ticket.
@@ -774,12 +1005,7 @@ def ticket_pr(identifier, path):
     # A new pull request on a commit that another one already had reviewed, for another story: review it first.
     if not found and any(s["context"] == "review" for s in pages(f"commits/{pr['head']['sha']}/statuses?per_page=100")):
         return print(f"::warning::{pr['head']['sha'][:7]} already has a `review` status: no auto-merge of #{pr['number']}.")
-    rules = api(f"rules/branches/{base.replace('/', '%2F')}")
-    required = [c["context"] for r in rules if r["type"] == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
-    if "review" not in required:  # auto-merge would not wait for the reviewers
-        return print(f"::warning::The check `review` is not required on {base}: no auto-merge of #{pr['number']}.")
-    as_app(lambda: run("gh", "pr", "merge", str(pr["number"]), "-R", os.environ["GH_REPO"],
-                       "--auto", "--squash", "--subject", f"{title} (#{pr['number']})", "--body", ""))
+    auto_merge(pr, base, title)
 
 
 # --- commands: fix ------------------------------------------------------------------------------------
@@ -959,12 +1185,80 @@ def self_test():
     check("final body, unreviewed", BLOCKING in final_body(story, [], [1]) and "commit of #1." in final_body(story, [], [1]), True)
     check("ticket body", "\n## Assumptions\n\nNone.\n" in ticket_body("A-1", {"summary": "s", "tests": "t", "assumptions": []}), True)
 
+    # CodeRabbit: its reviews, and the findings it gives only in their body.
+    badge = lambda s: f'<sub><picture><source srcset="x.svg" /><img width="72" alt="{s}" src="x.svg" /></picture></sub>'
+    row = lambda b, text: f"<!-- actionable-architecture-row:start -->\n\n{b} {text}\n\n<!-- actionable-architecture-row:end -->\n\n"
+    remark = lambda s, text: f"`12-34`: **<picture><img alt=\"\"></picture> {s}**\n\n**{text}**\n"
+    v1badge = lambda s, text: f'<sub><picture><source srcset="x.svg" /><img width="36" height="16" alt="{s}" src="x.svg" /></picture></sub> · {text}'
+    v1row = lambda s, level, text: (f"<details>\n<summary>&nbsp;&nbsp;{v1badge(s, text)}…</summary>\n\n<dl><dd>\n\n"
+                                    f"<!-- actionable-architecture-row:start -->\n\n<!-- severity:{level} -->\n\n<div>{text}</div>\n\n"
+                                    "<!-- actionable-architecture-row:end -->\n\n</dd></dl>\n\n</details>\n\n")
+    v1 = lambda body: "<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n" + body
+    arch = "#### Architecture Findings\n\n" + v1row("Major", "major", "The status comes first.") + v1row("Minor", "minor", "Reused.")
+    inline = (f"#### Inline Comments\n\n<details>\n<summary>&nbsp;&nbsp;{v1badge('Major', 9)}</summary>\n\n<ol>\n"
+              "<li>Do not count an open PR.<!-- actionable-inline:abc --></li>\n</ol>\n\n</details>")
+    two = "### Architecture review (2)\n\n" + row(badge("Major"), "The cache outlives the session.") + row(badge("Minor"), "Unclear name.")
+    severities = lambda body: [f["severity"] for f in cr_body_findings(body)]
+    for name, body, expected in (
+        ("architecture rows", two, ["Major"]), ("remark", remark("Critical", "Lost update"), ["Critical"]),
+        ("both layouts", two + remark("Major", "Lost update"), ["Major", "Major"]),
+        ("header and prompt count nothing", f"**2 actionable comments inline** · {badge('Major')} 1\n\n```\n- major: alt=\"Major\" ### Other (1)\n```", []),
+        ("row of unknown severity", "### Architecture review (1)\n\n" + row(badge("Severe"), "Text"), ["unknown"]),
+        ("rows not read", "### Architecture review (3)\n\nA new layout", ["unknown"]),
+        ("unknown section", "### Threat review (1)\n\nText", ["unknown"]), ("stray badge", badge("Critical") + " A new layout", ["unknown"]),
+        ("v1 rows", v1(arch + "\n\n" + inline), ["Major"]), ("v1 inline comments are threads", v1(inline), []),
+        ("v1 badge without its row", v1(arch + f"\n<details><summary>{v1badge('Critical', 'Lost…')}</summary></details>"), ["Major", "unknown"]),
+        ("v1 badge outside the known sections", v1(f"<details><summary>{v1badge('Critical', 'Lost…')}</summary></details>"), ["unknown"]),
+        ("v1 unknown section", v1("#### Outside Diff Comments\n\nText"), ["unknown"])):
+        check(f"coderabbit: {name}", severities(body), expected)
+    review = lambda body, state="COMMENTED", login=CR_REST: {"user": {"login": login}, "state": state, "body": body}
+    check("coderabbit: latest review", [cr_latest([review(two), review("")])["body"], cr_latest([review(two), review("x", login="dev")])["body"],
+                                        cr_latest([review(two), review("", "APPROVED")])["state"], cr_latest([])], [two, two, "APPROVED", None])
+    check("coderabbit: commit message", message("coderabbit", None).startswith("fix: address the CodeRabbit review"), True)
+
+    # Review inputs, in a throwaway repository.
+    import tempfile
+    here = os.getcwd()
+    with tempfile.TemporaryDirectory() as tmp:
+        os.chdir(tmp)
+        try:
+            def commit(message, **files):
+                for name, text in files.items():
+                    Path(name).write_text(text)
+                git("add", "-A")
+                git("-c", "user.email=t@t", "-c", "user.name=t", "-c", "commit.gpgsign=false", "commit", "-qm", message)
+            git("init", "-q", "-b", "main")
+            commit("init", **{"AGENTS.md": "old\n", "a.ts": "a\n", "yarn.lock": "l\n"})
+            base = git("rev-parse", "HEAD").strip()
+            commit("test(x): add failing tests", **{"a.test.ts": "one\n", 'b"c.test.ts': "one\n"})
+            commit("feat(x): y", **{"AGENTS.md": "new\n", "a.ts": "b\n", "yarn.lock": "m\n"})
+            commit("test(x): correct b", **{'b"c.test.ts': "one\nthree\n"})
+            since = git("rev-parse", "HEAD").strip()
+            commit("test(x): correct a", **{"a.test.ts": "one\ntwo\n"})
+            out = Path(tmp) / "out"
+            review_inputs(out, base, since)
+            read = lambda name: (out / name).read_text()
+            check("inputs: lockfile left out", "yarn.lock" in read("diff.patch"), False)
+            check("inputs: base rules", read("base-rules/AGENTS.md"), "old\n")
+            check("inputs: corrected test", ("correct a" in read("tests-first.txt"), "\n+two" in read("tests-first.txt")), (True, True))
+            check("inputs: quoted name", "\n+three" in read("tests-first.txt"), True)
+            check("inputs: since", ("a.test.ts" in read("since.patch"), "a.ts\n" in read("since.patch")), (True, False))
+            Path("x").write_text("dirty")
+            try:
+                review_inputs(Path(tmp) / "dirty", base)
+                check("inputs: dirty tree", "accepted", "refused")
+            except SystemExit:
+                pass
+        finally:
+            os.chdir(here)
+
     if fails:
         sys.exit(f"factory self-test: {len(fails)} failure(s)")
     print("factory self-test: all cases pass")
 
 
 COMMANDS = {"start": start, "ticket-inputs": ticket_inputs, "ticket-pr": ticket_pr, "plan": plan, "inputs": inputs, "conclude": conclude, "fix-inputs": fix_inputs, "--self-test": self_test,
+            "coderabbit-inputs": coderabbit_inputs, "coderabbit-pr": coderabbit_pr,
             "fix-message": lambda reason, path: print(message(
                 reason, json.loads(Path(path).read_text()) if Path(path).exists() else None), end="")}
 

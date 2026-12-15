@@ -14,14 +14,8 @@ fi
 echo "== guard rules"
 scripts/guard.sh --self-test
 
-echo "== CodeRabbit parser"
-scripts/coderabbit.sh --self-test
-
 echo "== factory"
 scripts/factory.py --self-test
-
-echo "== review inputs"
-scripts/review-inputs.sh --self-test
 
 echo "== JSON files"
 find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty
@@ -31,6 +25,7 @@ echo "== size of the skills"
 # a script or a rare case to references/. Raise a limit only with the reason in the pull request.
 too_long=0
 for f in skills/*/SKILL.md skills/*/references/*.md; do
+  [ -f "$f" ] || continue  # a glob that matches nothing
   case "$f" in
     */references/*) max=500 ;;
     skills/plan-prd/SKILL.md) max=1550 ;;  # already longer when the limit was added

@@ -26,6 +26,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      checks: read
       actions: write
     with:
       client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}

@@ -23,7 +23,7 @@ place agentic.config.json agentic.config.json
 place coderabbit.yaml .coderabbit.yaml
 place pull_request_template.md .github/pull_request_template.md
 place claude/settings.json .claude/settings.json
-for w in agentic-pr-checks factory factory-ticket factory-review; do
+for w in agentic-pr-checks factory factory-ticket factory-review factory-coderabbit; do
   place "github/workflows/$w.yml" ".github/workflows/$w.yml"
 done
 [[ -e "$dest/CLAUDE.md" ]] || { printf '@AGENTS.md\n' >"$dest/CLAUDE.md"; echo "created: CLAUDE.md"; }

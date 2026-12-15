@@ -6,9 +6,10 @@ Claude. Design and setup: [docs/factory.md](docs/factory.md).
 ## What it gives a project
 
 - **The factory:** reusable workflows that start the ready tickets of each story in parallel, implement them, review
-  them with separate reviewers, fix what is red, merge them into the story branch, and open the final pull request.
+  them with separate reviewers, fix what is red, merge them into the story branch, open the final pull request, and
+  fix what CodeRabbit finds there.
 - **Skills for the developer** (Claude Code plugin): `/spec` makes a story ready, `/discovery` and `/plan-prd` plan
-  stories in Linear, `/coderabbit` answers CodeRabbit on the final pull request.
+  stories in Linear.
 - **Rules:** autonomy and assumptions ([standards/autonomy.md](standards/autonomy.md)), delivery
   ([standards/delivery.md](standards/delivery.md)), review checklists ([standards/review/](standards/review/)),
   guardrails enforced by tools ([standards/guardrails.md](standards/guardrails.md)).
@@ -28,7 +29,6 @@ Backlog ──/spec──▶ Spec Review ──developer──▶ Todo ──fac
 | `spec`       | Completes a story's specification with the spec reviewer, writes it to Linear               |
 | `discovery`  | Turns an idea into a PRD and Backlog tickets in Linear                                      |
 | `plan-prd`   | Reviews your PRD and app screens, writes the final PRD, stops for your validation, then plans it in Linear |
-| `coderabbit` | Triages and answers CodeRabbit on the final pull request (2 rounds of fixes)                |
 
 Reviewers (read-only): `prd-reviewer` and `spec-reviewer` for the skills; `code-reviewer`, `security-reviewer`,
 `ui-reviewer`, `ux-reviewer` and `checklist-reviewer` (a project's own checklists) for the factory.
@@ -55,7 +55,7 @@ installs the plugin once: `claude plugin install agentic@agentic-engineering-sta
 | `standards/`          | Rules: autonomy, planning, delivery, guardrails, review checklists    | yes            |
 | `skills/`             | Skills; rare cases in `references/`                                   | yes            |
 | `agents/`             | Reviewers                                                             | yes            |
-| `scripts/`            | `factory.py` (decisions of the factory), guard, CodeRabbit plumbing, install tool | yes |
+| `scripts/`            | `factory.py` (the factory), `guard.sh` (hook of the plugin), `init-project.sh`, `check.sh` | yes |
 | `templates/`          | Files `init-project.sh` places in a project                           | yes            |
 | `.claude-plugin/`, `hooks/`, `.mcp.json` | The repository is the Claude Code plugin `agentic`: manifest, guard hook, Linear server | yes |
 

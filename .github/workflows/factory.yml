@@ -1,4 +1,5 @@
-# Starts the ready tickets of every story in Todo or In Progress, and opens the final pull requests
+# Starts the ready tickets of every story in Todo or In Progress, opens the final pull requests, and starts the rounds
+# of fixes of their CodeRabbit findings
 # (docs/factory.md). No agent: scripts/factory.py decides from Linear and GitHub, and can always run again.
 name: Factory
 
@@ -24,7 +25,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-      actions: write # starts factory-ticket.yml
+      checks: read # the check of CodeRabbit on a final pull request
+      actions: write # starts factory-ticket.yml and factory-coderabbit.yml
     steps:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
