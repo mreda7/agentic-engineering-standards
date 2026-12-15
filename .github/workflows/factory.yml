@@ -26,7 +26,7 @@ jobs:
       contents: read
       pull-requests: read
       checks: read # the check of CodeRabbit on a final pull request
-      actions: write # starts factory-ticket.yml and factory-coderabbit.yml
+      actions: read # the runs of the tickets; the App starts them
     steps:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,6 +49,8 @@ jobs:
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+          # Starts factory-ticket.yml and factory-coderabbit.yml: their end then starts this workflow again.
+          permission-actions: write
       - name: Start what is ready
         working-directory: repo
         env:

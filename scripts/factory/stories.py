@@ -20,8 +20,9 @@ def find_branch(prefix, identifier):
 
 
 def pull_of(identifier, pulls):
-    """The pull request of a ticket: merged, else open, else the last closed one."""
-    mine = [p for p in pulls if ours(p) and has_id(p["head"]["ref"], identifier)]
+    """The pull request of a ticket: merged, else open, else the last closed one. Its branch may have a folder, as
+    `feature/abc-12-...` from Linear, made before the factory."""
+    mine = [p for p in pulls if ours(p) and has_id(p["head"]["ref"].rsplit("/", 1)[-1], identifier)]
     p = (next((p for p in mine if p["merged_at"]), None) or next((p for p in mine if p["state"] == "open"), None)
          or next(iter(mine), None))
     if not p:
