@@ -138,6 +138,21 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 4. `factory` on one story, 3 tickets in parallel; then several stories, then milestones.
 5. Linear webhook, through a small relay, if the delay of the schedule is a problem.
 
+## Pilot: next steps
+
+Remove this section after the pilot.
+
+1. Merge #15, then #16 (based on #15: point it to `main` first).
+2. In the pilot project, one pull request: add `factory.yml` and `factory-ticket.yml`, add the job `decisions` to
+   `agentic-pr-checks.yml`, pin every `uses` of the factory to the merge commit, set `tracker.statuses.specReview`,
+   and move the plugin `ref` of `.claude/settings.json` to the same version.
+3. Settings: require `review` on the story branches and `decisions` on the default branch; add the status
+   `Spec Review` in Linear; check that the GitHub integration of Linear is on.
+4. Decide how a final pull request behind the default branch is updated: the default branch requires an up-to-date
+   branch, and the story branches refuse direct pushes.
+5. Run `/spec` on a small story whose ticket changes a screen, move it to `Todo`, run the workflow `Factory`, and
+   check the list below.
+
 ## To test in the pilot
 
 - `factory` starts `ticket`, and a merged ticket starts `factory` again.
