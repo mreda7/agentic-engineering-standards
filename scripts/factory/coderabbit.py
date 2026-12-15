@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from .coderabbit_rules import CR_BLOCKING, CR_BRANCH, CR_ROUNDS, cr_body_findings, cr_latest, thread_finding
+from .coderabbit_rules import CR_BLOCKING, CR_BRANCH, CR_REST, CR_ROUNDS, cr_body_findings, cr_latest, thread_finding
 from .config import PLUGIN, settings
 from .github import api, as_app, auto_merge, git, label, ours, output, owner, pages, run
 from .text import cell, clean, one_line, prompt, table
@@ -31,8 +31,12 @@ def cr_threads(number):
 
 
 def cr_findings(number, head):
-    """Critical, Major and unreadable findings of CodeRabbit on `head`, or None when it did not review `head`."""
-    review = cr_latest([r for r in pages(f"pulls/{number}/reviews?per_page=100") if r["commit_id"] == head])
+    """Critical, Major and unreadable findings of CodeRabbit on `head`, or None when it did not review `head`.
+    A review of a commit with the same files counts: CodeRabbit does not review a commit that changes nothing,
+    such as a round of fixes that only declined findings."""
+    review = cr_latest(pages(f"pulls/{number}/reviews?per_page=100"))
+    if review and review["commit_id"] != head and tree(review["commit_id"]) != tree(head):
+        review = None
     if not review:
         return None
     found = [{**t, "kind": "thread"} for t in cr_threads(number) if t["severity"] in CR_BLOCKING and not t["outdated"]]
@@ -50,6 +54,10 @@ def cr_rounds(pr):
     return prs, len(branches | {p["head"]["ref"] for p in prs})
 
 
+def tree(sha):
+    return api(f"commits/{sha}")["commit"]["tree"]["sha"]
+
+
 def commit_age(sha):
     date = api(f"commits/{sha}")["commit"]["committer"]["date"]
     return datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(date.replace("Z", "+00:00"))
@@ -60,6 +68,14 @@ def ask_review(number, head):
     mark = f"<!-- factory: coderabbit review asked for {head} -->"
     if not any(mark in (c["body"] or "") for c in pages(f"issues/{number}/comments?per_page=100")):
         api(f"issues/{number}/comments", "POST", body=f"@coderabbitai review\n\n{mark}")
+
+
+def dismiss_changes_requested(number):
+    """Its verdict is in the decisions now: a review of CodeRabbit that requests changes would still block the merge."""
+    for r in pages(f"pulls/{number}/reviews?per_page=100"):
+        if r["user"]["login"] == CR_REST and r["state"] == "CHANGES_REQUESTED":
+            api(f"pulls/{number}/reviews/{r['id']}/dismissals", "PUT", event="DISMISS",
+                message="Handled by the factory: fixed, declined in its thread, or listed in the decisions.")
 
 
 def coderabbit_step(pr, default):
@@ -82,8 +98,10 @@ def coderabbit_step(pr, default):
         ask_review(n, head)
         return "CodeRabbit: it did not review the last commit; asked once more.", None
     if not findings:
+        dismiss_changes_requested(n)
         return "CodeRabbit: no Critical or Major finding left.", []
     if used >= CR_ROUNDS:
+        dismiss_changes_requested(n)
         line = f"CodeRabbit: {len(findings)} finding(s) left after {CR_ROUNDS} rounds of fixes: in the decisions."
         return line, findings
     api("actions/workflows/factory-coderabbit.yml/dispatches", "POST", ref=default, inputs={"pr": str(n)})

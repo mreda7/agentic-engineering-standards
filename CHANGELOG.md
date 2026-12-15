@@ -4,6 +4,14 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.6.3 - 2026-12-15
+
+- A round of CodeRabbit fixes that changes no file (every finding declined) no longer stops the final pull request.
+  CodeRabbit does not review such a commit, so `factory` waited for its review forever; it now keeps the review of
+  the commit with the same files.
+- Once CodeRabbit has no finding left to fix (none left, or 2 rounds used and the rest in the decisions), `factory`
+  dismisses its reviews that request changes: they blocked the merge of the final pull request.
+
 ## 0.6.2 - 2026-12-15
 
 - The caller `factory.yml` also runs when the check of CodeRabbit ends on a final pull request. When CodeRabbit

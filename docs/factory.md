@@ -106,7 +106,9 @@ request, or close that pull request. To start a ticket again by hand: run the wo
   `coderabbit`: the agent fixes what is true and declines what is wrong, in a pull request to the story branch that
   goes through CI and `review` like a ticket, and answers each thread. After 2 rounds, the findings left join the
   decisions. When CodeRabbit did not review the last commit (its check also passes when it carries its previous review
-  forward or is rate limited), `factory` asks it once more, as soon as that check ends.
+  forward or is rate limited), `factory` asks it once more, as soon as that check ends. A commit that changes no
+  file, such as a round that only declined findings, keeps the review of the commit before it. Once nothing is
+  left to fix, `factory` dismisses the CodeRabbit reviews that request changes, which would block the merge.
 - Keeping a **blocking** finding needs a label added by a human before the merge.
 
 ## Set up a project
@@ -172,14 +174,14 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 
 ## Pilot on showroom
 
-Remove this section after the pilot. Version: `v0.6.2`.
+Remove this section after the pilot. Version: `v0.6.3`.
 
 1. **GitHub App.** Create it (§ Set up a project, step 1) and install it on showroom only. In showroom, add the
    variables `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_SLUG`, and the secrets `FACTORY_APP_PRIVATE_KEY`,
    `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `LINEAR_API_KEY` (read only, team `BON`).
 2. **One pull request in showroom**, on a branch from `main`:
    - `scripts/init-project.sh ~/dev/showroom` adds the missing factory workflows. It never overwrites: merge by
-     hand the job `decisions` into `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.6.2`.
+     hand the job `decisions` into `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.6.3`.
    - `agentic.config.json`: add `"specReview": "Spec Review"` to `tracker.statuses`; remove `budgets`, no longer read.
    - Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need, and make
      the end-to-end tests upload their screenshots as the artifact `screenshots`.
