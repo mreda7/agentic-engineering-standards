@@ -1,5 +1,5 @@
 # One round of fixes of the CodeRabbit findings on the final pull request of a story (docs/factory.md).
-# Started by factory.yml. The job `agent` runs the code of the branch, with a token that cannot write. The job `push`
+# Called by factory-story-coderabbit.yml. The job `agent` runs the code of the branch, with a token that cannot write. The job `push`
 # has the token that writes, and runs nothing of the branch.
 name: Factory CodeRabbit
 
@@ -23,6 +23,10 @@ on:
         required: true
       FACTORY_APP_PRIVATE_KEY:
         required: true
+    outputs:
+      pr:
+        description: Number of the pull request of the round, to the story branch
+        value: ${{ jobs.push.outputs.pr }}
 
 permissions: {}
 
@@ -32,6 +36,7 @@ env:
 
 jobs:
   agent:
+    name: Session
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -77,7 +82,7 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
-          # factory.yml starts this workflow as github-actions.
+          # The launcher starts the pipeline as the App; a human can start it too.
           allowed_bots: ${{ inputs.bot }},github-actions
           prompt: Read `${{ runner.temp }}/fix/prompt.md` in full and do what it says.
           claude_args: |
@@ -107,12 +112,13 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() && steps.inputs.outputs.head != '' }}
         with:
-          name: fix
+          name: coderabbit-${{ inputs.pr }}
           path: ${{ runner.temp }}/out
           overwrite: true
           retention-days: 7
 
   push:
+    name: Pull request
     needs: agent
     # An unfinished session leaves a red job, and its work is still pushed.
     if: ${{ !cancelled() && needs.agent.outputs.head != '' }}
@@ -121,10 +127,12 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    outputs:
+      pr: ${{ steps.push.outputs.pr }}
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: fix
+          name: coderabbit-${{ inputs.pr }}
           path: fix
       # A push with the token of the workflow would not start the CI.
       - name: Get the token of the factory
@@ -149,6 +157,7 @@ jobs:
           path: standards
           persist-credentials: false
       - name: Commit, push and open the pull request
+        id: push
         working-directory: repo
         env:
           GH_TOKEN: ${{ github.token }}

@@ -1,0 +1,105 @@
+# One round of a pull request to a story branch (docs/factory.md): the CI of its head, then the reviewers, then a fix
+# if something is red. The output `next` is `continue` when a fix was pushed. Called by factory-pr.yml.
+name: Software factory round
+
+on:
+  workflow_call:
+    inputs:
+      pr:
+        description: Number of the pull request
+        type: string
+        required: true
+      bot:
+        description: Slug of the GitHub App of the factory
+        type: string
+        required: true
+      client-id:
+        description: Client ID of the GitHub App of the factory
+        type: string
+        required: true
+      ci:
+        description: Name of the workflow of the CI, which runs on pull requests
+        type: string
+        default: CI
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      FACTORY_APP_PRIVATE_KEY:
+        required: true
+      LINEAR_API_KEY:
+        required: true
+    outputs:
+      next:
+        description: continue when a fix was pushed, so another round is due; end otherwise
+        value: ${{ jobs.review.outputs.fix != '' && 'continue' || 'end' }}
+
+permissions: {}
+
+jobs:
+  ci:
+    name: CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 130
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read
+    outputs:
+      head: ${{ steps.ci.outputs.head }}
+      conclusion: ${{ steps.ci.outputs.conclusion }}
+      run: ${{ steps.ci.outputs.run }}
+    steps:
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Wait for the CI of the head
+        id: ci
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          CI: ${{ inputs.ci }}
+        run: standards/scripts/factory.py ci-wait "$PR"
+
+  review:
+    name: Review
+    needs: ci
+    if: needs.ci.outputs.head != ''
+    uses: $/.github/workflows/factory-review.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: write
+      statuses: write
+    with:
+      head: ${{ needs.ci.outputs.head }}
+      ci-run: ${{ needs.ci.outputs.run }}
+      conclusion: ${{ needs.ci.outputs.conclusion }}
+      bot: ${{ inputs.bot }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  fix:
+    name: Fix
+    needs: [ci, review]
+    if: needs.review.outputs.fix != ''
+    uses: $/.github/workflows/factory-fix.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    with:
+      reason: ${{ needs.review.outputs.fix }}
+      pr: ${{ needs.review.outputs.pr }}
+      head: ${{ needs.ci.outputs.head }}
+      ci-run: ${{ needs.ci.outputs.run }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}

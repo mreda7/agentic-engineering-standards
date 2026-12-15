@@ -6,7 +6,7 @@ from .coderabbit_rules import CR_ROUNDS
 from .linear import blockers_of, truncated
 from .text import cell, clean, table
 
-ATTEMPTS = 2  # failed sessions before a ticket stops
+MAX_WAVES = 5  # waves of a story pipeline: the jobs of a run are fixed in advance
 BLOCKING = "<!-- factory: blocking decision -->"  # a decision that the developer should read first
 # The part of the final description that the factory writes.
 FINAL = ("<!-- factory: start -->", "<!-- factory: end -->")
@@ -54,10 +54,8 @@ def classify(t, done, statuses):
         return "running", "pull request open"
     if t["state"] not in (statuses["todo"], statuses["inProgress"], statuses["inReview"]):
         return "unspecified", f"still in {t['state']}"
-    if t["active"]:
-        return "running", "session in progress"
-    if t["failures"] >= ATTEMPTS:  # a failed session starts the factory, which tries again at once
-        return "stopped", f"{ATTEMPTS} sessions failed"
+    if t.get("failed"):  # its sessions failed in the pipeline that reads it
+        return "stopped", "its sessions failed: see the jobs of this run"
     waiting = [b for b in t["blockers"] if b not in done]
     if waiting:
         return "blocked", "waits for " + ", ".join(waiting)
@@ -91,29 +89,42 @@ def refusal(issue, statuses):
     return "it waits for " + ", ".join(waiting) if waiting else ""
 
 
-def schedule(stories, limit):
-    """Ready tickets to start now. A ticket shares the limit until its merge, and its area in its story."""
-    free = limit - sum(t["status"] == "running" for s in stories for t in s["tickets"])
-    chosen = []
-    for s in stories:
-        busy = [t for t in s["tickets"] if t["status"] == "running"]
-        for t in (t for t in s["tickets"] if t["status"] == "ready"):
-            rival = next((b for b in busy if overlap(t["area"], b["area"])), None)
-            if rival or free <= 0:
-                t["status"] = "waiting"
-                t["reason"] = f"same area as {rival['id']}" if rival else "limit of parallel tickets"
+def plannable(t):
+    """A ticket that a pipeline can carry: ready, or with its pull request open."""
+    return t["status"] == "ready" or (t["status"] == "running" and bool(t["pr"]) and t["type"] != "canceled")
+
+
+def waves(tickets):
+    """The waves of a story pipeline: lists of tickets, MAX_WAVES at most. A ticket runs after the tickets it waits
+    for, and never in the same wave as one of its area. Sets the status `planned` of each ticket placed."""
+    out, wave_of = [[] for _ in range(MAX_WAVES)], {}
+    candidates = [t for t in tickets if plannable(t) or t["status"] == "blocked"]
+    placed = True
+    while placed:
+        placed = False
+        for t in (t for t in candidates if t["id"] not in wave_of):
+            if not all(b in wave_of for b in t["waiting"]):
                 continue
-            free -= 1
-            busy.append(t)
-            chosen.append(t)
-    return chosen
+            n = max((wave_of[b] + 1 for b in t["waiting"]), default=0)
+            while n < MAX_WAVES and any(overlap(t["area"], o["area"]) for o in out[n]):
+                n += 1
+            if n < MAX_WAVES:
+                out[n].append(t)
+                wave_of[t["id"]], placed = n, True
+    for n, wave in enumerate(out):
+        for t in wave:
+            t["status"], t["reason"] = "planned", f"wave {n + 1}"
+    for t in candidates:
+        if t["id"] not in wave_of and plannable(t):
+            t["status"], t["reason"] = "waiting", f"after wave {MAX_WAVES}: the next pipeline"
+    return [[t["id"] for t in wave] for wave in out]
 
 
 def final_of(tickets):
     """Final pull request of a story: `ready`, `draft` when a ticket stopped and nothing can go on, or None."""
     found = {t["status"] for t in tickets}
     merged = any(t["status"] == "done" and t["pr"] for t in tickets)
-    if not merged or found & {"running", "ready", "waiting", "human", "unspecified"}:
+    if not merged or found & {"running", "ready", "planned", "waiting", "human", "unspecified"}:
         return None
     return "ready" if found <= {"done", "ignored"} else "draft"
 

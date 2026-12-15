@@ -1,6 +1,6 @@
 """Stories and tickets: statuses, manual start, scheduling, final pull request."""
 from ..story_rules import (BLOCKING, FINAL, area, classify, delivered, final_body, final_of, has_id, overlap, refusal,
-                           schedule, slug, ticket_body)
+                           slug, ticket_body, waves)
 
 NAMES = {"todo": "Todo", "inProgress": "In Progress", "inReview": "In Review"}
 PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "conflict": False}
@@ -8,7 +8,7 @@ PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "confli
 
 def ticket(identifier, **more):
     return {"id": identifier, "title": "t", "state": "Todo", "type": "unstarted", "labels": [], "blockers": [],
-            "area": [identifier], "pr": None, "active": False, "failures": 0, "status": "", "reason": "", **more}
+            "area": [identifier], "pr": None, "failed": False, "waiting": [], "status": "", "reason": "", **more}
 
 
 def relations(blockers):
@@ -24,8 +24,8 @@ def issue(state="Todo", story="In Progress", labels=(), blockers=(), more=False,
             "inverseRelations": relations(blockers)}
 
 
-def started(limit, *tickets):
-    return [t["id"] for t in schedule([{"tickets": list(tickets)}], limit)]
+def planned(*tickets):
+    return [w for w in waves(list(tickets)) if w]
 
 
 def cases(check):
@@ -41,10 +41,11 @@ def cases(check):
         ("ready", ticket("A"), "ready"), ("done", ticket("D", state="Done", type="completed"), "done"),
         ("human ticket", ticket("A", labels=["human"]), "human"),
         ("backlog", ticket("A", state="Backlog"), "unspecified"),
-        ("canceled", ticket("A", type="canceled"), "ignored"), ("session", ticket("A", active=True), "running"),
+        ("canceled", ticket("A", type="canceled"), "ignored"),
         ("blocked", ticket("A", blockers=["D", "B"]), "blocked"),
         ("blocker done", ticket("A", blockers=["D"]), "ready"),
-        ("failed once", ticket("A", failures=1), "ready"), ("failed twice", ticket("A", failures=2), "stopped"),
+        ("failed in this run", ticket("A", failed=True), "stopped"),
+        ("failed, pull request open", ticket("A", failed=True, pr=PULL), "running"),
         ("open", ticket("A", pr=PULL), "running"),
         ("red", ticket("A", pr={**PULL, "stopped": True}), "stopped"),
         ("conflict", ticket("A", pr={**PULL, "conflict": True}), "stopped"),
@@ -68,15 +69,23 @@ def cases(check):
         issue(more=True), issue(story_blockers=[("S-2", "started")]))],
         [False, False, True, True, True, True, True, False, True, True])
 
-    # Scheduling
-    check("parallel", started(3, ticket("A", status="ready"), ticket("B", status="ready")), ["A", "B"])
-    check("limit", started(2, ticket("A", status="running"), ticket("B", status="ready"), ticket("C", status="ready")),
-          ["B"])
-    same = (ticket("A", status="ready", area=["src/"]), ticket("B", status="ready", area=["src/b"]))
-    check("same area", started(3, *same), ["A"])
-    check("no area", started(3, ticket("A", status="ready", area=[]), ticket("B", status="ready")), ["A"])
-    two = [{"tickets": [ticket("A", status="ready", area=[])]}, {"tickets": [ticket("B", status="ready", area=[])]}]
-    check("two stories", [t["id"] for t in schedule(two, 3)], ["A", "B"])
+    # Waves
+    ready = {"status": "ready"}
+    check("parallel", planned(ticket("A", **ready), ticket("B", **ready)), [["A", "B"]])
+    check("after its blocker", planned(ticket("A", **ready), ticket("B", status="blocked", waiting=["A"])),
+          [["A"], ["B"]])
+    check("blocker not planned", planned(ticket("B", status="blocked", waiting=["H"])), [])
+    check("chain", planned(ticket("C", status="blocked", waiting=["B"]), ticket("B", status="blocked", waiting=["A"]),
+                           ticket("A", **ready)), [["A"], ["B"], ["C"]])
+    check("same area", planned(ticket("A", area=["src/"], **ready), ticket("B", area=["src/b"], **ready)),
+          [["A"], ["B"]])
+    check("no area", planned(ticket("A", area=[], **ready), ticket("B", **ready)), [["A"], ["B"]])
+    check("pull request open", planned(ticket("A", status="running", pr=PULL)), [["A"]])
+    check("canceled, pull request open", planned(ticket("A", status="running", type="canceled", pr=PULL)), [])
+    many = [ticket(str(i), area=[], **ready) for i in range(7)]
+    check("too many waves", (len(planned(*many)), many[6]["status"]), (5, "waiting"))
+    check("planned waits for the final", final_of([ticket("D", status="done", pr=PULL), ticket("A", status="planned")]),
+          None)
 
     # Final pull request
     def final(*found):

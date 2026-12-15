@@ -1,9 +1,10 @@
-"""CodeRabbit on the final pull request of a story: `factory` decides each step, and the workflow
-factory-coderabbit.yml runs a round of fixes (commands `coderabbit-inputs` and `coderabbit-pr`)."""
+"""CodeRabbit on the final pull request of a story: the pipeline waits for its verdict (`coderabbit-wait`), and the
+workflow factory-coderabbit.yml runs a round of fixes (commands `coderabbit-inputs` and `coderabbit-pr`)."""
 import datetime
 import json
 import os
 import sys
+import time
 from pathlib import Path
 
 from .coderabbit_rules import (CR_BLOCKING, CR_BRANCH, CR_REST, CR_ROUNDS, DECLINED, FIXED, cr_body_findings,
@@ -21,6 +22,7 @@ THREADS = ("query($owner: String!, $name: String!, $pr: Int!, $endCursor: String
 REPLY = ("mutation($t: ID!, $b: String!) { addPullRequestReviewThreadReply(input: "
          "{pullRequestReviewThreadId: $t, body: $b}) { comment { id } } }")
 WAIT_FOR_CHECK = datetime.timedelta(minutes=15)  # without a CodeRabbit check after this, ask for a review
+WAIT_FOR_VERDICT = datetime.timedelta(minutes=60)  # then the job fails: re-run it
 
 
 def cr_threads(number):
@@ -80,16 +82,12 @@ def dismiss_changes_requested(number):
                 message="Handled by the factory: fixed, declined in its thread, or listed in the decisions.")
 
 
-def coderabbit_step(pr, default):
-    """What to do about CodeRabbit on an open final pull request.
-    -> (line of the summary, findings left for the decisions, or None while it has no verdict on the last commit:
-    the decisions already published stay; True once CodeRabbit is done, so the pull request may merge)."""
+def cr_verdict(pr):
+    """Where CodeRabbit is on an open final pull request.
+    -> (line of the summary, findings left for the decisions, or None while it has no verdict on the last commit;
+    True once CodeRabbit is done, so the pull request may merge). Not done with findings: a round of fixes is due."""
     n, head = pr["number"], pr["head"]["sha"]
-    rounds, used = cr_rounds(pr)
-    runs = api("actions/workflows/factory-coderabbit.yml/runs?per_page=30")["workflow_runs"]
-    running = any(r["display_title"] == str(n) and r["status"] != "completed" for r in runs)
-    if running or any(p["state"] == "open" for p in rounds):
-        return "CodeRabbit: a round of fixes is running.", None, False
+    used = cr_rounds(pr)[1]
     checks = api(f"commits/{head}/check-runs?check_name=CodeRabbit")["check_runs"]
     if checks and checks[0]["status"] != "completed":
         return "CodeRabbit: waiting for its review.", None, False
@@ -104,10 +102,33 @@ def coderabbit_step(pr, default):
         return "CodeRabbit: no Critical or Major finding left.", [], True
     if used >= CR_ROUNDS:
         dismiss_changes_requested(n)
-        line = f"CodeRabbit: {len(findings)} finding(s) left after {CR_ROUNDS} rounds of fixes: in the decisions."
-        return line, findings, True
-    api("actions/workflows/factory-coderabbit.yml/dispatches", "POST", ref=default, inputs={"pr": str(n)})
-    return f"CodeRabbit: round {used + 1} of fixes started, {len(findings)} finding(s).", [], False
+        return f"CodeRabbit: {len(findings)} finding(s) left after {CR_ROUNDS} rounds of fixes: in the decisions.", \
+            findings, True
+    return f"CodeRabbit: {len(findings)} finding(s): round {used + 1} of fixes.", [], False
+
+
+def wait_verdict(number):
+    """Waits until CodeRabbit has a verdict on the last commit of the final pull request. -> cr_verdict"""
+    deadline = time.monotonic() + WAIT_FOR_VERDICT.total_seconds()
+    while True:
+        pr = api(f"pulls/{number}")
+        if pr["state"] != "open":
+            return f"#{number} is {'merged' if pr['merged_at'] else 'closed'}.", [], True
+        verdict = cr_verdict(pr)
+        if verdict[1] is not None:
+            print(verdict[0])
+            return verdict
+        if time.monotonic() > deadline:
+            sys.exit(f"factory.py: no verdict of CodeRabbit on #{number} after {WAIT_FOR_VERDICT}: {verdict[0]}")
+        time.sleep(30)
+
+
+def coderabbit_wait(number):
+    """A job of the pipeline: waits for CodeRabbit. Prints the output `fix`, yes when a round of fixes is due."""
+    line, _, done = wait_verdict(number)
+    output(fix="" if done else "yes")  # a verdict that is not done leaves a round of fixes to run
+    if os.environ.get("GITHUB_STEP_SUMMARY"):
+        Path(os.environ["GITHUB_STEP_SUMMARY"]).write_text(line + "\n")
 
 
 def coderabbit_inputs(number, folder):
@@ -160,6 +181,7 @@ def coderabbit_pr(number, path):
     fix = found[0] if found else api("pulls", "POST", title=title, head=branch, base=base, body=body)
     label(fix["number"], "agent:claude")
     auto_merge(fix, base, title)
+    output(pr=fix["number"])
     if found:  # a re-run does not answer twice
         return
     for a in answers:

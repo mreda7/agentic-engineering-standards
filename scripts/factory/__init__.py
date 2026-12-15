@@ -2,6 +2,6 @@
 
 - github, linear, config, text: access to GitHub, Linear, the project's configuration; text written by models.
 - review_rules, story_rules, coderabbit_rules: the pure decisions, covered by tests/.
-- review, stories, tickets, coderabbit: the commands of the workflows, which call GitHub and Linear.
+- review, stories, tickets, coderabbit, pipeline: the commands of the workflows, which call GitHub and Linear.
 - prompts/: the prompts of the ticket and fix sessions.
 """

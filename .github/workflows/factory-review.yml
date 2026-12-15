@@ -1,10 +1,22 @@
-# Review of a ticket pull request, after its CI (docs/factory.md). Called by a project, from a workflow
-# started by `workflow_run`: templates/github/workflows/factory-review.yml. scripts/factory.py decides.
+# Review of a pull request to a story branch, after the CI of its head (docs/factory.md). Called by
+# factory-round.yml. scripts/factory.py decides.
 name: Factory review
 
 on:
   workflow_call:
     inputs:
+      head:
+        description: Commit to review, the head of the pull request
+        type: string
+        required: true
+      ci-run:
+        description: Run of the CI of that commit
+        type: string
+        required: true
+      conclusion:
+        description: Conclusion of that run
+        type: string
+        required: true
       bot:
         description: Slug of the GitHub App of the factory, the only bot that may start a reviewer
         type: string
@@ -19,6 +31,9 @@ on:
       LINEAR_API_KEY:
         required: true
     outputs:
+      action:
+        description: none, fix, stop or review
+        value: ${{ jobs.plan.outputs.action }}
       fix:
         description: What to fix, ci, review or remove; empty for nothing
         value: ${{ jobs.conclude.outputs.fix || jobs.plan.outputs.fix }}
@@ -33,7 +48,7 @@ env:
 
 jobs:
   plan:
-    if: github.event.workflow_run.event == 'pull_request'
+    name: Plan
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -49,7 +64,7 @@ jobs:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.head }}
           fetch-depth: 0
           path: repo
           persist-credentials: false
@@ -65,6 +80,8 @@ jobs:
         working-directory: repo
         env:
           GH_TOKEN: ${{ github.token }}
+          HEAD: ${{ inputs.head }}
+          CONCLUSION: ${{ inputs.conclusion }}
         run: ../standards/scripts/factory.py plan
 
   reviewer:
@@ -85,7 +102,7 @@ jobs:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.head }}
           fetch-depth: 0
           path: repo
           persist-credentials: false
@@ -111,7 +128,7 @@ jobs:
         with:
           name: ${{ inputs.screenshots }}
           path: inputs/screenshots
-          run-id: ${{ github.event.workflow_run.id }}
+          run-id: ${{ inputs.ci-run }}
           github-token: ${{ github.token }}
       # Read-only: no shell, no network tool, no settings of the repository. It starts above the checkout, so
       # the branch cannot configure it.
@@ -141,12 +158,13 @@ jobs:
           printf '%s' "$RESULT" >"$REVIEWER.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: review-${{ matrix.reviewer.name }}
+          name: review-${{ inputs.head }}-${{ matrix.reviewer.name }}
           path: ${{ matrix.reviewer.name }}.json
           overwrite: true
           retention-days: 7
 
   conclude:
+    name: Verdict
     needs: [plan, reviewer]
     if: ${{ !cancelled() && (needs.plan.outputs.action == 'review' || needs.plan.outputs.action == 'stop') }}
     runs-on: ubuntu-latest
@@ -161,7 +179,7 @@ jobs:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ inputs.head }}
           fetch-depth: 0
           path: repo
           persist-credentials: false
@@ -174,7 +192,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: review-*
+          pattern: review-${{ inputs.head }}-*
           path: results
           merge-multiple: true
       - name: Post the result

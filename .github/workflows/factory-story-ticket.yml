@@ -1,0 +1,89 @@
+# One ticket in the pipeline of its story (docs/factory.md): its session, a second one if the first fails, then the
+# rounds of its pull request until it merges into the story branch. Called by factory-story.yml.
+name: Software factory ticket
+
+on:
+  workflow_call:
+    inputs:
+      ticket:
+        description: Linear identifier of the ticket
+        type: string
+        required: true
+      bot:
+        description: Slug of the GitHub App of the factory
+        type: string
+        required: true
+      client-id:
+        description: Client ID of the GitHub App of the factory
+        type: string
+        required: true
+      ci:
+        description: Name of the workflow of the CI, which runs on pull requests
+        type: string
+        default: CI
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      FACTORY_APP_PRIVATE_KEY:
+        required: true
+      LINEAR_API_KEY:
+        required: true
+
+permissions: {}
+
+jobs:
+  implement:
+    name: Implement
+    uses: $/.github/workflows/factory-ticket.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    with:
+      ticket: ${{ inputs.ticket }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  # A session that does not finish pushes its commits: the second continues from them.
+  implement-again:
+    name: Implement again
+    needs: implement
+    if: ${{ !cancelled() && needs.implement.result == 'failure' }}
+    uses: $/.github/workflows/factory-ticket.yml
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    with:
+      ticket: ${{ inputs.ticket }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  pull-request:
+    name: Pull request
+    needs: [implement, implement-again]
+    if: ${{ !cancelled() && (needs.implement-again.outputs.pr || needs.implement.outputs.pr) != '' }}
+    uses: $/.github/workflows/factory-pr.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+      checks: read
+    with:
+      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+      ci: ${{ inputs.ci }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}

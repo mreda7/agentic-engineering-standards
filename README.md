@@ -5,9 +5,9 @@ Claude. Design and setup: [docs/factory.md](docs/factory.md).
 
 ## What it gives a project
 
-- **The factory:** reusable workflows that start the ready tickets of each story in parallel, implement them, review
-  them with separate reviewers, fix what is red, merge them into the story branch, open the final pull request, and
-  fix what CodeRabbit finds there.
+- **The factory:** one GitHub Actions run per story, whose graph a human follows: it implements the ready tickets in
+  parallel, reviews them with separate reviewers, fixes what is red, merges them into the story branch, opens the
+  final pull request, and fixes what CodeRabbit finds there.
 - **Skills for the developer** (Claude Code plugin): `/spec` makes a story ready, `/discovery` and `/plan-prd` plan
   stories in Linear.
 - **Rules:** autonomy and assumptions ([standards/autonomy.md](standards/autonomy.md)), delivery
@@ -87,6 +87,14 @@ until the next run: that the check of CodeRabbit starts `factory`. GitHub docume
 pulls/{n}/reviews/{id}/dismissals`; on a branch protection, only an administrator or an allowed dismisser may.
 The App, with Pull requests write, dismisses a review under a ruleset (seen on showroom #28). Unverified until the
 next run: that GitHub mails the assignees of a pull request when it merges.
+
+Pipeline of a story, checked on 2026-12-15 (GitHub documentation, reusing workflows, workflow syntax and limits): up
+to ten levels of workflows and 50 unique reusable workflows per run; a job with a matrix can call a reusable
+workflow, whose outputs then come from one entry only; `$/.github/workflows/{filename}` calls a reusable workflow of
+the repository of the file that writes it, at its commit; `uses` takes no expression; 6 hours per job, 35 days per
+run, 256 jobs per matrix, 20 concurrent jobs on GitHub Free; standard runners free in public repositories, Linux
+$0.006 a minute otherwise. Unverified until the pilot: the graph of a run, nested calls through `$/` at every level,
+and `max-parallel` from the output of a job.
 
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge

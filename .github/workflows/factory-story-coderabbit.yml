@@ -1,0 +1,105 @@
+# One CodeRabbit round on the final pull request of a story (docs/factory.md): wait for its verdict on the last
+# commit; if it left Critical or Major findings, a session fixes them in a pull request to the story branch, which
+# goes through its rounds until it merges. Called by factory-story.yml.
+name: Software factory CodeRabbit
+
+on:
+  workflow_call:
+    inputs:
+      pr:
+        description: Number of the final pull request
+        type: string
+        required: true
+      bot:
+        description: Slug of the GitHub App of the factory
+        type: string
+        required: true
+      client-id:
+        description: Client ID of the GitHub App of the factory
+        type: string
+        required: true
+      ci:
+        description: Name of the workflow of the CI, which runs on pull requests
+        type: string
+        default: CI
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      FACTORY_APP_PRIVATE_KEY:
+        required: true
+      LINEAR_API_KEY:
+        required: true
+
+permissions: {}
+
+jobs:
+  wait:
+    name: Wait for CodeRabbit
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read # the check of CodeRabbit
+    outputs:
+      fix: ${{ steps.wait.outputs.fix }}
+    steps:
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Get the token of the factory
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ inputs.client-id }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-pull-requests: write
+      - name: Wait for its verdict on the last commit
+        id: wait
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          PR: ${{ inputs.pr }}
+        run: standards/scripts/factory.py coderabbit-wait "$PR"
+
+  fix:
+    name: Fix
+    needs: wait
+    if: needs.wait.outputs.fix == 'yes'
+    uses: $/.github/workflows/factory-coderabbit.yml
+    permissions:
+      contents: read
+      pull-requests: read
+    with:
+      pr: ${{ inputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+
+  pull-request:
+    name: Pull request
+    needs: fix
+    if: needs.fix.outputs.pr != ''
+    uses: $/.github/workflows/factory-pr.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+      checks: read
+    with:
+      pr: ${{ needs.fix.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+      ci: ${{ inputs.ci }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
