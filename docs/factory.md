@@ -23,7 +23,8 @@ CI+review  checks, green or red
 fix        if red: one session fixes everything that is red
 GitHub     auto-merge into the story branch → wakes factory
 factory    no ticket left to run → opens the final pull request
-Developer  reviews and merges into the default branch
+coderabbit up to 2 rounds of fixes
+GitHub     auto-merge into the default branch, mails the developer
 ```
 
 ## Statuses of a story
@@ -88,7 +89,7 @@ comment of the pull request.
 | Red build or tests           | 3             | the ticket stops; those that do not depend on it continue     |
 | Blocking or must-fix finding | 2             | the reviewer decides, records it, and the ticket is merged    |
 | Suggestion                   | 0             | recorded                                                     |
-| CodeRabbit Critical or Major finding, on the final pull request | 2 rounds | joins the decisions, and needs the human label |
+| CodeRabbit Critical or Major finding, on the final pull request | 2 rounds | joins the decisions |
 
 **The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
 concerned, through `fix`. The final pull request lists what to redo in a new ticket.
@@ -109,7 +110,9 @@ request, or close that pull request. To start a ticket again by hand: run the wo
   forward or is rate limited), `factory` asks it once more, as soon as that check ends. A commit that changes no
   file, such as a round that only declined findings, keeps the review of the commit before it. Once nothing is
   left to fix, `factory` dismisses the CodeRabbit reviews that request changes, which would block the merge.
-- Keeping a **blocking** finding needs a label added by a human before the merge.
+- Then `factory` turns on its auto-merge (squash), with no human: the required checks of the default branch decide.
+  A kept blocking finding or a destructive migration is listed, and stops nothing. `factory` first assigns the
+  pull request to the GitHub logins of `notify` in `agentic.config.json`, so GitHub mails them the merge.
 
 ## Set up a project
 
@@ -121,8 +124,8 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
 4. Make the end-to-end tests upload their screenshots as the artifact `screenshots`.
 5. Allow auto-merge and squash merging. Protect the story branches with a ruleset that requires the check `review`:
-   without it, `ticket` opens its pull requests but does not merge them. Require `decisions` on the default branch,
-   but not an up-to-date branch: the story branch refuses direct pushes, and the CI of a pull request already runs on
+   without it, `ticket` opens its pull requests but does not merge them. Require the CI on the default branch, without
+   it the final pull request does not merge, but not an up-to-date branch: the story branch refuses direct pushes, and the CI of a pull request already runs on
    its merge with the default branch.
 6. In Linear, add the status `Spec Review`, set `tracker.statuses.specReview` in `agentic.config.json`, and connect the
    GitHub integration.
@@ -174,21 +177,21 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 
 ## Pilot on showroom
 
-Remove this section after the pilot. Version: `v0.6.3`.
+Remove this section after the pilot. Version: `v0.7.0`.
 
 1. **GitHub App.** Create it (§ Set up a project, step 1) and install it on showroom only. In showroom, add the
    variables `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_SLUG`, and the secrets `FACTORY_APP_PRIVATE_KEY`,
    `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `LINEAR_API_KEY` (read only, team `BON`).
 2. **One pull request in showroom**, on a branch from `main`:
-   - `scripts/init-project.sh ~/dev/showroom` adds the missing factory workflows. It never overwrites: merge by
-     hand the job `decisions` into `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.6.3`.
+   - `scripts/init-project.sh ~/dev/showroom` adds the missing factory workflows. It never overwrites: copy by
+     hand `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.7.0`.
    - `agentic.config.json`: add `"specReview": "Spec Review"` to `tracker.statuses`; remove `budgets`, no longer read.
    - Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need, and make
      the end-to-end tests upload their screenshots as the artifact `screenshots`.
    - Copy the relay to `supabase/functions/linear-to-factory/` (without `relay.test.ts`), and add
      `"functions": { "linear-to-factory": { "verify_jwt": false } }` to `supabase/config.jsonc`.
 3. **GitHub settings.** Allow auto-merge and squash merging. Ruleset on `story/**`: require the check `review`.
-   Ruleset on `main`: require `decisions`, and turn off "require branches to be up to date". CodeRabbit (free plan) stays installed.
+   Ruleset on `main`: require the CI, and turn off "require branches to be up to date". CodeRabbit (free plan) stays installed.
 4. **Linear.** Add the status `Spec Review` to the team, check that the GitHub integration is on, and add the webhook
    of the relay (§ Linear relay, step 3).
 5. **Supabase.** Create the GitHub token of the relay (§ Linear relay, step 2), then `supabase secrets set` and
@@ -208,4 +211,5 @@ Remove this section after the pilot. Version: `v0.6.3`.
   reach the threads, and CodeRabbit answers a `@coderabbitai review` written by the GitHub App.
 - A story moved to `Todo` in Linear starts `factory` through the relay, and the signature of Linear is the HMAC in hex
   that `relay.ts` expects.
+- The final pull request merges once CodeRabbit is done, and GitHub mails its assignees the merge.
 - Installing the project is fast enough on a GitHub runner. If not, consider Cursor cloud agents for `ticket`.

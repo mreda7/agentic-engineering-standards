@@ -18,7 +18,7 @@ standards). These rules apply to every agent that writes code. Code rules belong
 | Pull request                  | Checks before merge                                   | Who merges              |
 | ----------------------------- | ----------------------------------------------------- | ----------------------- |
 | Ticket → story branch         | CI and `review` green on the same head                | GitHub (auto-merge)     |
-| Story branch → default branch | CI green, CodeRabbit, decisions read, human review    | a human (squash)        |
+| Story branch → default branch | CI green, CodeRabbit done                             | GitHub (auto-merge)     |
 
 CodeRabbit reviews only pull requests to the default branch: the `templates/coderabbit.yaml` template sets
 no `base_branches`. The limits of fixes and the decisions of the reviewers: `docs/factory.md` § Limits.

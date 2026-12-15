@@ -79,14 +79,17 @@ def label(number, name):
     api(f"issues/{number}/labels", "POST", labels=[name])
 
 
-def auto_merge(pr, base, title):
-    """Auto-merge, only when the check `review` is required on `base`: otherwise it would not wait for the
-    reviewers."""
+def auto_merge(pr, base, title, needs="review"):
+    """Auto-merge, only when `base` requires the check `needs` (any check when None): otherwise it would not wait
+    for the reviewers, or for the CI."""
     rules = api(f"rules/branches/{base.replace('/', '%2F')}")
     required = [c["context"] for r in rules if r["type"] == "required_status_checks"
                 for c in r["parameters"]["required_status_checks"]]
-    if "review" not in required:
-        return print(f"::warning::The check `review` is not required on {base}: no auto-merge of #{pr['number']}.")
+    if needs not in required if needs else not required:
+        name = f"The check `{needs}` is not" if needs else "No check is"
+        print(f"::warning::{name} required on {base}: no auto-merge of #{pr['number']}.")
+        return False
     subject = f"{title} (#{pr['number']})"
     as_app(lambda: run("gh", "pr", "merge", str(pr["number"]), "-R", repo(),
                        "--auto", "--squash", "--subject", subject, "--body", ""))
+    return True

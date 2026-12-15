@@ -4,6 +4,14 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.7.0 - 2026-12-15
+
+- **Breaking.** The final pull request of a story merges with no human: once CodeRabbit is done, `factory` turns on
+  its auto-merge (squash), and the required checks of the default branch decide. A kept blocking finding or a
+  destructive migration is listed in the decisions and stops nothing. To upgrade: copy `agentic-pr-checks.yml`
+  again (no job `decisions`), and replace the required check `decisions` of the default branch by the CI.
+- `notify` in `agentic.config.json`: GitHub logins assigned to the final pull request, so GitHub mails them its merge.
+
 ## 0.6.3 - 2026-12-15
 
 - A round of CodeRabbit fixes that changes no file (every finding declined) no longer stops the final pull request.

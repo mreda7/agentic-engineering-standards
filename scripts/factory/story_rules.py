@@ -7,8 +7,7 @@ from .linear import blockers_of, truncated
 from .text import cell, clean, table
 
 ATTEMPTS = 2  # failed sessions before a ticket stops
-BLOCKING = "<!-- factory: blocking decision -->"  # the check `decisions` then asks for the label
-APPROVED = "approved:factory-decisions"
+BLOCKING = "<!-- factory: blocking decision -->"  # a decision that the developer should read first
 # The part of the final description that the factory writes.
 FINAL = ("<!-- factory: start -->", "<!-- factory: end -->")
 CODERABBIT_ROW = "| CodeRabbit: "  # start of a CodeRabbit row in the final description
@@ -143,9 +142,9 @@ def final_body(story, findings, unreviewed=(), coderabbit=(), carried=()):
         notes.append(f"**The factory did not review the last commit of {numbers}.**")
     if coderabbit or carried:
         notes.append("**CodeRabbit findings are left.**")
-    out = [f"Closes {story['id']}", "## Decisions to review"]
+    out = [f"Closes {story['id']}", "## Decisions"]
     if notes:
-        out.append(f"{BLOCKING}\n" + " ".join(notes) + f" Add the label `{APPROVED}` to accept it.")
+        out.append(f"{BLOCKING}\n" + " ".join(notes) + " It does not stop the merge: read it first.")
     out.append(table(["Problem", "Severity", "Choice", "Risk", "Where"], rows))
     stopped = [t for t in story["tickets"] if t["status"] not in ("done", "ignored")]
     if stopped:
