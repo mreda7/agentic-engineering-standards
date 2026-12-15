@@ -6,6 +6,7 @@ from .linear import blockers_of, truncated
 from .text import cell, clean, table
 
 MAX_WAVES = 5  # waves of a story pipeline: the jobs of a run are fixed in advance
+RUN = "Software factory · "  # run-name of a story pipeline (templates/github/workflows/factory-story.yml)
 BLOCKING = "<!-- factory: blocking decision -->"  # a decision that the developer should read first
 # The part of the final description that the factory writes.
 FINAL = ("<!-- factory: start -->", "<!-- factory: end -->")
@@ -90,6 +91,17 @@ def refusal(issue, statuses):
 def plannable(t):
     """A ticket that a pipeline can carry: ready, or with its pull request open."""
     return t["status"] == "ready" or (t["status"] == "running" and bool(t["pr"]) and t["type"] != "canceled")
+
+
+def run_of(title, story):
+    """Is this GitHub Actions run, by its name, a pipeline of the story? The name may end with what it does."""
+    return title == RUN + story or title.startswith(RUN + story + " · ")
+
+
+def work(planned):
+    """What a pipeline does, for the name of its run: build its tickets, or the final pull request only."""
+    n = sum(len(w) for w in planned)
+    return f"build {n} ticket{'s' if n > 1 else ''}" if n else "final pull request"
 
 
 def waves(tickets):

@@ -8,11 +8,10 @@ from .config import settings
 from .github import api, as_app, auto_merge, label, output, ours, owner, pages, run
 from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .review_rules import STOPPED, decode
-from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id,
-                          slug, waves)
+from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id, run_of,
+                          slug, waves, work)
 
 PIPELINE = "factory-story.yml"
-TITLE = "Software factory · "  # run-name of the pipeline of a story, in templates/github/workflows/factory-story.yml
 
 
 def find_branch(prefix, identifier):
@@ -184,14 +183,17 @@ def idle(story):
 
 
 def to_do(story, default):
-    """Does the story need a pipeline? Tickets to carry, or a final pull request to open or to finish."""
-    if any(waves([dict(t) for t in story["tickets"]])):
-        return True
+    """What a pipeline of the story would do (`work`), or "": tickets to carry, or a final pull request to open or to
+    finish."""
+    planned = waves([dict(t) for t in story["tickets"]])
+    if any(planned):
+        return work(planned)
     kind = final_of(story["tickets"])
     current = final_pull(story, default) if kind else None
     if not kind or (current and current["merged_at"]):
-        return False
-    return not current if kind == "draft" else not (current and current["auto_merge"])
+        return ""
+    needed = not current if kind == "draft" else not (current and current["auto_merge"])
+    return work([]) if needed else ""
 
 
 def start():
@@ -205,7 +207,7 @@ def start():
     runs = api(f"actions/workflows/{PIPELINE}/runs?per_page=100")["workflow_runs"]
     default = config.get("defaultBranch", "main")
     for s in sorted(found, key=lambda s: int(s["identifier"].split("-")[1])):
-        mine = [r for r in runs if r["display_title"] == TITLE + s["identifier"]]  # the newest first
+        mine = [r for r in runs if run_of(r["display_title"], s["identifier"])]  # the newest first
         if any(r["status"] != "completed" for r in mine):
             report.append(f"- {s['identifier']}: its pipeline is running.")
             continue
@@ -214,9 +216,11 @@ def start():
                           f"failed jobs, or start it again ({mine[0]['html_url']}).")
             continue
         story, why, *_ = load(s["identifier"])
-        if not story or not to_do(story, default):
+        what = to_do(story, default) if story else ""
+        if not what:
             report.append(f"- {s['identifier']}: {why or idle(story)}")
             continue
-        api(f"actions/workflows/{PIPELINE}/dispatches", "POST", ref=default, inputs={"story": s["identifier"]})
-        report.append(f"- {s['identifier']}: pipeline started.")
+        api(f"actions/workflows/{PIPELINE}/dispatches", "POST", ref=default,
+            inputs={"story": s["identifier"], "what": what})
+        report.append(f"- {s['identifier']}: pipeline started ({what}).")
     summary("\n".join(report) or f"No story in {statuses['todo']} or {statuses['inProgress']}.")
