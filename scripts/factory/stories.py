@@ -6,10 +6,10 @@ from pathlib import Path
 
 from .coderabbit import coderabbit_step
 from .config import settings
-from .github import api, as_app, label, ours, owner, pages, run
+from .github import api, as_app, auto_merge, label, ours, owner, pages, run
 from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .review_rules import STOPPED, decode
-from .story_rules import (APPROVED, CODERABBIT_ROW, FINAL, area, classify, delivered, final_body, final_of, has_id,
+from .story_rules import (CODERABBIT_ROW, FINAL, area, classify, delivered, final_body, final_of, has_id,
                           schedule, slug)
 
 
@@ -79,9 +79,9 @@ def open_final(story, kind, default):
         return ""
     current = next((p for p in found if p["state"] == "open"), None)
     # Before the body: its findings left are decisions, and one write keeps the label of an unchanged set.
-    line, left = "", []
+    line, left, done = "", [], False
     if current and not current["draft"]:  # CodeRabbit reviews no draft
-        line, left = coderabbit_step(current, default)
+        line, left, done = coderabbit_step(current, default)
     # No verdict on the last commit: its findings already published stay, with the blocking marker.
     carried = []
     if left is None:
@@ -97,11 +97,15 @@ def open_final(story, kind, default):
     part = re.search(re.escape(FINAL[0]) + r"[\s\S]*?" + re.escape(FINAL[1]) + r"\n?", old)
     new = old[:part.start()] + body + old[part.end():] if part else body if current["draft"] else old
     if new != old:
-        if any(lb["name"] == APPROVED for lb in current["labels"]):  # it approved other decisions
-            api(f"issues/{current['number']}/labels/{APPROVED.replace(':', '%3A')}", "DELETE")
         api(f"pulls/{current['number']}", "PATCH", body=new)
     if kind == "ready" and current["draft"]:
         as_app(lambda: run("gh", "pr", "ready", str(current["number"]), "-R", os.environ["GH_REPO"]))
+    if done:  # no human gate after CodeRabbit: the required checks of the default branch decide
+        notify = settings()[0].get("notify", [])
+        if notify and not current["assignees"]:  # GitHub mails its assignees when it merges
+            api(f"issues/{current['number']}/assignees", "POST", assignees=notify)
+        if not current["auto_merge"] and auto_merge(current, default, current["title"], needs=None):
+            line += " Auto-merge on."
     return line
 
 

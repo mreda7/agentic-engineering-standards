@@ -9,13 +9,12 @@ because the action fails.
 | Rule                                         | Developer's machine (Claude Code plugin) | GitHub                                 |
 | -------------------------------------------- | ---------------------------------------- | -------------------------------------- |
 | No `git push --force`, no history rewrite    | `scripts/guard.sh` (pre-tool hook), `permissions.deny` | protected branches       |
-| No push to, and no merge into, the default branch | `scripts/guard.sh`, `permissions.deny` | protected branch, a human merges      |
+| No push to, and no merge into, the default branch | `scripts/guard.sh`, `permissions.deny` | protected branch, its required checks merge |
 | No reading secret files (`.env`, keys)       | `scripts/guard.sh`, `permissions.deny` on `Read` |                                |
 | No destructive shell commands (`rm -rf` outside the repo, `DROP DATABASE`) | `scripts/guard.sh`                       |                                        |
 | No self-approval labels                      | `scripts/guard.sh`                       | label added by a human                 |
-| Destructive migration needs a human          |                                          | `agentic-pr-checks.yml`                |
+| Destructive migration needs a human, except in a factory story |                       | `agentic-pr-checks.yml`                |
 | Agent pull request lists its assumptions     |                                          | `agentic-pr-checks.yml`                |
-| A kept blocking finding needs a human        |                                          | `agentic-pr-checks.yml` (`decisions`)  |
 | An agent that runs branch code cannot push   |                                          | factory workflows: a separate job pushes |
 | Reviewers cannot write, run code or read a GitHub token |                               | `factory-review.yml`                   |
 | Only listed MCP servers                      | plugin `.mcp.json`                       |                                        |

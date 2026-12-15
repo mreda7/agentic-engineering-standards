@@ -81,31 +81,31 @@ def dismiss_changes_requested(number):
 def coderabbit_step(pr, default):
     """What to do about CodeRabbit on an open final pull request.
     -> (line of the summary, findings left for the decisions, or None while it has no verdict on the last commit:
-    the decisions already published stay)."""
+    the decisions already published stay; True once CodeRabbit is done, so the pull request may merge)."""
     n, head = pr["number"], pr["head"]["sha"]
     rounds, used = cr_rounds(pr)
     runs = api("actions/workflows/factory-coderabbit.yml/runs?per_page=30")["workflow_runs"]
     running = any(r["display_title"] == str(n) and r["status"] != "completed" for r in runs)
     if running or any(p["state"] == "open" for p in rounds):
-        return "CodeRabbit: a round of fixes is running.", None
+        return "CodeRabbit: a round of fixes is running.", None, False
     checks = api(f"commits/{head}/check-runs?check_name=CodeRabbit")["check_runs"]
     if checks and checks[0]["status"] != "completed":
-        return "CodeRabbit: waiting for its review.", None
+        return "CodeRabbit: waiting for its review.", None, False
     if not checks and commit_age(head) < WAIT_FOR_CHECK:
-        return "CodeRabbit: waiting for its review.", None
+        return "CodeRabbit: waiting for its review.", None, False
     findings = cr_findings(n, head) if checks else None
     if findings is None:  # its check also passes when it is rate limited
         ask_review(n, head)
-        return "CodeRabbit: it did not review the last commit; asked once more.", None
+        return "CodeRabbit: it did not review the last commit; asked once more.", None, False
     if not findings:
         dismiss_changes_requested(n)
-        return "CodeRabbit: no Critical or Major finding left.", []
+        return "CodeRabbit: no Critical or Major finding left.", [], True
     if used >= CR_ROUNDS:
         dismiss_changes_requested(n)
         line = f"CodeRabbit: {len(findings)} finding(s) left after {CR_ROUNDS} rounds of fixes: in the decisions."
-        return line, findings
+        return line, findings, True
     api("actions/workflows/factory-coderabbit.yml/dispatches", "POST", ref=default, inputs={"pr": str(n)})
-    return f"CodeRabbit: round {used + 1} of fixes started, {len(findings)} finding(s).", []
+    return f"CodeRabbit: round {used + 1} of fixes started, {len(findings)} finding(s).", [], False
 
 
 def coderabbit_inputs(number, folder):

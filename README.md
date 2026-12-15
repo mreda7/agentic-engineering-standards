@@ -19,7 +19,7 @@ Claude. Design and setup: [docs/factory.md](docs/factory.md).
 ```
 Backlog ──/spec──▶ Spec Review ──developer──▶ Todo ──factory──▶ ticket pull requests ──review, fix──▶ story branch
                                                                                                         │
-                                         human review and merge ◀── CodeRabbit, CI ◀── final pull request
+                                    auto-merge, mail to the developer ◀── CodeRabbit, CI ◀── final pull request
 ```
 
 ## Skills and reviewers
@@ -85,7 +85,8 @@ showroom). CodeRabbit can end its check with "Prior review carried forward" and 
 `check_run` runs the workflow of the default branch, and not for a check suite created by GitHub Actions. Unverified
 until the next run: that the check of CodeRabbit starts `factory`. GitHub documentation: dismissing a review is `PUT
 pulls/{n}/reviews/{id}/dismissals`; on a branch protection, only an administrator or an allowed dismisser may.
-Unverified until the next run: that the App, with Pull requests write, dismisses a review under a ruleset.
+The App, with Pull requests write, dismisses a review under a ruleset (seen on showroom #28). Unverified until the
+next run: that GitHub mails the assignees of a pull request when it merges.
 
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge
