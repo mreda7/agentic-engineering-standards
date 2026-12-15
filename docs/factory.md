@@ -160,20 +160,40 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 4. `factory` on one story, 3 tickets in parallel; then several stories, then milestones.
 5. Events instead of the schedule: GitHub events, and a Supabase relay for Linear. The schedule stays as a safety net.
 
-## Pilot: next steps
+## Remaining work
 
-Remove this section after the pilot.
+- Decide how a final pull request behind the default branch is updated: the default branch requires an up-to-date
+  branch, and the story branches refuse direct pushes.
+- The check of a ticket that gives a missing access (§ Statuses of a story) is not built.
+- `/spec`: its description and the rule "only `Backlog` becomes `Todo`" do not mention `Spec Review`.
+- Everything in § To test in the pilot.
 
-1. Merge #15, then #16 (based on #15: point it to `main` first).
-2. In the pilot project, one pull request: add `factory.yml`, `factory-ticket.yml` and `factory-coderabbit.yml`, add the job `decisions` to
-   `agentic-pr-checks.yml`, pin every `uses` of the factory to the merge commit, set `tracker.statuses.specReview`,
-   and move the plugin `ref` of `.claude/settings.json` to the same version.
-3. Settings: require `review` on the story branches and `decisions` on the default branch; add the status
-   `Spec Review` in Linear; check that the GitHub integration of Linear is on.
-4. Decide how a final pull request behind the default branch is updated: the default branch requires an up-to-date
-   branch, and the story branches refuse direct pushes.
-5. Run `/spec` on a small story whose ticket changes a screen, move it to `Todo`, run the workflow `Factory`, and
-   check the list below.
+## Pilot on showroom
+
+Remove this section after the pilot. Version: `v0.6.0`.
+
+1. **GitHub App.** Create it (§ Set up a project, step 1) and install it on showroom only. In showroom, add the
+   variables `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_SLUG`, and the secrets `FACTORY_APP_PRIVATE_KEY`,
+   `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `LINEAR_API_KEY` (read only, team `BON`).
+2. **One pull request in showroom**, on a branch from `main`:
+   - `scripts/init-project.sh ~/dev/showroom` adds the missing factory workflows. It never overwrites: merge by
+     hand the job `decisions` into `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.6.0`.
+   - `agentic.config.json`: add `"specReview": "Spec Review"` to `tracker.statuses`; remove `budgets`, no longer read.
+   - Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need, and make
+     the end-to-end tests upload their screenshots as the artifact `screenshots`.
+   - Copy the relay to `supabase/functions/linear-to-factory/` (without `relay.test.ts`), and add
+     `"functions": { "linear-to-factory": { "verify_jwt": false } }` to `supabase/config.jsonc`.
+3. **GitHub settings.** Allow auto-merge and squash merging. Ruleset on `story/**`: require the check `review`.
+   Ruleset on `main`: require `decisions`. CodeRabbit (free plan) stays installed.
+4. **Linear.** Add the status `Spec Review` to the team, check that the GitHub integration is on, and add the webhook
+   of the relay (§ Linear relay, step 3).
+5. **Supabase.** Create the GitHub token of the relay (§ Linear relay, step 2), then `supabase secrets set` and
+   `supabase functions deploy linear-to-factory` (step 4).
+6. **Run.** `/spec` on a small story whose ticket changes a screen: the story goes to `Spec Review`. Read the
+   assumptions, then move it to `Todo` in Linear. In GitHub Actions, follow: `Factory` (started by the relay), then
+   `Factory ticket`, its pull request, `CI`, `Factory review` (and `Factory fix` if red), the merge into the story
+   branch, `Factory` again, and the final pull request with its CodeRabbit review.
+7. Check the list below, and note each answer in the pull request of the pilot.
 
 ## To test in the pilot
 
