@@ -4,6 +4,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-15
+
 - The factory runs on events: a failed session of `Factory ticket` or `Factory CodeRabbit`, a CodeRabbit review of a
   final pull request, and a change of status in Linear through the new Supabase Edge Function
   `templates/supabase/functions/linear-to-factory`. The schedule of `factory.yml` goes from every 15 minutes to every
