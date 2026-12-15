@@ -111,7 +111,8 @@ request, or close that pull request. To start a ticket again by hand: run the wo
   file, such as a round that only declined findings, keeps the review of the commit before it. Once nothing is
   left to fix, `factory` dismisses the CodeRabbit reviews that request changes, which would block the merge.
 - Then `factory` turns on its auto-merge (squash), with no human: the required checks of the default branch decide.
-  A kept blocking finding or a destructive migration is listed, and stops nothing. `factory` first assigns the
+  A kept blocking finding or a destructive migration is listed, and stops nothing. Each CodeRabbit finding left says
+  whether the agent declined it, fixed it, or did not handle it, with a link to its answer. `factory` first assigns the
   pull request to the GitHub logins of `notify` in `agentic.config.json`, so GitHub mails them the merge.
 
 ## Set up a project

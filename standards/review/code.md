@@ -21,7 +21,7 @@ files. Rules are not here: each item points to the file that carries the rule. F
    loses no data (dropped table or column, changed type, delete, truncate) without a copy, a data migration or a
    written reason. A constraint added to a table that has rows first fixes those rows, or skips checking them
    (`not valid` in Postgres). A migration that locks a large table, or fails when it runs twice, is a finding.
-   Since the final pull request of a story merges with no human, a data loss is blocking.
+   A data loss is blocking (`format.md`).
 5. **Tests:** every acceptance criterion and expected test has its test, or its check by a tool
    when a test would prove nothing. Compare each test with its criterion: one that would still pass
    if the criterion were not met is a finding. Tests committed first only gained new tests, except
