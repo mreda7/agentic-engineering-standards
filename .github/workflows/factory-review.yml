@@ -39,6 +39,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      statuses: read # is the `review` status of the head posted?
     outputs:
       action: ${{ steps.plan.outputs.action }}
       fix: ${{ steps.plan.outputs.fix }}

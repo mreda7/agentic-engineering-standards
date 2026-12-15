@@ -22,6 +22,7 @@ jobs:
     uses: mreda7/agentic-engineering-standards/.github/workflows/factory-ticket.yml@v0.6.0
     permissions:
       contents: read
+      pull-requests: read
     with:
       ticket: ${{ inputs.ticket }}
       bot: ${{ vars.FACTORY_APP_SLUG }}
