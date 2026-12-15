@@ -49,7 +49,7 @@ tests the access; if that fails, the ticket is reopened with the error (this che
 
 | Workflow  | Started by                                             | Does                                        | Agent |
 | --------- | ------------------------------------------------------ | ------------------------------------------- | ----- |
-| `factory` | button, schedule, merged ticket; later, Linear webhook | starts ready tickets, opens the final pull request | no |
+| `factory` | a merge into a story branch, a failed session, a CodeRabbit review of a final pull request; the schedule for Linear changes | starts ready tickets, opens the final pull request | no |
 | `ticket`  | `factory`                                              | implements one ticket, opens its pull request | yes |
 | `review`  | end of the CI of a ticket pull request                 | if green, runs the reviewers, gives one check | yes |
 | `fix`     | `review`, when the CI or a finding is red              | fixes, pushes once                          | yes   |
@@ -141,7 +141,8 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 2. `review` and `fix`.
 3. `ticket`, started by hand.
 4. `factory` on one story, 3 tickets in parallel; then several stories, then milestones.
-5. Linear webhook, through a small relay, if the delay of the schedule is a problem.
+5. Events instead of the schedule, for every change made in GitHub. Linear sends no event to GitHub without a
+   relay: the schedule stays for its changes.
 
 ## Pilot: next steps
 
