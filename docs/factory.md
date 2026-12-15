@@ -49,7 +49,7 @@ tests the access; if that fails, the ticket is reopened with the error (this che
 
 | Workflow  | Started by                                             | Does                                        | Agent |
 | --------- | ------------------------------------------------------ | ------------------------------------------- | ----- |
-| `factory` | a merge into a story branch, a failed session, a CodeRabbit review of a final pull request; the schedule for Linear changes | starts ready tickets, opens the final pull request | no |
+| `factory` | a change of status in Linear (through the relay), a merge into a story branch, a failed session, a CodeRabbit review of a final pull request; every hour as a safety net | starts ready tickets, opens the final pull request | no |
 | `ticket`  | `factory`                                              | implements one ticket, opens its pull request | yes |
 | `review`  | end of the CI of a ticket pull request                 | if green, runs the reviewers, gives one check | yes |
 | `fix`     | `review`, when the CI or a finding is red              | fixes, pushes once                          | yes   |
@@ -120,6 +120,22 @@ request, or close that pull request. To start a ticket again by hand: run the wo
    without it, `ticket` opens its pull requests but does not merge them. Require `decisions` on the default branch.
 6. In Linear, add the status `Spec Review`, set `tracker.statuses.specReview` in `agentic.config.json`, and connect the
    GitHub integration.
+7. Add the Linear relay (below), so that a story moved to `Todo` starts at once instead of within the hour.
+
+### Linear relay
+
+Linear cannot start a GitHub workflow: its webhook sends no token. A Supabase Edge Function receives it, checks its
+signature, and starts the workflow `Factory` when an issue changes status.
+
+1. Copy [`linear-to-factory`](../templates/supabase/functions/linear-to-factory/) (without `relay.test.ts`) to
+   `supabase/functions/`, and set `verify_jwt` to `false` for it in the Supabase config: Linear sends no Supabase key.
+2. Create a fine-grained GitHub token for the project only, with Actions: read and write.
+3. In Linear, Settings > API > New webhook: the URL `https://<project>.supabase.co/functions/v1/linear-to-factory`,
+   the team of the project, the events on issues. Keep its signing secret.
+4. `supabase secrets set LINEAR_WEBHOOK_SECRET=… GITHUB_TOKEN=… GITHUB_REPO=owner/name`, then
+   `supabase functions deploy linear-to-factory`.
+
+A free Supabase project is paused after a week of inactivity: the hourly schedule then still starts the factory.
 
 ## Security
 
@@ -141,8 +157,7 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 2. `review` and `fix`.
 3. `ticket`, started by hand.
 4. `factory` on one story, 3 tickets in parallel; then several stories, then milestones.
-5. Events instead of the schedule, for every change made in GitHub. Linear sends no event to GitHub without a
-   relay: the schedule stays for its changes.
+5. Events instead of the schedule: GitHub events, and a Supabase relay for Linear. The schedule stays as a safety net.
 
 ## Pilot: next steps
 
@@ -166,4 +181,6 @@ Remove this section after the pilot.
 - The agent of `fix` can run the project's checks, its local database included, without the credentials of the session.
 - On the final pull request, `factory` starts `coderabbit`, its pull request merges into the story branch, its answers
   reach the threads, and CodeRabbit answers a `@coderabbitai review` written by the GitHub App.
+- A story moved to `Todo` in Linear starts `factory` through the relay, and the signature of Linear is the HMAC in hex
+  that `relay.ts` expects.
 - Installing the project is fast enough on a GitHub runner. If not, consider Cursor cloud agents for `ticket`.

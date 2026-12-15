@@ -17,6 +17,13 @@ scripts/guard.sh --self-test
 echo "== factory"
 scripts/factory.py --self-test
 
+echo "== Linear relay"
+if command -v node >/dev/null; then
+  node templates/supabase/functions/linear-to-factory/relay.test.ts
+else
+  echo "node not installed: skipped"
+fi
+
 echo "== JSON files"
 find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty
 

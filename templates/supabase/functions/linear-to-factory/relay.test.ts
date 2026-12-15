@@ -1,0 +1,41 @@
+// Offline cases of relay.ts: node relay.test.ts (Node 22.6 or later) or deno test.
+import assert from "node:assert/strict";
+import { createHmac } from "node:crypto";
+import { relay } from "./relay.ts";
+
+const env = { LINEAR_WEBHOOK_SECRET: "s3cret", GITHUB_TOKEN: "t", GITHUB_REPO: "o/r" };
+const now = 1_800_000_000_000;
+
+function delivery(event: object, secret = env.LINEAR_WEBHOOK_SECRET) {
+  const body = JSON.stringify({ webhookTimestamp: now, ...event });
+  const sign = createHmac("sha256", secret).update(body).digest("hex");
+  return new Request("https://x/functions/v1/linear-to-factory", {
+    method: "POST", body, headers: { "Linear-Signature": sign },
+  });
+}
+
+async function run(request: Request, at = now) {
+  const calls: { url: string; body: string }[] = [];
+  const call = async (url: string | URL | Request, init?: RequestInit) => {
+    calls.push({ url: String(url), body: String(init?.body) });
+    return new Response(null, { status: 204 });
+  };
+  const answer = await relay(request, env, at, call as typeof fetch);
+  return { status: answer.status, calls };
+}
+
+const moved = { type: "Issue", action: "update", updatedFrom: { stateId: "a" } };
+let result = await run(delivery(moved));
+assert.equal(result.status, 200, "status change");
+assert.deepEqual(result.calls, [{ url: "https://api.github.com/repos/o/r/actions/workflows/factory.yml/dispatches",
+  body: '{"ref":"main"}' }]);
+
+result = await run(delivery(moved, "other"));
+assert.deepEqual([result.status, result.calls.length], [401, 0], "bad signature");
+result = await run(delivery(moved), now + 61_000);
+assert.deepEqual([result.status, result.calls.length], [401, 0], "old delivery");
+result = await run(delivery({ type: "Issue", action: "update", updatedFrom: { title: "x" } }));
+assert.deepEqual([result.status, result.calls.length], [200, 0], "other change");
+result = await run(delivery({ type: "Comment", action: "create" }));
+assert.deepEqual([result.status, result.calls.length], [200, 0], "other type");
+console.log("linear relay: all cases pass");

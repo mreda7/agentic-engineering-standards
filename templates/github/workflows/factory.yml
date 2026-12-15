@@ -17,9 +17,10 @@ on:
   # CodeRabbit reviewed a final pull request.
   pull_request_review:
     types: [submitted]
-  # Linear sends no event to GitHub: the schedule sees a story moved to Todo, and a session to try again.
+  # A change of status in Linear, through the relay linear-to-factory, or by hand.
+  # Safety net, every hour: a session to try again, a missed event, a project without the relay.
   schedule:
-    - cron: '7,22,37,52 * * * *'
+    - cron: '7 * * * *'
 
 permissions: {}
 

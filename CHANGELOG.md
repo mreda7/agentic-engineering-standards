@@ -4,9 +4,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
-- Template `factory.yml`: the factory also starts on events: a failed session of `Factory ticket` or
-  `Factory CodeRabbit`, and a CodeRabbit review of a final pull request. The schedule stays for the changes made in
-  Linear.
+- The factory runs on events: a failed session of `Factory ticket` or `Factory CodeRabbit`, a CodeRabbit review of a
+  final pull request, and a change of status in Linear through the new Supabase Edge Function
+  `templates/supabase/functions/linear-to-factory`. The schedule of `factory.yml` goes from every 15 minutes to every
+  hour, as a safety net.
 - **Breaking:** the factory replaces the local delivery flow. Removed: Codex support and its adapter, the skills
   `implement`, `implement-story`, `review`, `ci` and `ci-review`, the roles `code-explorer` and `screen-checker`, the
   scripts `run-agent.sh`, `trace.sh`, `deliver.sh`, `ci.sh`, `ci-review.sh`, `lock.sh`, `quiet.sh`, `gh-app-token.sh`
