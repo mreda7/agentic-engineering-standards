@@ -8,6 +8,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   final pull request, and a change of status in Linear through the new Supabase Edge Function
   `templates/supabase/functions/linear-to-factory`. The schedule of `factory.yml` goes from every 15 minutes to every
   hour, as a safety net.
+- `factory.py` is split into `scripts/factory/`, one module per subject: GitHub, Linear, the review, the stories,
+  the tickets, CodeRabbit. The pure decisions (`*_rules.py`) are apart from the calls to GitHub and Linear, the
+  prompts are Markdown files in `prompts/`, the tests are in `tests/`, and no line is over 120 characters
+  (`check.sh`). The cases of `guard.sh` move to `scripts/guard-cases.txt`. No change of behavior.
 - **Breaking:** the factory replaces the local delivery flow. Removed: Codex support and its adapter, the skills
   `implement`, `implement-story`, `review`, `ci` and `ci-review`, the roles `code-explorer` and `screen-checker`, the
   scripts `run-agent.sh`, `trace.sh`, `deliver.sh`, `ci.sh`, `ci-review.sh`, `lock.sh`, `quiet.sh`, `gh-app-token.sh`

@@ -43,7 +43,7 @@ reviews:
       instructions: |
         - Bash scripts must run on Bash 3.2 (macOS default): no mapfile/readarray, no ${x,,} or
           ${x^^}, no associative arrays, no `declare -n`, no `|&`.
-        - A new or changed rule in guard.sh has a matching case in its --self-test.
+        - A new or changed rule in guard.sh has a matching case in guard-cases.txt.
         - Scripts never print secrets or tokens (factory.py never puts a token in a command line).
     - path: '{skills,agents}/**'
       instructions: |
