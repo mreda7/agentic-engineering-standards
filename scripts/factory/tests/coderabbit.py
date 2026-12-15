@@ -1,5 +1,5 @@
 """CodeRabbit: its reviews, and the findings it gives only in their body."""
-from ..coderabbit_rules import CR_REST, cr_body_findings, cr_latest
+from ..coderabbit_rules import CR_GQL, CR_REST, cr_body_findings, cr_latest, thread_finding
 from ..review_rules import message
 from ..story_rules import BLOCKING, final_body
 
@@ -69,3 +69,20 @@ def cases(check):
                "| `a.py:3` |")
     body = final_body({"id": "S-1", "tickets": []}, [], carried=[carried])
     check("coderabbit: carried rows", (BLOCKING in body, carried in body), (True, True))
+
+    def thread(*replies):
+        first = {"author": {"login": CR_GQL}, "body": remark("Major", "Lost update"), "url": "u"}
+        return thread_finding({"id": "t", "isResolved": False, "isOutdated": False, "path": "a.py", "line": 3,
+                                "originalLine": 3, "comments": {"nodes": [first]},
+                                "replies": {"nodes": [first] + [{"body": b, "url": f"r{i}"}
+                                                                for i, b in enumerate(replies)]}})
+    answers = [(f["answer"], f["answer_url"]) for f in (
+        thread(), thread("Fixed in #4, which merges"),
+        thread("Fixed in #4, x", "Not changing this: y", "@coderabbitai ok"))]
+    check("coderabbit: answer of a thread", answers, [(None, None), ("fixed", "r0"), ("declined", "r1")])
+    rows = [thread(), thread("Not changing this: y")]
+    unhandled = final_body({"id": "S-1", "tickets": []}, [], coderabbit=rows)
+    answered = final_body({"id": "S-1", "tickets": []}, [], coderabbit=rows[1:])
+    check("coderabbit: handled or not", ("not handled" in unhandled, "were not handled" in unhandled,
+                                         "[declined by the agent](r0)" in answered, "each answered" in answered),
+          (True, True, True, True))

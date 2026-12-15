@@ -17,7 +17,11 @@ files. Rules are not here: each item points to the file that carries the rule. F
 2. **Project rules:** every rule of the `AGENTS.md` files that applies to the touched files.
 3. **Contracts:** shared types and schemas come from the place the project's rules define; a change
    to an existing contract updates every consumer in the same pull request.
-4. **Data:** a schema change ships its migration (and its rollback, if the project requires one).
+4. **Data:** a schema change ships its migration (and its rollback, if the project requires one). A migration
+   loses no data (dropped table or column, changed type, delete, truncate) without a copy, a data migration or a
+   written reason. A constraint added to a table that has rows first fixes those rows, or skips checking them
+   (`not valid` in Postgres). A migration that locks a large table, or fails when it runs twice, is a finding.
+   A data loss is blocking (`format.md`).
 5. **Tests:** every acceptance criterion and expected test has its test, or its check by a tool
    when a test would prove nothing. Compare each test with its criterion: one that would still pass
    if the criterion were not met is a finding. Tests committed first only gained new tests, except

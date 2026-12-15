@@ -9,6 +9,7 @@ CR_ROUNDS = 2  # rounds of fixes on a final pull request
 CR_BRANCH = "coderabbit/"  # branch of a round: coderabbit/<final pull request>-<round>
 CR_SEVERITIES = ["Critical", "Major", "Minor", "Trivial", "Nitpick", "Info"]
 CR_BLOCKING = ("Critical", "Major", "unknown")
+FIXED, DECLINED = "Fixed in #", "Not changing this: "  # how a round of fixes answers a thread
 
 # Layout "### Architecture review (n)": one row per finding, its severity in an image.
 ROW = re.compile(r"<!-- actionable-architecture-row:start -->([\s\S]*?)<!-- actionable-architecture-row:end -->")
@@ -98,6 +99,11 @@ def thread_finding(thread):
     title = re.search(r"\n\*\*([^*<][^\n]*?)\*\*\n", b)
     prompt = re.search(r"ai-agent-prompt:start[\s\S]*?```\n([\s\S]*?)\n```", b)
     text = prompt[1] if prompt else plain(re.sub(r"<details>[\s\S]*?</details>", "", b))
-    return {"id": thread["id"], "path": thread["path"], "line": thread["line"] or thread["originalLine"],
+    replies = (thread.get("replies") or {}).get("nodes", [])
+    answers = [c for c in replies if (c["body"] or "").startswith((FIXED, DECLINED))]
+    answer = answers[-1] if answers else None
+    return {"answer": answer and ("declined" if answer["body"].startswith(DECLINED) else "fixed"),
+            "answer_url": answer and answer["url"], "id": thread["id"], "path": thread["path"],
+            "line": thread["line"] or thread["originalLine"],
             "outdated": thread["isOutdated"], "severity": severity[1] if severity else "unknown",
             "url": first["url"], "title": title[1] if title else plain(b)[:120], "text": text[:4000]}

@@ -6,7 +6,8 @@ import os
 import sys
 from pathlib import Path
 
-from .coderabbit_rules import CR_BLOCKING, CR_BRANCH, CR_REST, CR_ROUNDS, cr_body_findings, cr_latest, thread_finding
+from .coderabbit_rules import (CR_BLOCKING, CR_BRANCH, CR_REST, CR_ROUNDS, DECLINED, FIXED, cr_body_findings,
+                               cr_latest, thread_finding)
 from .config import PLUGIN, settings
 from .github import api, as_app, auto_merge, git, label, ours, output, owner, pages, run
 from .text import cell, clean, one_line, prompt, table
@@ -15,7 +16,8 @@ THREADS = ("query($owner: String!, $name: String!, $pr: Int!, $endCursor: String
            "repository(owner: $owner, name: $name) { pullRequest(number: $pr) { "
            "reviewThreads(first: 100, after: $endCursor) { pageInfo { hasNextPage endCursor } "
            "nodes { id isResolved isOutdated path line originalLine "
-           "comments(first: 1) { nodes { author { login } body url } } } } } } }")
+           "comments(first: 1) { nodes { author { login } body url } } "
+           "replies: comments(last: 20) { nodes { body url } } } } } } }")
 REPLY = ("mutation($t: ID!, $b: String!) { addPullRequestReviewThreadReply(input: "
          "{pullRequestReviewThreadId: $t, body: $b}) { comment { id } } }")
 WAIT_FOR_CHECK = datetime.timedelta(minutes=15)  # without a CodeRabbit check after this, ask for a review
@@ -164,5 +166,5 @@ def coderabbit_pr(number, path):
         f = findings.get(a["id"])
         if f and f["kind"] == "thread":
             reason = one_line(a["reason"])
-            reply(f["id"], f"Fixed in #{fix['number']}, which merges into the story branch once its checks and review "
-                  f"pass: {reason}" if a["action"] == "fixed" else f"Not changing this: {reason}")
+            reply(f["id"], f"{FIXED}{fix['number']}, which merges into the story branch once its checks and review "
+                  f"pass: {reason}" if a["action"] == "fixed" else f"{DECLINED}{reason}")

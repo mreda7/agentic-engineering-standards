@@ -46,7 +46,7 @@ reviewer, and the report without findings is `No findings (checklist prd, <PRD p
 
 | Severity       | When |
 | -------------- | ---- |
-| **blocking**   | Cannot merge: data leak or secret exposure, broken tenant isolation, unauthenticated protected route, locked test modified, acceptance criterion not met, defect that breaks the user journey or the deployment, or a project rule marked blocking. |
+| **blocking**   | Fixed before the merge (in the factory, one kept after its fixes is listed in the decisions of the final pull request: `docs/factory.md` § Limits): data loss, data leak or secret exposure, broken tenant isolation, unauthenticated protected route, locked test modified, acceptance criterion not met, defect that breaks the user journey or the deployment, or a project rule marked blocking. |
 | **must-fix**   | Real defect to fix in this pull request without that risk: another rule broken, missing screen state, untested edge case, misleading text. |
 | **suggestion** | Optional improvement. The fixer may ignore it. |
 

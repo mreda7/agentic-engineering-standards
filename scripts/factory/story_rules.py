@@ -131,8 +131,11 @@ def final_body(story, findings, unreviewed=(), coderabbit=(), carried=()):
                     f"| `{cell(f['file'])}:{f['line']}` |")
     for f in coderabbit:
         where = cell(f["path"] or "review") + (f":{f['line']}" if f["line"] else "")
+        answer = f.get("answer")
+        choice = (f"[{answer} by the agent]({f['answer_url']})" if answer else "not handled") + \
+            f", after {CR_ROUNDS} rounds of fixes"
         rows.append(f"{CODERABBIT_ROW}[{cell(f['title'])}]({f['url']}) | {f['severity']} "
-                    f"| kept, after {CR_ROUNDS} rounds of fixes | not judged by a reviewer | `{where}` |")
+                    f"| {choice} | not judged by a reviewer | `{where}` |")
     rows += list(carried)
     notes = []
     if any(f["severity"] == "blocking" and f["status"] == "kept" for _, f in findings):
@@ -140,7 +143,11 @@ def final_body(story, findings, unreviewed=(), coderabbit=(), carried=()):
     if unreviewed:
         numbers = ", ".join(f"#{n}" for n in unreviewed)
         notes.append(f"**The factory did not review the last commit of {numbers}.**")
-    if coderabbit or carried:
+    if any(not f.get("answer") for f in coderabbit):
+        notes.append("**CodeRabbit findings were not handled.**")
+    elif coderabbit:
+        notes.append("**CodeRabbit findings are left, each answered by the agent.**")
+    elif carried:
         notes.append("**CodeRabbit findings are left.**")
     out = [f"Closes {story['id']}", "## Decisions"]
     if notes:

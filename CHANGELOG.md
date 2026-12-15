@@ -4,6 +4,15 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.7.1 - 2026-12-15
+
+- The code checklist (`standards/review/code.md`, Data) checks each migration: no data loss without a copy or a
+  reason, constraints on tables with rows, long locks, migrations that fail when run twice. The reviewers of each
+  ticket now catch what the final pull request no longer stops. A blocking finding is fixed before the merge, or,
+  kept after its fixes, listed in the decisions (`standards/review/format.md`).
+- The decisions of a final pull request say, for each CodeRabbit finding left, whether the agent declined it, fixed
+  it, or did not handle it, with a link to its answer: only the last needs a read.
+
 ## 0.7.0 - 2026-12-15
 
 - **Breaking.** The final pull request of a story merges with no human: once CodeRabbit is done, `factory` turns on
