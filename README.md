@@ -83,7 +83,9 @@ v1.0.298 installs only for `allowed_non_write_users` (its `action.yml`); once in
 the step summary, and adds dotfiles to the repository. A session started by the App sends `workflow_run` (seen on
 showroom). CodeRabbit can end its check with "Prior review carried forward" and no review. GitHub documentation:
 `check_run` runs the workflow of the default branch, and not for a check suite created by GitHub Actions. Unverified
-until the next run: that the check of CodeRabbit starts `factory`.
+until the next run: that the check of CodeRabbit starts `factory`. GitHub documentation: dismissing a review is `PUT
+pulls/{n}/reviews/{id}/dismissals`; on a branch protection, only an administrator or an allowed dismisser may.
+Unverified until the next run: that the App, with Pull requests write, dismisses a review under a ruleset.
 
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge

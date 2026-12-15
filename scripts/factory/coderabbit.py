@@ -6,7 +6,7 @@ import os
 import sys
 from pathlib import Path
 
-from .coderabbit_rules import CR_BLOCKING, CR_BRANCH, CR_ROUNDS, cr_body_findings, cr_latest, thread_finding
+from .coderabbit_rules import CR_BLOCKING, CR_BRANCH, CR_REST, CR_ROUNDS, cr_body_findings, cr_latest, thread_finding
 from .config import PLUGIN, settings
 from .github import api, as_app, auto_merge, git, label, ours, output, owner, pages, run
 from .text import cell, clean, one_line, prompt, table
@@ -70,6 +70,14 @@ def ask_review(number, head):
         api(f"issues/{number}/comments", "POST", body=f"@coderabbitai review\n\n{mark}")
 
 
+def dismiss_changes_requested(number):
+    """Its verdict is in the decisions now: a review of CodeRabbit that requests changes would still block the merge."""
+    for r in pages(f"pulls/{number}/reviews?per_page=100"):
+        if r["user"]["login"] == CR_REST and r["state"] == "CHANGES_REQUESTED":
+            api(f"pulls/{number}/reviews/{r['id']}/dismissals", "PUT", event="DISMISS",
+                message="Handled by the factory: fixed, declined in its thread, or listed in the decisions.")
+
+
 def coderabbit_step(pr, default):
     """What to do about CodeRabbit on an open final pull request.
     -> (line of the summary, findings left for the decisions, or None while it has no verdict on the last commit:
@@ -90,8 +98,10 @@ def coderabbit_step(pr, default):
         ask_review(n, head)
         return "CodeRabbit: it did not review the last commit; asked once more.", None
     if not findings:
+        dismiss_changes_requested(n)
         return "CodeRabbit: no Critical or Major finding left.", []
     if used >= CR_ROUNDS:
+        dismiss_changes_requested(n)
         line = f"CodeRabbit: {len(findings)} finding(s) left after {CR_ROUNDS} rounds of fixes: in the decisions."
         return line, findings
     api("actions/workflows/factory-coderabbit.yml/dispatches", "POST", ref=default, inputs={"pr": str(n)})

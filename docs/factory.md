@@ -107,7 +107,8 @@ request, or close that pull request. To start a ticket again by hand: run the wo
   goes through CI and `review` like a ticket, and answers each thread. After 2 rounds, the findings left join the
   decisions. When CodeRabbit did not review the last commit (its check also passes when it carries its previous review
   forward or is rate limited), `factory` asks it once more, as soon as that check ends. A commit that changes no
-  file, such as a round that only declined findings, keeps the review of the commit before it.
+  file, such as a round that only declined findings, keeps the review of the commit before it. Once nothing is
+  left to fix, `factory` dismisses the CodeRabbit reviews that request changes, which would block the merge.
 - Keeping a **blocking** finding needs a label added by a human before the merge.
 
 ## Set up a project
