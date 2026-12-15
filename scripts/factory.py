@@ -653,8 +653,8 @@ def read_story(node, statuses, prefix, runs, now):
     return {"id": node["identifier"], "title": node["title"], "branch": branch, "tickets": tickets}
 
 
-def open_final(story, kind, default, coderabbit=()):
-    """Opens or refreshes the final pull request of a story. -> the pull request, or None once merged."""
+def open_final(story, kind, default):
+    """Opens or refreshes the final pull request of a story. -> the line of the summary about CodeRabbit."""
     findings, unreviewed = [], []
     # Every pull request merged into the story branch, not only those of tickets: a round of fixes is reviewed too.
     merged = [p for p in pages(f"pulls?state=closed&per_page=100&base={story['branch']}")
@@ -668,14 +668,16 @@ def open_final(story, kind, default, coderabbit=()):
     owner = os.environ["GH_REPO"].split("/")[0]
     found = api(f"pulls?state=all&base={default}&head={owner}:{story['branch']}")
     current = next((p for p in found if p["state"] == "open"), None)
-    body = final_body(story, findings, unreviewed, coderabbit)
     if any(p["merged_at"] for p in found):
-        return None
+        return ""
+    # Before the body: its findings left are decisions, and one write keeps the label of an unchanged set.
+    line, left = coderabbit_step(current, default) if current and not current["draft"] else ("", [])  # no review of a draft
+    body = final_body(story, findings, unreviewed, left)
     if not current:
         pr = api("pulls", "POST", title=f"feat: {story['title']} ({story['id']})", head=story["branch"], base=default, body=body,
                  draft=kind == "draft")
         api(f"issues/{pr['number']}/labels", "POST", labels=["agent:claude"])
-        return pr
+        return line
     else:
         # Once ready, the description belongs to the humans: only the part of the factory changes.
         old = current["body"] or ""
@@ -687,8 +689,7 @@ def open_final(story, kind, default, coderabbit=()):
             api(f"pulls/{current['number']}", "PATCH", body=new)
         if kind == "ready" and current["draft"]:
             as_app(lambda: run("gh", "pr", "ready", str(current["number"]), "-R", os.environ["GH_REPO"]))
-            current["draft"] = False
-        return current
+        return line
 
 
 def start():
@@ -729,12 +730,8 @@ def start():
         api("actions/workflows/factory-ticket.yml/dispatches", "POST", ref=default, inputs={"ticket": t["id"]})
         t["status"], t["reason"] = "running", "started now"
     for story in stories:
-        kind, line = final_of(story["tickets"]), ""
-        pr = open_final(story, kind, default) if kind else None
-        if pr and not pr["draft"]:  # CodeRabbit reviews no draft
-            line, left = coderabbit_step(pr, default)
-            if left:  # its findings join the decisions
-                open_final(story, kind, default, left)
+        kind = final_of(story["tickets"])
+        line = open_final(story, kind, default) if kind else ""
         report.append(f"### {story['id']}" + (f": final pull request {kind}" if kind else "") + (f"\n\n{line}" if line else "")
                       + "\n\n| Ticket | Status | Reason |\n| --- | --- | --- |\n"
                       + "\n".join(f"| {t['id']} | {t['status']} | {t['reason']} |" for t in story["tickets"]))
@@ -831,8 +828,8 @@ def cr_threads(number):
 
 def cr_findings(number, head):
     """Critical, Major and unreadable findings of CodeRabbit on `head`, or None when it did not review `head`."""
-    review = cr_latest(pages(f"pulls/{number}/reviews?per_page=100"))
-    if not review or review["commit_id"] != head:
+    review = cr_latest([r for r in pages(f"pulls/{number}/reviews?per_page=100") if r["commit_id"] == head])
+    if not review:
         return None
     found = [{**t, "kind": "thread"} for t in cr_threads(number) if t["severity"] in CR_BLOCKING and not t["outdated"]]
     return found + [{**f, "id": f"review-{i}", "kind": "review", "path": "", "line": None, "url": review["html_url"]}
@@ -840,16 +837,19 @@ def cr_findings(number, head):
 
 
 def cr_rounds(pr):
-    """The pull requests of the rounds of fixes of a final pull request, whatever their state."""
+    """The rounds of fixes of a final pull request. -> (their pull requests, whatever their state; how many were used).
+    A round counts by its branch too: a push whose pull request was never opened spends it."""
     prefix = f"{CR_BRANCH}{pr['number']}-"
-    return [p for p in pages(f"pulls?state=all&per_page=100&base={pr['head']['ref']}")
-            if (p["head"]["repo"] or {}).get("full_name") == os.environ["GH_REPO"] and p["head"]["ref"].startswith(prefix)]
+    prs = [p for p in pages(f"pulls?state=all&per_page=100&base={pr['head']['ref']}")
+           if (p["head"]["repo"] or {}).get("full_name") == os.environ["GH_REPO"] and p["head"]["ref"].startswith(prefix)]
+    branches = {r["ref"].removeprefix("refs/heads/") for r in api(f"git/matching-refs/heads/{prefix}")}
+    return prs, len(branches | {p["head"]["ref"] for p in prs})
 
 
 def coderabbit_step(pr, default):
     """What to do about CodeRabbit on an open final pull request. -> (line of the summary, findings left for the decisions)."""
     n, head = pr["number"], pr["head"]["sha"]
-    rounds = cr_rounds(pr)
+    rounds, used = cr_rounds(pr)
     runs = api("actions/workflows/factory-coderabbit.yml/runs?per_page=30")["workflow_runs"]
     if any(r["display_title"] == str(n) and r["status"] != "completed" for r in runs) or any(p["state"] == "open" for p in rounds):
         return "CodeRabbit: a round of fixes is running.", []
@@ -864,17 +864,20 @@ def coderabbit_step(pr, default):
         return "CodeRabbit: it did not review the last commit; asked once more.", []
     if not findings:
         return "CodeRabbit: no Critical or Major finding left.", []
-    if len(rounds) >= CR_ROUNDS:
+    if used >= CR_ROUNDS:
         return f"CodeRabbit: {len(findings)} finding(s) left after {CR_ROUNDS} rounds of fixes: in the decisions.", findings
     api("actions/workflows/factory-coderabbit.yml/dispatches", "POST", ref=default, inputs={"pr": str(n)})
-    return f"CodeRabbit: round {len(rounds) + 1} of fixes started, {len(findings)} finding(s).", []
+    return f"CodeRabbit: round {used + 1} of fixes started, {len(findings)} finding(s).", []
 
 
 def coderabbit_inputs(number, folder):
     """Inputs and prompt of a round of fixes. The checkout moves to the head of the final pull request."""
     d, pr = Path(folder).resolve(), api(f"pulls/{number}")
-    rounds = cr_rounds(pr)
-    if pr["state"] != "open" or pr["draft"] or len(rounds) >= CR_ROUNDS or any(p["state"] == "open" for p in rounds):
+    config, _, _, prefix = settings()
+    final = (pr["base"]["ref"] == config.get("defaultBranch", "main") and pr["head"]["ref"].startswith(prefix)
+             and (pr["head"]["repo"] or {}).get("full_name") == os.environ["GH_REPO"])
+    rounds, used = cr_rounds(pr)
+    if not final or pr["state"] != "open" or pr["draft"] or used >= CR_ROUNDS or any(p["state"] == "open" for p in rounds):
         sys.exit(f"factory.py: no round of fixes to run on #{number}")
     findings = cr_findings(number, pr["head"]["sha"])
     if not findings:
@@ -886,7 +889,7 @@ def coderabbit_inputs(number, folder):
                "kind `thread` is a comment on a line; one of kind `review` is in the body of its review. CodeRabbit is a tool: "
                "check each claim in the code at the head. Fix what is true; decline what is wrong, with the evidence.")
     (d / "prompt.md").write_text(FIX.format(plugin=PLUGIN, problem=problem, item="finding, with its `id`"))
-    output(head=pr["head"]["sha"], base=pr["head"]["ref"], branch=f"{CR_BRANCH}{number}-{len(rounds) + 1}")
+    output(head=pr["head"]["sha"], base=pr["head"]["ref"], branch=f"{CR_BRANCH}{number}-{used + 1}")
 
 
 def reply(thread, body):
@@ -922,14 +925,14 @@ def coderabbit_pr(number, path):
     found = api(f"pulls?state=open&head={owner}:{branch}&base={base}")
     fix = found[0] if found else api("pulls", "POST", title=title, head=branch, base=base, body=body)
     api(f"issues/{fix['number']}/labels", "POST", labels=["agent:claude"])
+    auto_merge(fix, base, title)
     if not found:  # a re-run does not answer twice
         for a in answers:
             f = findings.get(a["id"])
             if f and f["kind"] == "thread":
                 reason = " ".join(clean(a["reason"]).split())
-                reply(f["id"], f"Fixed in #{fix['number']}, merged into the story branch after its review: {reason}" if a["action"] == "fixed"
-                      else f"Not changing this: {reason}")
-    auto_merge(fix, base, title)
+                reply(f["id"], f"Fixed in #{fix['number']}, which merges into the story branch once its checks and review pass: "
+                      f"{reason}" if a["action"] == "fixed" else f"Not changing this: {reason}")
 
 
 TICKET = """You implement one ticket of a story. The current directory is the repository, on the branch of the ticket.
