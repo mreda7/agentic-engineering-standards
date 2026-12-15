@@ -4,6 +4,12 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.8.3 - 2026-12-15
+
+- The spec review asks for a "blocked by" relation between stories, not between their tickets, when a story
+  needs another one: a ticket is done once merged into its story branch, so a ticket of the other story would start
+  without that code in the default branch.
+
 ## 0.8.2 - 2026-12-15
 
 - `/spec` moves each ticket it specified to Todo in a factory project too: its last step read as if only the story

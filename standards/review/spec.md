@@ -27,6 +27,8 @@ its own. Finding format: `format.md` § Spec review.
 6. **Split:** each ticket fits the size rule; tickets that share files or depend on each other have
    explicit "blocked by" relations; contract and migration tickets come before their consumers; no
    gap (a criterion no ticket delivers) and no overlap (two tickets changing the same behavior).
+   A dependency on another story is a relation between the two stories, not between their tickets:
+   a ticket is done once merged into its story branch, before its code reaches the default branch.
 7. **Out of scope:** what is deliberately excluded is written down.
 8. **Consistency:** no contradiction with the `AGENTS.md` rules, the existing code, or another
    ticket. A contradiction that no convention resolves is a blocking case (`autonomy.md`, case 3).
