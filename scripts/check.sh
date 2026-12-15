@@ -19,6 +19,13 @@ scripts/factory.py --self-test
 long=$(awk 'length > 120 { print FILENAME ":" FNR }' scripts/factory.py scripts/factory/*.py scripts/factory/tests/*.py)
 [[ -z "$long" ]] || { echo "lines over 120 characters:"; echo "$long"; exit 1; }
 
+echo "== Linear relay"
+if command -v node >/dev/null; then
+  node templates/supabase/functions/linear-to-factory/relay.test.ts
+else
+  echo "node not installed: skipped"
+fi
+
 echo "== JSON files"
 find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty
 

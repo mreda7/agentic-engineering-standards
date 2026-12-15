@@ -42,14 +42,14 @@ example, is not specified: `factory` does not start it, and says so in the summa
 
 **Human tickets.** When a story needs an account, a secret or a permission, `/spec` still completes the spec and
 creates a ticket labelled `human`: steps, exact secret names, where to put them (never in Linear). It blocks only the
-tickets that need it. A need shared by several stories gets one ticket, on the milestone. When it is done, a check
-tests the access; if that fails, the ticket is reopened with the error (this check is not built yet).
+tickets that need it. A need shared by several stories gets one ticket, on the milestone. When it is done, the
+tickets it blocks start; if the access still fails, their session fails and says so.
 
 ## Workflows
 
 | Workflow  | Started by                                             | Does                                        | Agent |
 | --------- | ------------------------------------------------------ | ------------------------------------------- | ----- |
-| `factory` | button, schedule, merged ticket; later, Linear webhook | starts ready tickets, opens the final pull request | no |
+| `factory` | a change of status in Linear (through the relay), a merge into a story branch, a failed session, a CodeRabbit review of a final pull request; every hour as a safety net | starts ready tickets, opens the final pull request | no |
 | `ticket`  | `factory`                                              | implements one ticket, opens its pull request | yes |
 | `review`  | end of the CI of a ticket pull request                 | if green, runs the reviewers, gives one check | yes |
 | `fix`     | `review`, when the CI or a finding is red              | fixes, pushes once                          | yes   |
@@ -93,7 +93,8 @@ comment of the pull request.
 **The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
 concerned, through `fix`. The final pull request lists what to redo in a new ticket.
 
-A session that does not finish pushes its commits; one hour later, a new one continues from the branch. After two
+A session that does not finish pushes its commits; its failure starts `factory`, and a new session continues from
+the branch. After two
 failed sessions, the ticket stops. A conflict with the story branch stops it too: resolve it on the branch of its pull
 request, or close that pull request. To start a ticket again by hand: run the workflow `Factory ticket`.
 
@@ -117,9 +118,27 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
 4. Make the end-to-end tests upload their screenshots as the artifact `screenshots`.
 5. Allow auto-merge and squash merging. Protect the story branches with a ruleset that requires the check `review`:
-   without it, `ticket` opens its pull requests but does not merge them. Require `decisions` on the default branch.
+   without it, `ticket` opens its pull requests but does not merge them. Require `decisions` on the default branch,
+   but not an up-to-date branch: the story branch refuses direct pushes, and the CI of a pull request already runs on
+   its merge with the default branch.
 6. In Linear, add the status `Spec Review`, set `tracker.statuses.specReview` in `agentic.config.json`, and connect the
    GitHub integration.
+7. Add the Linear relay (below), so that a story moved to `Todo` starts at once instead of within the hour.
+
+### Linear relay
+
+Linear cannot start a GitHub workflow: its webhook sends no token. A Supabase Edge Function receives it, checks its
+signature, and starts the workflow `Factory` when an issue changes status.
+
+1. Copy [`linear-to-factory`](../templates/supabase/functions/linear-to-factory/) (without `relay.test.ts`) to
+   `supabase/functions/`, and set `verify_jwt` to `false` for it in the Supabase config: Linear sends no Supabase key.
+2. Create a fine-grained GitHub token for the project only, with Actions: read and write.
+3. In Linear, Settings > API > New webhook: the URL `https://<project>.supabase.co/functions/v1/linear-to-factory`,
+   the team of the project, the events on issues. Keep its signing secret.
+4. `supabase secrets set LINEAR_WEBHOOK_SECRET=… GITHUB_TOKEN=… GITHUB_REPO=owner/name`, then
+   `supabase functions deploy linear-to-factory`.
+
+A free Supabase project is paused after a week of inactivity: the hourly schedule then still starts the factory.
 
 ## Security
 
@@ -141,22 +160,38 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 2. `review` and `fix`.
 3. `ticket`, started by hand.
 4. `factory` on one story, 3 tickets in parallel; then several stories, then milestones.
-5. Linear webhook, through a small relay, if the delay of the schedule is a problem.
+5. Events instead of the schedule: GitHub events, and a Supabase relay for Linear. The schedule stays as a safety net.
 
-## Pilot: next steps
+## Remaining work
 
-Remove this section after the pilot.
+- Everything in § To test in the pilot.
 
-1. Merge #15, then #16 (based on #15: point it to `main` first).
-2. In the pilot project, one pull request: add `factory.yml`, `factory-ticket.yml` and `factory-coderabbit.yml`, add the job `decisions` to
-   `agentic-pr-checks.yml`, pin every `uses` of the factory to the merge commit, set `tracker.statuses.specReview`,
-   and move the plugin `ref` of `.claude/settings.json` to the same version.
-3. Settings: require `review` on the story branches and `decisions` on the default branch; add the status
-   `Spec Review` in Linear; check that the GitHub integration of Linear is on.
-4. Decide how a final pull request behind the default branch is updated: the default branch requires an up-to-date
-   branch, and the story branches refuse direct pushes.
-5. Run `/spec` on a small story whose ticket changes a screen, move it to `Todo`, run the workflow `Factory`, and
-   check the list below.
+## Pilot on showroom
+
+Remove this section after the pilot. Version: `v0.6.0`.
+
+1. **GitHub App.** Create it (§ Set up a project, step 1) and install it on showroom only. In showroom, add the
+   variables `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_SLUG`, and the secrets `FACTORY_APP_PRIVATE_KEY`,
+   `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `LINEAR_API_KEY` (read only, team `BON`).
+2. **One pull request in showroom**, on a branch from `main`:
+   - `scripts/init-project.sh ~/dev/showroom` adds the missing factory workflows. It never overwrites: merge by
+     hand the job `decisions` into `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.6.0`.
+   - `agentic.config.json`: add `"specReview": "Spec Review"` to `tracker.statuses`; remove `budgets`, no longer read.
+   - Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need, and make
+     the end-to-end tests upload their screenshots as the artifact `screenshots`.
+   - Copy the relay to `supabase/functions/linear-to-factory/` (without `relay.test.ts`), and add
+     `"functions": { "linear-to-factory": { "verify_jwt": false } }` to `supabase/config.jsonc`.
+3. **GitHub settings.** Allow auto-merge and squash merging. Ruleset on `story/**`: require the check `review`.
+   Ruleset on `main`: require `decisions`, and turn off "require branches to be up to date". CodeRabbit (free plan) stays installed.
+4. **Linear.** Add the status `Spec Review` to the team, check that the GitHub integration is on, and add the webhook
+   of the relay (§ Linear relay, step 3).
+5. **Supabase.** Create the GitHub token of the relay (§ Linear relay, step 2), then `supabase secrets set` and
+   `supabase functions deploy linear-to-factory` (step 4).
+6. **Run.** `/spec` on a small story whose ticket changes a screen: the story goes to `Spec Review`. Read the
+   assumptions, then move it to `Todo` in Linear. In GitHub Actions, follow: `Factory` (started by the relay), then
+   `Factory ticket`, its pull request, `CI`, `Factory review` (and `Factory fix` if red), the merge into the story
+   branch, `Factory` again, and the final pull request with its CodeRabbit review.
+7. Check the list below, and note each answer in the pull request of the pilot.
 
 ## To test in the pilot
 
@@ -165,4 +200,6 @@ Remove this section after the pilot.
 - The agent of `fix` can run the project's checks, its local database included, without the credentials of the session.
 - On the final pull request, `factory` starts `coderabbit`, its pull request merges into the story branch, its answers
   reach the threads, and CodeRabbit answers a `@coderabbitai review` written by the GitHub App.
+- A story moved to `Todo` in Linear starts `factory` through the relay, and the signature of Linear is the HMAC in hex
+  that `relay.ts` expects.
 - Installing the project is fast enough on a GitHub runner. If not, consider Cursor cloud agents for `ticket`.

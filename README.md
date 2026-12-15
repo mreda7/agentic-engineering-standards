@@ -76,6 +76,11 @@ round, removal, stop) with real reviewers and real fixes on a sample project, an
 stories, with GitHub and Linear replaced. Unverified until the pilot: the workflows on GitHub, the Linear calls, a
 real session of `factory-ticket.yml`, and a fix that runs the checks of the project.
 
+Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
+with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge
+Function has a public URL and takes a call without a Supabase key when `verify_jwt` is `false`. Unverified until the
+pilot: the hex encoding of the signature, and whether a paused free project stops its functions.
+
 Skills, checked on 2026-12-14: the limit of 500 lines for a `SKILL.md`, and supporting files one level deep in
 `references/` (Agent Skills specification). Path variables are documented as replaced in `SKILL.md` only, hence no
 path variable in `references/`. Checked on 2026-12-12: the Claude Code plugin, marketplace, settings and hook formats.

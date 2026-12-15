@@ -1,5 +1,4 @@
 """The scheduler (command `start`): starts the ready tickets of each story and opens the final pull requests."""
-import datetime
 import json
 import os
 import re
@@ -34,11 +33,7 @@ def pull_of(identifier, pulls):
             "conflict": is_open and api(f"pulls/{p['number']}")["mergeable_state"] == "dirty"}
 
 
-def timestamp(iso):
-    return datetime.datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp()
-
-
-def read_story(node, statuses, prefix, runs, now):
+def read_story(node, statuses, prefix, runs):
     """A story of Linear, with the status of each ticket."""
     branch = find_branch(prefix, node["identifier"])
     pulls = pages(f"pulls?state=all&per_page=100&base={branch}") if branch else []
@@ -51,13 +46,12 @@ def read_story(node, statuses, prefix, runs, now):
              "labels": [lb["name"].lower() for lb in c["labels"]["nodes"]], "blockers": list(blockers),
              "area": area(c["description"]), "pr": pull_of(c["identifier"], pulls),
              "active": any(r["status"] != "completed" for r in mine),
-             "failures": [timestamp(r["updated_at"]) for r in mine
-                          if r["status"] == "completed" and r["conclusion"] != "success"]}
+             "failures": sum(r["status"] == "completed" and r["conclusion"] != "success" for r in mine)}
         if delivered(t):
             finished.add(t["id"])
         tickets.append(t)
     for t in tickets:
-        t["status"], t["reason"] = classify(t, finished, statuses, now)
+        t["status"], t["reason"] = classify(t, finished, statuses)
     return {"id": node["identifier"], "title": node["title"], "branch": branch, "tickets": tickets}
 
 
@@ -128,7 +122,6 @@ def report_of(story, kind, line):
 def start():
     config, team, statuses, prefix = settings()
     default = config.get("defaultBranch", "main")
-    now = datetime.datetime.now(datetime.timezone.utc).timestamp()
     states = [statuses["todo"], statuses["inProgress"], statuses["inReview"]]
     listed = linear(STORIES, team=team, states=states)["issues"]
     found, stories, report = listed["nodes"], [], []
@@ -147,7 +140,7 @@ def start():
         if waiting:
             report.append(f"### {node['identifier']}\n\nWaits for {', '.join(waiting)}.")
             continue
-        story = read_story(node, statuses, prefix, runs, now)
+        story = read_story(node, statuses, prefix, runs)
         if s["state"]["name"] == statuses["inReview"]:  # its final pull request is open: only finish it
             for t in (t for t in story["tickets"] if t["status"] == "ready"):
                 t["status"], t["reason"] = "waiting", f"the story is in {statuses['inReview']}"

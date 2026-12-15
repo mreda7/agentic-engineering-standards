@@ -4,6 +4,14 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.6.0 - 2026-12-15
+
+- Set-up: the default branch requires `decisions` but not an up-to-date branch. The access check of a human ticket
+  is dropped: a session that still lacks the access fails and says so. `/spec` names `Spec Review` in its rules.
+- The factory runs on events: a failed session of `Factory ticket` or `Factory CodeRabbit`, a CodeRabbit review of a
+  final pull request, and a change of status in Linear through the new Supabase Edge Function
+  `templates/supabase/functions/linear-to-factory`. The schedule of `factory.yml` goes from every 15 minutes to every
+  hour, as a safety net. A failed session is tried again at once, on its failure event, instead of one hour later.
 - `factory.py` is split into `scripts/factory/`, one module per subject: GitHub, Linear, the review, the stories,
   the tickets, CodeRabbit. The pure decisions (`*_rules.py`) are apart from the calls to GitHub and Linear, the
   prompts are Markdown files in `prompts/`, the tests are in `tests/`, and no line is over 120 characters

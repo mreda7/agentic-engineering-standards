@@ -7,7 +7,6 @@ from .linear import blockers_of, truncated
 from .text import cell, clean, table
 
 ATTEMPTS = 2  # failed sessions before a ticket stops
-RETRY_AFTER = 3600  # seconds: an exhausted quota must not use both attempts at once
 BLOCKING = "<!-- factory: blocking decision -->"  # the check `decisions` then asks for the label
 APPROVED = "approved:factory-decisions"
 # The part of the final description that the factory writes.
@@ -35,7 +34,7 @@ def overlap(a, b):
     return not a or not b or any(x.startswith(y) or y.startswith(x) for x in a for y in b)
 
 
-def classify(t, done, statuses, now):
+def classify(t, done, statuses):
     """-> (status of a ticket, reason). `done`: identifiers merged into the story or finished in Linear."""
     pr = t["pr"]
     if t["id"] in done:
@@ -58,13 +57,11 @@ def classify(t, done, statuses, now):
         return "unspecified", f"still in {t['state']}"
     if t["active"]:
         return "running", "session in progress"
-    if len(t["failures"]) >= ATTEMPTS:
+    if t["failures"] >= ATTEMPTS:  # a failed session starts the factory, which tries again at once
         return "stopped", f"{ATTEMPTS} sessions failed"
     waiting = [b for b in t["blockers"] if b not in done]
     if waiting:
         return "blocked", "waits for " + ", ".join(waiting)
-    if t["failures"] and now - max(t["failures"]) < RETRY_AFTER:
-        return "waiting", "will be tried again"
     return "ready", ""
 
 
