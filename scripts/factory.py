@@ -221,6 +221,7 @@ ATTEMPTS = 2
 RETRY_AFTER = 3600  # seconds: an exhausted quota must not use both attempts at once
 BLOCKING = "<!-- factory: blocking decision -->"
 APPROVED = "approved:factory-decisions"
+FINAL = ("<!-- factory: start -->", "<!-- factory: end -->")  # the part of the final description that the factory writes
 
 
 def slug(text):
@@ -247,8 +248,9 @@ def classify(t, done, statuses, now):
     """-> (status of a ticket, reason). `done`: identifiers merged into the story or finished in Linear."""
     if t["id"] in done:
         return "done", ""
-    if t["type"] == "canceled":
-        return "ignored", "canceled"
+    if t["type"] == "canceled":  # its open pull request can still merge: close it first
+        return ("running", "canceled, but its pull request is open") if t["pr"] and not t["pr"]["merged"] and not t["pr"]["closed"] \
+            else ("ignored", "canceled")
     if "human" in t["labels"]:
         return "human", "to do by a human"
     if t["pr"]:
@@ -283,7 +285,8 @@ def refusal(issue, statuses):
     """Why a ticket started by hand must not run, or "". Only the limit of failed sessions does not apply."""
     allowed = (statuses["todo"], statuses["inProgress"], statuses["inReview"])
     labels = [label["name"].lower() for label in issue["labels"]["nodes"]]
-    waiting = [b for b, kind in blockers_of(issue).items() if kind not in ("completed", "canceled")]
+    waiting = [b for node in (issue, issue["parent"] or {}) if "inverseRelations" in node
+               for b, kind in blockers_of(node).items() if kind not in ("completed", "canceled")]
     if truncated(issue):
         return "Linear returned it incompletely"
     if "human" in labels:
@@ -345,7 +348,7 @@ def final_body(story, findings, unreviewed=()):
     out += ["## Tickets", "\n".join(f"- {t['id']} {clean(t['title'])}" + (f" (#{t['pr']['number']})" if t["pr"] else "")
                                      for t in story["tickets"] if t["status"] == "done"),
             "## Assumptions", "In the pull request of each ticket."]
-    return "\n\n".join(out) + "\n"
+    return f"{FINAL[0]}\n" + "\n\n".join(out) + f"\n{FINAL[1]}\n"
 
 
 def ticket_body(identifier, result):
@@ -562,6 +565,7 @@ def conclude(folder):
 
 RELATIONS = "inverseRelations(first: 30) { nodes { type issue { identifier state { type } } } pageInfo { hasNextPage } }"
 LABELS = "labels(first: 20) { nodes { name } pageInfo { hasNextPage } }"
+ELIGIBLE = "query($id: String!) { issue(id: $id) { state { name } parent { state { name } %s } %s %s } }" % (RELATIONS, LABELS, RELATIONS)
 
 
 def settings():
@@ -632,11 +636,16 @@ def open_final(story, kind, default):
         pr = api("pulls", "POST", title=f"feat: {story['title']} ({story['id']})", head=story["branch"], base=default, body=body,
                  draft=kind == "draft")
         api(f"issues/{pr['number']}/labels", "POST", labels=["agent:claude"])
-    elif current["draft"]:  # once ready, the description belongs to the humans
-        if current["body"] != body and any(label["name"] == APPROVED for label in current["labels"]):
-            api(f"issues/{current['number']}/labels/{APPROVED.replace(':', '%3A')}", "DELETE")  # it approved other decisions
-        api(f"pulls/{current['number']}", "PATCH", body=body)
-        if kind == "ready":
+    else:
+        # Once ready, the description belongs to the humans: only the part of the factory changes.
+        old = current["body"] or ""
+        part = re.search(re.escape(FINAL[0]) + r"[\s\S]*?" + re.escape(FINAL[1]) + r"\n?", old)
+        new = old[:part.start()] + body + old[part.end():] if part else body if current["draft"] else old
+        if new != old:
+            if any(label["name"] == APPROVED for label in current["labels"]):
+                api(f"issues/{current['number']}/labels/{APPROVED.replace(':', '%3A')}", "DELETE")  # it approved other decisions
+            api(f"pulls/{current['number']}", "PATCH", body=new)
+        if kind == "ready" and current["draft"]:
             as_app(lambda: run("gh", "pr", "ready", str(current["number"]), "-R", os.environ["GH_REPO"]))
 
 
@@ -724,8 +733,7 @@ def ticket_inputs(identifier, folder):
     d, identifier = Path(folder).resolve(), identifier.upper()
     issue = fetch_issue(identifier, team)
     # Again here: the story or a blocker may have changed since `start`, and a human can start a ticket by hand.
-    why = refusal(linear("query($id: String!) { issue(id: $id) { state { name } parent { state { name } } %s %s } }" % (LABELS, RELATIONS),
-                         id=identifier)["issue"], statuses)
+    why = refusal(linear(ELIGIBLE, id=identifier)["issue"], statuses)
     if why:
         sys.exit(f"factory.py: {identifier} does not start: {why}")
     base = find_branch(prefix, issue["parent"]["identifier"])
@@ -737,6 +745,9 @@ def ticket_inputs(identifier, folder):
     branch = find_branch("", identifier) or f"{identifier.lower()}-{slug(issue['title'])}"
     remote = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"origin/{branch}"], capture_output=True).returncode == 0
     git("checkout", "--quiet", "-B", branch, f"origin/{branch if remote else base}")
+    # The setup action runs from this checkout, before the session: an earlier session must not have changed it.
+    if git("diff", "--name-only", f"origin/{base}...HEAD", "--", ".github/actions", ".github/workflows").strip():
+        sys.exit(f"factory.py: the branch {branch} changes .github/actions or .github/workflows: a human must look")
     (d / "ticket.md").write_text(ticket_text(issue))
     (d / "prompt.md").write_text(TICKET.format(d=d, base=f"origin/{base}", standards=PLUGIN / "standards"))
     output(branch=branch, base=base, start=git("rev-parse", "HEAD").strip())
@@ -749,10 +760,17 @@ def ticket_pr(identifier, path):
         sys.exit(f"factory.py: the agent is blocked: {clean(result['blocked'])}")
     title = " ".join(result["title"].split())
     title = title if identifier in title else f"{title} ({identifier})"
+    statuses = settings()[2]
+    why = refusal(linear(ELIGIBLE, id=identifier)["issue"], statuses)  # Linear may have changed during the session
+    if why:
+        sys.exit(f"factory.py: the pull request of {identifier} is not opened: {why}. The work stays on {branch}.")
     # A run that stopped after opening it: finish its setup.
     found = api(f"pulls?state=open&head={os.environ['GH_REPO'].split('/')[0]}:{branch}&base={base}")
     pr = found[0] if found else api("pulls", "POST", title=title, head=branch, base=base, body=ticket_body(identifier, result))
     api(f"issues/{pr['number']}/labels", "POST", labels=["agent:claude"])
+    # A new pull request on a commit that another one already had reviewed, for another story: review it first.
+    if not found and any(s["context"] == "review" for s in pages(f"commits/{pr['head']['sha']}/statuses?per_page=100")):
+        return print(f"::warning::{pr['head']['sha'][:7]} already has a `review` status: no auto-merge of #{pr['number']}.")
     rules = api(f"rules/branches/{base.replace('/', '%2F')}")
     required = [c["context"] for r in rules if r["type"] == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
     if "review" not in required:  # auto-merge would not wait for the reviewers
@@ -893,22 +911,28 @@ def self_test():
         ("failed twice", ticket("A", failures=[1, 2]), "stopped"), ("open", ticket("A", pr=pull), "running"),
         ("red", ticket("A", pr={**pull, "stopped": True}), "stopped"), ("conflict", ticket("A", pr={**pull, "conflict": True}), "stopped"),
         ("closed", ticket("A", pr={**pull, "closed": True}), "stopped"),
-        ("done in Linear, pull request open", ticket("A", state="Done", type="completed", pr=pull), "running")):
+        ("done in Linear, pull request open", ticket("A", state="Done", type="completed", pr=pull), "running"),
+        ("canceled, pull request open", ticket("A", type="canceled", pr=pull), "running"),
+        ("canceled, pull request closed", ticket("A", type="canceled", pr={**pull, "closed": True}), "ignored")):
         check(name, classify(t, {"D"}, names, 10000)[0], expected)
     done = lambda **more: delivered(ticket("A", type="completed", **more))
     check("delivered", (done(), done(pr={**pull, "merged": True}), done(pr=pull), done(pr={**pull, "closed": True}),
                         delivered(ticket("A", pr={**pull, "merged": True})), delivered(ticket("A"))),
           (True, True, False, True, True, False))
 
-    def issue(state="Todo", story="In Progress", labels=(), blockers=(), more=False):
-        return {"state": {"name": state}, "parent": story and {"state": {"name": story}},
+    relations = lambda blockers: {"nodes": [{"type": "blocks", "issue": {"identifier": b, "state": {"type": k}}} for b, k in blockers],
+                                  "pageInfo": {"hasNextPage": False}}
+
+    def issue(state="Todo", story="In Progress", labels=(), blockers=(), more=False, story_blockers=()):
+        return {"state": {"name": state}, "parent": story and {"state": {"name": story}, "inverseRelations": relations(story_blockers)},
                 "labels": {"nodes": [{"name": n} for n in labels], "pageInfo": {"hasNextPage": more}},
                 "inverseRelations": {"nodes": [{"type": "blocks", "issue": {"identifier": b, "state": {"type": k}}} for b, k in blockers],
                                      "pageInfo": {"hasNextPage": False}}}
     check("manual start", [bool(refusal(i, names)) for i in (
         issue(), issue(story="In Review"), issue(state="Backlog"), issue(story="Spec Review"), issue(story=None),
-        issue(labels=["Human"]), issue(blockers=[("B-1", "started")]), issue(blockers=[("B-1", "completed")]), issue(more=True))],
-        [False, False, True, True, True, True, True, False, True])
+        issue(labels=["Human"]), issue(blockers=[("B-1", "started")]), issue(blockers=[("B-1", "completed")]), issue(more=True),
+        issue(story_blockers=[("S-2", "started")]))],
+        [False, False, True, True, True, True, True, False, True, True])
 
     def started(limit, *tickets):
         return [t["id"] for t in schedule([{"tickets": list(tickets)}], limit)]
@@ -928,6 +952,7 @@ def self_test():
     body = final_body(story, [(1, kept)])
     check("final body", (BLOCKING in body, "- X t: why" in body, BLOCKING in final_body(story, [(1, {**kept, "status": "removed"})])),
           (True, True, False))
+    check("final body, marked", (body.startswith(FINAL[0] + "\n"), body.endswith(FINAL[1] + "\n")), (True, True))
     check("final body, unreviewed", BLOCKING in final_body(story, [], [1]) and "commit of #1." in final_body(story, [], [1]), True)
     check("ticket body", "\n## Assumptions\n\nNone.\n" in ticket_body("A-1", {"summary": "s", "tests": "t", "assumptions": []}), True)
 
