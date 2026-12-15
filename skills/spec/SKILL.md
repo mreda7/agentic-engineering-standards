@@ -85,9 +85,11 @@ Merge the reviewers' outputs into one completed specification per ticket:
    same two sections and the planning identifier pattern of `AGENTS.md` § Planning identifiers if
    any; then the "blocked by" relations, blocking tickets first, using only identifiers Linear
    returned. Never create a relation that makes a cycle.
-3. Move the story and each specified ticket from `backlog` to `todo` (statuses from
-   `agentic.config.json`), only if no block remains. In a factory project, move the story to `specReview`
-   instead: the developer reads the assumptions, then moves it to `todo`, which starts the factory.
+3. Only if no block remains (statuses from `agentic.config.json`):
+   - move **each specified ticket** from `backlog` to `todo`, in every project: a ticket left in `backlog` never
+     starts in the factory;
+   - move the **story** from `backlog` to `todo`, or, in a factory project, to `specReview`: the developer reads the
+     assumptions, then moves it to `todo`, which starts the factory.
 4. Comment on the story: one line per ticket (identifier, what was added, number of assumptions),
    tickets created, and relations added.
 

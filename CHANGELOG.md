@@ -4,6 +4,11 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.8.2 - 2026-12-15
+
+- `/spec` moves each ticket it specified to Todo in a factory project too: its last step read as if only the story
+  moved, to Spec Review, so the tickets stayed in Backlog and the factory never started them.
+
 ## 0.8.1 - 2026-12-15
 
 - The summary of the launcher says why a story has nothing to do: each ticket not done, with its reason, such as
