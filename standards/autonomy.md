@@ -51,8 +51,8 @@ An agent stops only in these cases. Anything not on this list is decided by an a
    incorrect. The agent never edits the test that judges its own work (`delivery.md` § Locked
    tests). A reviewer reports it as blocking.
 5. **Broken environment:** a tool or service is still unavailable after the retries a skill allows, or a
-   check is still red after the fix attempts it allows. A blocking finding still there after its fixes is not a
-   block: the reviewer keeps or removes it, and a human approves a kept one before the final merge
+   check is still red after the fix attempts it allows. Except for case 4, a blocking finding still there after its
+   fixes is not a block: the reviewer keeps or removes it, and a human approves a kept one before the final merge
    (`docs/factory.md` § Limits).
 
 A project may add cases to this list in its `AGENTS.md` (section `Extra blocking cases`), never
