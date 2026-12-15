@@ -55,7 +55,7 @@ installs the plugin once: `claude plugin install agentic@agentic-engineering-sta
 | `standards/`          | Rules: autonomy, planning, delivery, guardrails, review checklists    | yes            |
 | `skills/`             | Skills; rare cases in `references/`                                   | yes            |
 | `agents/`             | Reviewers                                                             | yes            |
-| `scripts/`            | `factory.py` (the factory), `guard.sh` (hook of the plugin), `init-project.sh`, `check.sh` | yes |
+| `scripts/`            | `factory.py` (the factory; its code in `factory/`, one module per subject), `guard.sh` (hook of the plugin; its cases in `guard-cases.txt`), `init-project.sh`, `check.sh` | yes |
 | `templates/`          | Files `init-project.sh` places in a project                           | yes            |
 | `.claude-plugin/`, `hooks/`, `.mcp.json` | The repository is the Claude Code plugin `agentic`: manifest, guard hook, Linear server | yes |
 

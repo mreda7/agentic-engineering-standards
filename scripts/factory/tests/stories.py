@@ -1,0 +1,98 @@
+"""Stories and tickets: statuses, manual start, scheduling, final pull request."""
+from ..story_rules import (BLOCKING, FINAL, area, classify, delivered, final_body, final_of, has_id, overlap, refusal,
+                           schedule, slug, ticket_body)
+
+NAMES = {"todo": "Todo", "inProgress": "In Progress", "inReview": "In Review"}
+PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "conflict": False}
+
+
+def ticket(identifier, **more):
+    return {"id": identifier, "title": "t", "state": "Todo", "type": "unstarted", "labels": [], "blockers": [],
+            "area": [identifier], "pr": None, "active": False, "failures": [], "status": "", "reason": "", **more}
+
+
+def relations(blockers):
+    return {"nodes": [{"type": "blocks", "issue": {"identifier": b, "state": {"type": k}}} for b, k in blockers],
+            "pageInfo": {"hasNextPage": False}}
+
+
+def issue(state="Todo", story="In Progress", labels=(), blockers=(), more=False, story_blockers=()):
+    """A ticket as ELIGIBLE returns it."""
+    return {"state": {"name": state},
+            "parent": story and {"state": {"name": story}, "inverseRelations": relations(story_blockers)},
+            "labels": {"nodes": [{"name": n} for n in labels], "pageInfo": {"hasNextPage": more}},
+            "inverseRelations": relations(blockers)}
+
+
+def started(limit, *tickets):
+    return [t["id"] for t in schedule([{"tickets": list(tickets)}], limit)]
+
+
+def cases(check):
+    check("slug", slug("M1-US2 : Créer un véhicule, l'éditer et le supprimer"),
+          "m1-us2-creer-un-vehicule-l-editer-et-le")
+    check("identifier", [has_id(b, "AB-1") for b in ("ab-1-x", "ab-1", "ab-12-x")], [True, True, False])
+    check("area", area("x\n**Area:** `src/a/*`, `src/b.ts`\ny"), ["src/a/", "src/b.ts"])
+    check("overlap", (overlap(["src/a/"], ["src/b/"]), overlap(["src/"], ["src/b/"]), overlap([], ["src/b/"])),
+          (False, True, True))
+
+    # Status of a ticket
+    for name, t, expected in (
+        ("ready", ticket("A"), "ready"), ("done", ticket("D", state="Done", type="completed"), "done"),
+        ("human ticket", ticket("A", labels=["human"]), "human"),
+        ("backlog", ticket("A", state="Backlog"), "unspecified"),
+        ("canceled", ticket("A", type="canceled"), "ignored"), ("session", ticket("A", active=True), "running"),
+        ("blocked", ticket("A", blockers=["D", "B"]), "blocked"),
+        ("blocker done", ticket("A", blockers=["D"]), "ready"),
+        ("just failed", ticket("A", failures=[9000]), "waiting"), ("failed once", ticket("A", failures=[1]), "ready"),
+        ("failed twice", ticket("A", failures=[1, 2]), "stopped"), ("open", ticket("A", pr=PULL), "running"),
+        ("red", ticket("A", pr={**PULL, "stopped": True}), "stopped"),
+        ("conflict", ticket("A", pr={**PULL, "conflict": True}), "stopped"),
+        ("closed", ticket("A", pr={**PULL, "closed": True}), "stopped"),
+        ("done in Linear, pull request open", ticket("A", state="Done", type="completed", pr=PULL), "running"),
+        ("canceled, pull request open", ticket("A", type="canceled", pr=PULL), "running"),
+        ("canceled, pull request closed", ticket("A", type="canceled", pr={**PULL, "closed": True}), "ignored")):
+        check(name, classify(t, {"D"}, NAMES, 10000)[0], expected)
+
+    def done(**more):
+        return delivered(ticket("A", type="completed", **more))
+
+    check("delivered", (done(), done(pr={**PULL, "merged": True}), done(pr=PULL), done(pr={**PULL, "closed": True}),
+                        delivered(ticket("A", pr={**PULL, "merged": True})), delivered(ticket("A"))),
+          (True, True, False, True, True, False))
+
+    # Manual start
+    check("manual start", [bool(refusal(i, NAMES)) for i in (
+        issue(), issue(story="In Review"), issue(state="Backlog"), issue(story="Spec Review"), issue(story=None),
+        issue(labels=["Human"]), issue(blockers=[("B-1", "started")]), issue(blockers=[("B-1", "completed")]),
+        issue(more=True), issue(story_blockers=[("S-2", "started")]))],
+        [False, False, True, True, True, True, True, False, True, True])
+
+    # Scheduling
+    check("parallel", started(3, ticket("A", status="ready"), ticket("B", status="ready")), ["A", "B"])
+    check("limit", started(2, ticket("A", status="running"), ticket("B", status="ready"), ticket("C", status="ready")),
+          ["B"])
+    same = (ticket("A", status="ready", area=["src/"]), ticket("B", status="ready", area=["src/b"]))
+    check("same area", started(3, *same), ["A"])
+    check("no area", started(3, ticket("A", status="ready", area=[]), ticket("B", status="ready")), ["A"])
+    two = [{"tickets": [ticket("A", status="ready", area=[])]}, {"tickets": [ticket("B", status="ready", area=[])]}]
+    check("two stories", [t["id"] for t in schedule(two, 3)], ["A", "B"])
+
+    # Final pull request
+    def final(*found):
+        return final_of([ticket("D", status="done", pr=PULL)] + [ticket("X", status=f) for f in found])
+
+    check("final", (final(), final("ignored"), final("stopped", "blocked"), final("running", "stopped"),
+                    final("human", "blocked")),
+          ("ready", "ready", "draft", None, None))
+    check("final, nothing merged", final_of([ticket("X", status="stopped")]), None)
+    story = {"id": "S-1", "tickets": [ticket("D", status="done", pr=PULL), ticket("X", status="stopped", reason="why")]}
+    kept = {"title": "t", "severity": "blocking", "status": "kept", "risk": "r", "file": "a", "line": 1}
+    body = final_body(story, [(1, kept)])
+    removed = final_body(story, [(1, {**kept, "status": "removed"})])
+    check("final body", (BLOCKING in body, "- X t: why" in body, BLOCKING in removed), (True, True, False))
+    check("final body, marked", (body.startswith(FINAL[0] + "\n"), body.endswith(FINAL[1] + "\n")), (True, True))
+    unreviewed = final_body(story, [], [1])
+    check("final body, unreviewed", BLOCKING in unreviewed and "commit of #1." in unreviewed, True)
+    body = ticket_body("A-1", {"summary": "s", "tests": "t", "assumptions": []})
+    check("ticket body", "\n## Assumptions\n\nNone.\n" in body, True)

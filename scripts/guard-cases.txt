@@ -1,0 +1,107 @@
+# Cases of `guard.sh --self-test`, one per line: deny|<command> or allow|<command>.
+# A command that starts with `lines:` is on several lines: there, \n is a newline.
+
+deny|git push --force origin feature/abc-1
+deny|git push -f
+deny|git push origin +feature/abc-1
+deny|git push --force-with-lease origin abc
+deny|git push origin main
+deny|git push origin HEAD:main
+deny|git push origin HEAD:refs/heads/main
+deny|git push origin --delete feature/abc-1
+deny|git push origin :feature/abc-1
+deny|git commit -m "x" --no-verify
+deny|gh api repos/o/r/pulls/3/merge -X PUT
+deny|gh pr review 3 --approve
+deny|gh pr edit 3 --add-label approved:destructive-migration
+deny|rm -rf /
+deny|rm -rf ~
+deny|psql -c "DROP DATABASE app"
+deny|dropdb app
+deny|cat .env
+deny|grep KEY apps/api/.env.local
+deny|cat ~/.ssh/id_rsa
+deny|cat server.key
+deny|cat certs/server.key | head
+deny|scp host:server.pem .
+deny|cat "$HOME/tls/my.server.key"
+deny|git push -u origin HEAD 2>&1 --force
+deny|git push origin 2>&1 main
+deny|cd app && git push origin main
+deny|rm -f x; git push -f
+deny|git push &>push.log --force origin feature
+deny|git push &>push.log origin --delete feature
+deny|git push >& push.log --force origin feature
+deny|git push >| push.log --force origin feature
+deny|git push -o 'ci.variable=FOO|bar' --force origin feature
+deny|git push -o "ci.variable=a;b&c" origin --delete feature
+deny|git push -o ci.variable=a\;b --force origin feature
+deny|git push -o 'a|b' origin main
+deny|bash -c 'true; git push -f origin feature'
+deny|cat .tls.key
+deny|cat <.tls.key
+deny|cat certs/.tls.key | head
+deny|cat .tls.key | jq -R .
+deny|cat t.json | jq .a; cat .tls.key
+deny|cat t.json | jq .a && grep jq .tls.key
+deny|cat server.key | jq -R .
+deny|cat 'server(1).pem'
+deny|cat 'certs/server[old].key'
+deny|cat .key
+deny|cat t.json | jq .a 'server(1).pem'
+deny|cat t.json | jq "$(cat .tls.key >&2)"
+deny|cat t.json | jq ".a | $(cat .tls.key)"
+deny|cat t.json | jq "`cat .tls.key`"
+deny|cat t.json | jq $(cat .tls.key)
+deny|cat t.json | jq "$(<.tls.key)"
+deny|cat t.json | jq '.a'"$(cat .tls.key)"
+deny|gh api repos/o/r --jq "$(cat .tls.key)"
+deny|gh api repos/o/r --jq="$(cat .tls.key)"
+allow|cat t.json | jq '"$(x)", .tls.key'
+deny|cat "$(jq --version)" .tls.key
+deny|cat $(jq -r .a t.json) .tls.key
+deny|cat "$(jq -r '.a' t.json)" .tls.key
+deny|cat `jq --version` .tls.key
+deny|cat "$(gh --version)" --jq .tls.key
+deny|cat -- --jq .tls.key
+deny|cat -- --jq=.tls.key
+deny|head -1 t.json | jq -R '. | .a' .tls.key
+deny|head -1 t.json | jq --slurpfile k .tls.key '.a'
+deny|head -1 t.json | jq 'a\' .tls.key
+deny|head -1 t.json | jq -f prog.jq .tls.key
+allow|cat t.json | jq --arg a b -r '.x | .tls.key'
+allow|cat t.json | jq "[.a, \"b c\", .tls.key]"
+allow|head -1 $(jq -r .tls.key t.json)
+allow|gh api repos/o/r --jq='.a | .tls.key' | head
+allow|cat t.json | jq -r .tls.key
+allow|cat t.json | jq -r '.items[] | .tls.key'
+allow|gh api repos/o/r --jq '.[] | .tls.key' | head
+allow|gh api repos/o/r -q .tls.key | head
+allow|git push -o 'a|b' origin HEAD && rm -f notes.md
+allow|git push -u origin HEAD &>push.log; rm -f notes.md
+allow|git push -u origin HEAD & rm -f notes.md
+allow|git commit -m "explain git push; the main branch"
+allow|cat t.json | jq -c 'with_entries(select(.key|startswith("tokens")))'
+allow|cat t.json | jq '.items[0].key'
+allow|cat t.json | jq 'to_entries[].key'
+allow|cat t.json | jq -r .key
+allow|git push -u origin HEAD && rm -f notes.md
+allow|git push -u origin HEAD 2>&1 | cut -d : -f 1
+allow|git push -u origin HEAD
+allow|git push origin feature/abc-1-main-menu
+allow|git push origin story/abc-2-invoices
+allow|cat .env.example
+allow|rm -rf node_modules
+allow|dropdb -U app app_review_1a2b3c
+allow|pnpm test
+allow|git commit -m "fix(api): handle the main branch name"
+
+# Commands on several lines.
+allow|lines:git push -u origin HEAD 2>/dev/null\ncat > pr.md <<E\nThe main session is long.\nE
+allow|lines:git push -u origin HEAD\nrm -f notes.md
+allow|lines:cat t.json | jq '.a\n| .tls.key'
+deny|lines:git push origin \\\nmain
+deny|lines:git push -o 'a\nb' --force origin feature
+deny|lines:git push \\\n  --force
+deny|lines:git status\ngit push origin main
+deny|lines:echo start\ncat .env
