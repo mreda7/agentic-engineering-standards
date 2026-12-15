@@ -49,7 +49,8 @@ An agent stops only in these cases. Anything not on this list is decided by an a
    and no convention breaks the tie.
 4. **Locked artifact that looks wrong:** a locked acceptance test or a reference case appears
    incorrect. The agent never edits the test that judges its own work (`delivery.md` § Locked
-   tests). A reviewer reports it as blocking.
+   tests). A reviewer reports it as blocking; in the factory, the human label on the final pull
+   request is the stop (`docs/factory.md` § Limits).
 5. **Broken environment:** a tool or service is still unavailable after the retries a skill allows, or a
    check is still red after the fix attempts it allows. A blocking finding still there after its fixes is not a
    block: the reviewer keeps or removes it, and a human approves a kept one before the final merge

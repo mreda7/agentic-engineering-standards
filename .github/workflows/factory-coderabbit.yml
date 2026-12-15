@@ -1,0 +1,165 @@
+# One round of fixes of the CodeRabbit findings on the final pull request of a story (docs/factory.md).
+# Started by factory.yml. The job `agent` runs the code of the branch, with a token that cannot write. The job `push`
+# has the token that writes, and runs nothing of the branch.
+name: Factory CodeRabbit
+
+on:
+  workflow_call:
+    inputs:
+      pr:
+        description: Number of the final pull request
+        type: string
+        required: true
+      bot:
+        description: Slug of the GitHub App of the factory
+        type: string
+        required: true
+      client-id:
+        description: Client ID of the GitHub App of the factory
+        type: string
+        required: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      FACTORY_APP_PRIVATE_KEY:
+        required: true
+
+permissions: {}
+
+env:
+  GH_REPO: ${{ github.repository }}
+  PR: ${{ inputs.pr }}
+
+jobs:
+  agent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      head: ${{ steps.inputs.outputs.head }}
+      base: ${{ steps.inputs.outputs.base }}
+      branch: ${{ steps.inputs.outputs.branch }}
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .factory
+          persist-credentials: false
+      - name: Prepare the inputs
+        id: inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Out of the project: its own tools must not see these files.
+          mv .factory "$RUNNER_TEMP/standards"
+          mkdir "$RUNNER_TEMP/fix"
+          "$RUNNER_TEMP/standards/scripts/factory.py" coderabbit-inputs "$PR" "$RUNNER_TEMP/fix"
+      # The project installs its tools and its dependencies there.
+      - name: Set up the project
+        uses: ./.github/actions/factory-setup
+      - name: Fix
+        id: claude
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        env:
+          # Commands of the branch do not receive the credentials of the session.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: 1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          # factory.yml starts this workflow as github-actions.
+          allowed_bots: ${{ inputs.bot }},github-actions
+          prompt: Read `${{ runner.temp }}/fix/prompt.md` in full and do what it says.
+          claude_args: |
+            --model opus
+            --max-turns 150
+            --permission-mode acceptEdits
+            --allowedTools "Bash,Read,Edit,Write,Grep,Glob"
+            --add-dir ${{ runner.temp }}/fix
+            --add-dir ${{ runner.temp }}/standards
+            --setting-sources user
+            --strict-mcp-config
+            --json-schema '{"type":"object","additionalProperties":false,"required":["summary","answers"],"properties":{"summary":{"type":"string"},"answers":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","action","reason"],"properties":{"id":{"type":"string"},"action":{"enum":["fixed","declined"]},"reason":{"type":"string"}}}}}}'
+      - name: Keep the result
+        if: ${{ !cancelled() && steps.inputs.outputs.head != '' }}
+        env:
+          RESULT: ${{ steps.claude.outputs.structured_output }}
+          HEAD: ${{ steps.inputs.outputs.head }}
+        run: |
+          mkdir "$RUNNER_TEMP/out"
+          git add --all
+          git diff --cached --binary "$HEAD" >"$RUNNER_TEMP/out/fix.patch"
+          if jq -e 'has("answers")' <<<"$RESULT" >/dev/null 2>&1; then
+            printf '%s' "$RESULT" >"$RUNNER_TEMP/out/fix.json"
+          elif [[ ! -s "$RUNNER_TEMP/out/fix.patch" ]]; then
+            echo "The session gave no result and changed nothing: re-run this job."; exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.inputs.outputs.head != '' }}
+        with:
+          name: fix
+          path: ${{ runner.temp }}/out
+          overwrite: true
+          retention-days: 7
+
+  push:
+    needs: agent
+    # An unfinished session leaves a red job, and its work is still pushed.
+    if: ${{ !cancelled() && needs.agent.outputs.head != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: fix
+          path: fix
+      # A push with the token of the workflow would not start the CI.
+      - name: Get the token of the factory
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ inputs.client-id }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.agent.outputs.head }}
+          token: ${{ steps.app.outputs.token }}
+          path: repo
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Commit, push and open the pull request
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          HEAD: ${{ needs.agent.outputs.head }}
+          BASE: ${{ needs.agent.outputs.base }}
+          BRANCH: ${{ needs.agent.outputs.branch }}
+          BOT: ${{ inputs.bot }}
+        run: |
+          [[ ! -s ../fix/fix.patch ]] || git apply --index ../fix/fix.patch
+          ../standards/scripts/factory.py fix-message coderabbit ../fix/fix.json >../message.txt
+          # Empty when every finding is declined: the round still counts, and CodeRabbit reviews again.
+          git -c user.name="${BOT}[bot]" -c user.email="${BOT}[bot]@users.noreply.github.com" \
+            commit --quiet --allow-empty --cleanup=verbatim --file ../message.txt
+          git push origin "HEAD:refs/heads/$BRANCH"
+          ../standards/scripts/factory.py coderabbit-pr "$PR" ../fix/fix.json

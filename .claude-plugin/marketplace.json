@@ -1,12 +1,14 @@
 {
   "name": "agentic-engineering-standards",
-  "description": "Agentic engineering standards: shared skills, reviewers, guardrails, budgets and traces for autonomous coding agents.",
-  "owner": { "name": "mreda7" },
+  "description": "The software factory of agentic-engineering-standards, and its Claude Code plugin.",
+  "owner": {
+    "name": "mreda7"
+  },
   "plugins": [
     {
       "name": "agentic",
       "source": "./",
-      "description": "Autonomous spec, implement, review, CI and CodeRabbit loops with guardrails, budgets and traces."
+      "description": "Agentic engineering standards: specification and planning skills, reviewers and guardrails for the software factory."
     }
   ]
 }
