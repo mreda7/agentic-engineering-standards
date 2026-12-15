@@ -4,6 +4,13 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-15
+
+- The summary of the launcher says why a story has nothing to do: each ticket not done, with its reason, such as
+  "still in Backlog".
+- The launcher is named "Software factory · launcher" in GitHub Actions, next to the pipelines "Software factory ·
+  ABC-12": "Factory" looked like a run of a story. To upgrade: copy `factory.yml` again.
+
 ## 0.8.0 - 2026-12-15
 
 - **Breaking.** One run per story, "Software factory · ABC-12", instead of a run per event: its graph shows each

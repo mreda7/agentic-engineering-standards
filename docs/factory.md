@@ -149,7 +149,7 @@ branch stops it too: resolve it on the branch of its pull request, then start th
 ### Linear relay
 
 Linear cannot start a GitHub workflow: its webhook sends no token. A Supabase Edge Function receives it, checks its
-signature, and starts the launcher `Factory` when an issue changes status.
+signature, and starts the launcher (`factory.yml`) when an issue changes status.
 
 1. Copy [`linear-to-factory`](../templates/supabase/functions/linear-to-factory/) (without `relay.test.ts`) to
    `supabase/functions/`, and set `verify_jwt` to `false` for it in the Supabase config: Linear sends no Supabase key.
