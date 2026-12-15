@@ -24,11 +24,19 @@ async function run(request: Request, at = now) {
   return { status: answer.status, calls };
 }
 
-const moved = { type: "Issue", action: "update", updatedFrom: { stateId: "a" } };
+const to = (type: string, name: string) => ({
+  type: "Issue", action: "update", updatedFrom: { stateId: "a" }, data: { identifier: "B-2", state: { type, name } },
+});
+const moved = to("completed", "Done");
 let result = await run(delivery(moved));
 assert.equal(result.status, 200, "status change");
 assert.deepEqual(result.calls, [{ url: "https://api.github.com/repos/o/r/actions/workflows/factory.yml/dispatches",
-  body: '{"ref":"main"}' }]);
+  body: '{"ref":"main","inputs":{"why":"B-2 Done"}}' }]);
+for (const [type, name, calls] of [["unstarted", "Todo", 1], ["canceled", "Canceled", 1], ["started", "In Progress", 0],
+  ["started", "In Review", 0], ["backlog", "Spec Review", 0]] as const) {
+  result = await run(delivery(to(type, name)));
+  assert.deepEqual([result.status, result.calls.length], [200, calls], `to ${name}`);
+}
 
 result = await run(delivery(moved, "other"));
 assert.deepEqual([result.status, result.calls.length], [401, 0], "bad signature");

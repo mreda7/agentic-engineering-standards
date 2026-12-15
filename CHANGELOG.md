@@ -4,6 +4,15 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.9.0 - 2026-12-15
+
+- A run name says what it does: "Software factory · ABC-12 · build 3 tickets" or "· final pull request", and
+  "Software factory · launcher · ABC-15 Done", "· hourly check" or "· by hand".
+- The Linear relay starts the launcher only when an issue moves to Todo, Done or Canceled: no more runs for each
+  move of a running pipeline to In Progress or In Review.
+- To upgrade: copy `factory.yml` and `factory-story.yml` again, merge, then copy and deploy `linear-to-factory`
+  again. In that order: the relay now sends an input that the old `factory.yml` does not declare.
+
 ## 0.8.3 - 2026-12-15
 
 - The spec review asks for a "blocked by" relation between stories, not between their tickets, when a story

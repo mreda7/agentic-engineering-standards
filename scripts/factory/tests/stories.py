@@ -1,6 +1,6 @@
 """Stories and tickets: statuses, manual start, scheduling, final pull request."""
 from ..story_rules import (BLOCKING, FINAL, area, classify, delivered, final_body, final_of, has_id, overlap, refusal,
-                           slug, ticket_body, waves)
+                           run_of, slug, ticket_body, waves, work)
 
 NAMES = {"todo": "Todo", "inProgress": "In Progress", "inReview": "In Review"}
 PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "conflict": False}
@@ -103,5 +103,11 @@ def cases(check):
     check("final body, marked", (body.startswith(FINAL[0] + "\n"), body.endswith(FINAL[1] + "\n")), (True, True))
     unreviewed = final_body(story, [], [1])
     check("final body, unreviewed", BLOCKING in unreviewed and "commit of #1." in unreviewed, True)
+    check("work", [work([[1, 2], [3]]), work([[1], []]), work([])],
+          ["build 3 tickets", "build 1 ticket", "final pull request"])
+    check("run of a story", [run_of(t, "B-20") for t in (
+        "Software factory · B-20", "Software factory · B-20 · build 2 tickets", "Software factory · B-208",
+        "Software factory · B-208 · final pull request", "Software factory · launcher · B-20 Done")],
+          [True, True, False, False, False])
     body = ticket_body("A-1", {"summary": "s", "tests": "t", "assumptions": []})
     check("ticket body", "\n## Assumptions\n\nNone.\n" in body, True)

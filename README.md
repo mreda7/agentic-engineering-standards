@@ -92,7 +92,9 @@ and `max-parallel` from the output of a job.
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge
 Function has a public URL and takes a call without a Supabase key when `verify_jwt` is `false`. Unverified until the
-pilot: the hex encoding of the signature, and whether a paused free project stops its functions.
+pilot: the hex encoding of the signature, and whether a paused free project stops its functions. Checked on
+2026-12-15 in Linear's SDK (`@linear/sdk` 104.2.0, `IssueWebhookPayload`), the webhooks page not saying it: the
+`data` of an issue event holds `identifier` and `state`, with its `name` and `type`.
 
 Skills, checked on 2026-12-14: the limit of 500 lines for a `SKILL.md`, and supporting files one level deep in
 `references/` (Agent Skills specification). Path variables are documented as replaced in `SKILL.md` only, hence no

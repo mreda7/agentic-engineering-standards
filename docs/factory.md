@@ -19,7 +19,7 @@ parallel. A developer acts at the start (validate the spec) and at the end (revi
 
 ```
 Developer  runs /spec on the story, reads the assumptions, moves the story to Todo
-factory    the launcher starts the pipeline of the story: one run, "Software factory · ABC-12"
+factory    the launcher starts the pipeline of the story: one run, "Software factory · ABC-12 · build 3 tickets"
 plan       sorts the ready tickets into waves
 wave       per ticket, in parallel: one session (tests, then code) → pull request to the story branch,
            then rounds of CI, review and fix → auto-merge into the story branch
@@ -28,6 +28,15 @@ GitHub     merges it into the default branch once its CI passes, mails the devel
 ```
 
 In GitHub Actions, the run of the story shows each of these steps as a job: passed, running, failed or skipped.
+
+**Run names.** A name says what the run does; GitHub's icon says how it goes (running, succeeded, failed, canceled).
+
+| Run                                                 | Means                                             |
+| --------------------------------------------------- | ------------------------------------------------- |
+| Software factory · ABC-12 · build 3 tickets         | the pipeline of the story carries 3 tickets        |
+| Software factory · ABC-12 · final pull request      | its tickets are done: it opens or finishes the final pull request |
+| Software factory · launcher · ABC-15 Done           | the launcher, started by this change in Linear     |
+| Software factory · launcher · hourly check          | the launcher, started by its schedule              |
 "Re-run failed jobs" retries a step.
 
 ## Statuses of a story
@@ -56,7 +65,7 @@ reusable workflows of these standards, called by the pipeline at a pinned versio
 
 | Workflow  | Started by                                             | Does                                        | Agent |
 | --------- | ------------------------------------------------------ | ------------------------------------------- | ----- |
-| `factory` | a change of status in Linear (through the relay); every hour as a safety net; by hand | starts the pipeline of each story that has work to do and none running | no |
+| `factory` | a move to `Todo`, `Done` or `Canceled` in Linear (through the relay); every hour as a safety net; by hand | starts the pipeline of each story that has work to do and none running | no |
 | `factory-story` | `factory`, or by hand with the story identifier | the whole story, in one run              | yes   |
 
 The jobs of a pipeline:
@@ -149,7 +158,8 @@ branch stops it too: resolve it on the branch of its pull request, then start th
 ### Linear relay
 
 Linear cannot start a GitHub workflow: its webhook sends no token. A Supabase Edge Function receives it, checks its
-signature, and starts the launcher (`factory.yml`) when an issue changes status.
+signature, and starts the launcher (`factory.yml`) when an issue moves to `Todo` (a go), or to `Done` or `Canceled`
+(a blocker lifted). It ignores the other moves, such as those of a running pipeline to `In Progress` or `In Review`.
 
 1. Copy [`linear-to-factory`](../templates/supabase/functions/linear-to-factory/) (without `relay.test.ts`) to
    `supabase/functions/`, and set `verify_jwt` to `false` for it in the Supabase config: Linear sends no Supabase key.
