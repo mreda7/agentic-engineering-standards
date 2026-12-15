@@ -4,6 +4,11 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.8.1 - 2026-12-15
+
+- The summary of the launcher says why a story has nothing to do: each ticket not done, with its reason, such as
+  "still in Backlog".
+
 ## 0.8.0 - 2026-12-15
 
 - **Breaking.** One run per story, "Software factory · ABC-12", instead of a run per event: its graph shows each

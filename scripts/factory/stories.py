@@ -176,6 +176,13 @@ def story_final(identifier, planned):
     summary(report_of(story, f"Final pull request{where}: {line}."))
 
 
+def idle(story):
+    """Why a story has nothing to do: its tickets that are not done, with their reason."""
+    left = [f"{t['id']} {t['reason'] or t['status']}" for t in story["tickets"]
+            if t["status"] not in ("done", "ignored")]
+    return "nothing to do: " + "; ".join(left) + "." if left else "nothing to do."
+
+
 def to_do(story, default):
     """Does the story need a pipeline? Tickets to carry, or a final pull request to open or to finish."""
     if any(waves([dict(t) for t in story["tickets"]])):
@@ -208,7 +215,7 @@ def start():
             continue
         story, why, *_ = load(s["identifier"])
         if not story or not to_do(story, default):
-            report.append(f"- {s['identifier']}: {why or 'nothing to do.'}")
+            report.append(f"- {s['identifier']}: {why or idle(story)}")
             continue
         api(f"actions/workflows/{PIPELINE}/dispatches", "POST", ref=default, inputs={"story": s["identifier"]})
         report.append(f"- {s['identifier']}: pipeline started.")
