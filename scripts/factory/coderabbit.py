@@ -31,8 +31,12 @@ def cr_threads(number):
 
 
 def cr_findings(number, head):
-    """Critical, Major and unreadable findings of CodeRabbit on `head`, or None when it did not review `head`."""
-    review = cr_latest([r for r in pages(f"pulls/{number}/reviews?per_page=100") if r["commit_id"] == head])
+    """Critical, Major and unreadable findings of CodeRabbit on `head`, or None when it did not review `head`.
+    A review of a commit with the same files counts: CodeRabbit does not review a commit that changes nothing,
+    such as a round of fixes that only declined findings."""
+    review = cr_latest(pages(f"pulls/{number}/reviews?per_page=100"))
+    if review and review["commit_id"] != head and tree(review["commit_id"]) != tree(head):
+        review = None
     if not review:
         return None
     found = [{**t, "kind": "thread"} for t in cr_threads(number) if t["severity"] in CR_BLOCKING and not t["outdated"]]
@@ -48,6 +52,10 @@ def cr_rounds(pr):
            if ours(p) and p["head"]["ref"].startswith(prefix)]
     branches = {r["ref"].removeprefix("refs/heads/") for r in api(f"git/matching-refs/heads/{prefix}")}
     return prs, len(branches | {p["head"]["ref"] for p in prs})
+
+
+def tree(sha):
+    return api(f"commits/{sha}")["commit"]["tree"]["sha"]
 
 
 def commit_age(sha):
