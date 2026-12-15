@@ -5,7 +5,7 @@
 name: Software factory · launcher
 
 on:
-  # By hand: Actions > Software factory · launcher > Run workflow. The Linear relay starts it too, at each change of status.
+  # By hand: Actions > Software factory · launcher > Run workflow. The Linear relay starts it too.
   workflow_dispatch:
   # Safety net, every hour: a missed event, a project without the relay, a human ticket done.
   schedule:
