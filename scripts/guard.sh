@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Pre-tool guard of the Claude Code plugin (standards/guardrails.md).
-# Claude Code runs it as a PreToolUse hook (plugin hooks/hooks.json). It reads the hook's JSON on stdin and refuses forbidden actions:
-# exit 2 with the reason on stderr blocks the tool call; exit 0 lets the normal permission flow
-# decide. It stops mistakes; it is not a security boundary (branch protection is).
+# Claude Code runs it as a PreToolUse hook (plugin hooks/hooks.json). It reads the hook's JSON on stdin and
+# refuses forbidden actions: exit 2 with the reason on stderr blocks the tool call; exit 0 lets the normal
+# permission flow decide. It stops mistakes; it is not a security boundary (branch protection is).
 #
 # Usage:
 #   guard.sh                 read one hook event on stdin
 #   guard.sh --check <cmd>   check a shell command given as arguments (exit 2 if refused)
-#   guard.sh --self-test     run the built-in cases
+#   guard.sh --self-test     run the cases of guard-cases.txt
 set -uo pipefail
 
 default_branch() {
@@ -159,7 +159,8 @@ check_command() {
   if [[ "$cmd" =~ git([[:space:]]+-[^[:space:]]+)*[[:space:]]+push ]]; then
     [[ "$cmd" =~ push[^\;\&\|]*([[:space:]](-f|--force|--force-with-lease|--force-if-includes|--mirror)([[:space:]=]|$)) ]] &&
       deny "force push rewrites published history"
-    [[ "$cmd" =~ push[^\;\&\|]*[[:space:]]\+[^[:space:]]+ ]] && deny "force push (+refspec) rewrites published history"
+    [[ "$cmd" =~ push[^\;\&\|]*[[:space:]]\+[^[:space:]]+ ]] &&
+      deny "force push (+refspec) rewrites published history"
     [[ "$cmd" =~ push[^\;\&\|]*([[:space:]](-d|--delete)([[:space:]]|$)) ]] && deny "deleting a remote branch"
     [[ "$cmd" =~ push[^\;\&\|]*[[:space:]]:[^[:space:]]+ ]] && deny "deleting a remote branch"
     # Pushing to the default branch, by name or refspec.
@@ -178,14 +179,18 @@ check_command() {
     [[ "$base" == "$main" || "$base" == "master" ]] && deny "merging into the default branch is a human action"
   fi
   [[ "$cmd" =~ gh[[:space:]]+api.*/pulls/[0-9]+/merge ]] && deny "merging through the API: use gh pr merge"
-  [[ "$cmd" =~ gh[[:space:]]+pr[[:space:]]+review.*(--approve|-a([[:space:]]|$)) ]] && deny "an agent never approves a pull request"
-  [[ "$cmd" =~ gh[[:space:]].*--add-label[[:space:]=]+[\"\']?approved: ]] && deny "approval labels are added by a human"
-  [[ "$cmd" =~ gh[[:space:]]+(repo[[:space:]]+delete|release[[:space:]]+delete) ]] && deny "deleting a GitHub resource"
+  [[ "$cmd" =~ gh[[:space:]]+pr[[:space:]]+review.*(--approve|-a([[:space:]]|$)) ]] &&
+    deny "an agent never approves a pull request"
+  [[ "$cmd" =~ gh[[:space:]].*--add-label[[:space:]=]+[\"\']?approved: ]] &&
+    deny "approval labels are added by a human"
+  [[ "$cmd" =~ gh[[:space:]]+(repo[[:space:]]+delete|release[[:space:]]+delete) ]] &&
+    deny "deleting a GitHub resource"
 
   # Destructive shell and database commands.
   [[ "$cmd" =~ rm[[:space:]]+(-[a-zA-Z]*[rR][a-zA-Z]*[[:space:]]+)+(/|~|\$HOME|\.\.|/\*)([[:space:]]|$) ]] &&
     deny "recursive delete outside the repository"
-  if [[ "$cmd" =~ (psql|mysql|sqlite3|pg_|DATABASE_URL) ]] || [[ "$cmd" =~ [Dd][Rr][Oo][Pp][[:space:]]+[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee] ]]; then
+  if [[ "$cmd" =~ (psql|mysql|sqlite3|pg_|DATABASE_URL) ]] ||
+     [[ "$cmd" =~ [Dd][Rr][Oo][Pp][[:space:]]+[Dd][Aa][Tt][Aa][Bb][Aa][Ss][Ee] ]]; then
     local upper
     upper=$(printf '%s' "$cmd" | tr '[:lower:]' '[:upper:]')
     [[ "$upper" =~ DROP[[:space:]]+(DATABASE|SCHEMA) ]] && deny "dropping a database or schema"
@@ -206,7 +211,8 @@ check_event() {
   command -v jq >/dev/null || { echo "agentic guard: jq is required" >&2; exit 2; }
   tool=$(jq -r '.tool_name // ""' <<<"$input")
   path=$(jq -r '.tool_input.file_path // .tool_input.path // ""' <<<"$input")
-  cmd=$(jq -r '(.tool_input.command // .tool_input.cmd // "") | if type == "array" then join(" ") else . end' <<<"$input")
+  cmd=$(jq -r '(.tool_input.command // .tool_input.cmd // "")
+               | if type == "array" then join(" ") else . end' <<<"$input")
   if [[ -n "$path" ]] && is_secret_path "$path"; then
     deny "$tool on a secret file ($path)"
   fi
@@ -218,122 +224,12 @@ self_test() {
   local fails=0 expect cmd out rc
   while IFS='|' read -r expect cmd; do
     [[ -z "$expect" || "$expect" == \#* ]] && continue
+    [[ "$cmd" == lines:* ]] && cmd=$(printf '%b' "${cmd#lines:}")
     out=$( ( check_command "$cmd" ) 2>&1 ); rc=$?
     if [[ "$expect" == deny && $rc -ne 2 ]] || [[ "$expect" == allow && $rc -ne 0 ]]; then
       echo "FAIL ($expect, got $rc): $cmd ${out:+-> $out}"; fails=$((fails + 1))
     fi
-  done <<'CASES'
-deny|git push --force origin feature/abc-1
-deny|git push -f
-deny|git push origin +feature/abc-1
-deny|git push --force-with-lease origin abc
-deny|git push origin main
-deny|git push origin HEAD:main
-deny|git push origin HEAD:refs/heads/main
-deny|git push origin --delete feature/abc-1
-deny|git push origin :feature/abc-1
-deny|git commit -m "x" --no-verify
-deny|gh api repos/o/r/pulls/3/merge -X PUT
-deny|gh pr review 3 --approve
-deny|gh pr edit 3 --add-label approved:destructive-migration
-deny|rm -rf /
-deny|rm -rf ~
-deny|psql -c "DROP DATABASE app"
-deny|dropdb app
-deny|cat .env
-deny|grep KEY apps/api/.env.local
-deny|cat ~/.ssh/id_rsa
-deny|cat server.key
-deny|cat certs/server.key | head
-deny|scp host:server.pem .
-deny|cat "$HOME/tls/my.server.key"
-deny|git push -u origin HEAD 2>&1 --force
-deny|git push origin 2>&1 main
-deny|cd app && git push origin main
-deny|rm -f x; git push -f
-deny|git push &>push.log --force origin feature
-deny|git push &>push.log origin --delete feature
-deny|git push >& push.log --force origin feature
-deny|git push >| push.log --force origin feature
-deny|git push -o 'ci.variable=FOO|bar' --force origin feature
-deny|git push -o "ci.variable=a;b&c" origin --delete feature
-deny|git push -o ci.variable=a\;b --force origin feature
-deny|git push -o 'a|b' origin main
-deny|bash -c 'true; git push -f origin feature'
-deny|cat .tls.key
-deny|cat <.tls.key
-deny|cat certs/.tls.key | head
-deny|cat .tls.key | jq -R .
-deny|cat t.json | jq .a; cat .tls.key
-deny|cat t.json | jq .a && grep jq .tls.key
-deny|cat server.key | jq -R .
-deny|cat 'server(1).pem'
-deny|cat 'certs/server[old].key'
-deny|cat .key
-deny|cat t.json | jq .a 'server(1).pem'
-deny|cat t.json | jq "$(cat .tls.key >&2)"
-deny|cat t.json | jq ".a | $(cat .tls.key)"
-deny|cat t.json | jq "`cat .tls.key`"
-deny|cat t.json | jq $(cat .tls.key)
-deny|cat t.json | jq "$(<.tls.key)"
-deny|cat t.json | jq '.a'"$(cat .tls.key)"
-deny|gh api repos/o/r --jq "$(cat .tls.key)"
-deny|gh api repos/o/r --jq="$(cat .tls.key)"
-allow|cat t.json | jq '"$(x)", .tls.key'
-deny|cat "$(jq --version)" .tls.key
-deny|cat $(jq -r .a t.json) .tls.key
-deny|cat "$(jq -r '.a' t.json)" .tls.key
-deny|cat `jq --version` .tls.key
-deny|cat "$(gh --version)" --jq .tls.key
-deny|cat -- --jq .tls.key
-deny|cat -- --jq=.tls.key
-deny|head -1 t.json | jq -R '. | .a' .tls.key
-deny|head -1 t.json | jq --slurpfile k .tls.key '.a'
-deny|head -1 t.json | jq 'a\' .tls.key
-deny|head -1 t.json | jq -f prog.jq .tls.key
-allow|cat t.json | jq --arg a b -r '.x | .tls.key'
-allow|cat t.json | jq "[.a, \"b c\", .tls.key]"
-allow|head -1 $(jq -r .tls.key t.json)
-allow|gh api repos/o/r --jq='.a | .tls.key' | head
-allow|cat t.json | jq -r .tls.key
-allow|cat t.json | jq -r '.items[] | .tls.key'
-allow|gh api repos/o/r --jq '.[] | .tls.key' | head
-allow|gh api repos/o/r -q .tls.key | head
-allow|git push -o 'a|b' origin HEAD && rm -f notes.md
-allow|git push -u origin HEAD &>push.log; rm -f notes.md
-allow|git push -u origin HEAD & rm -f notes.md
-allow|git commit -m "explain git push; the main branch"
-allow|cat t.json | jq -c 'with_entries(select(.key|startswith("tokens")))'
-allow|cat t.json | jq '.items[0].key'
-allow|cat t.json | jq 'to_entries[].key'
-allow|cat t.json | jq -r .key
-allow|git push -u origin HEAD && rm -f notes.md
-allow|git push -u origin HEAD 2>&1 | cut -d : -f 1
-allow|git push -u origin HEAD
-allow|git push origin feature/abc-1-main-menu
-allow|git push origin story/abc-2-invoices
-allow|cat .env.example
-allow|rm -rf node_modules
-allow|dropdb -U app app_review_1a2b3c
-allow|pnpm test
-allow|git commit -m "fix(api): handle the main branch name"
-CASES
-  # Commands on several lines.
-  while IFS='|' read -r expect cmd; do
-    out=$( ( check_command "$(printf '%b' "$cmd")" ) 2>&1 ); rc=$?
-    if [[ "$expect" == deny && $rc -ne 2 ]] || [[ "$expect" == allow && $rc -ne 0 ]]; then
-      echo "FAIL ($expect, got $rc): $cmd ${out:+-> $out}"; fails=$((fails + 1))
-    fi
-  done <<'CASES'
-allow|git push -u origin HEAD 2>/dev/null\ncat > pr.md <<E\nThe main session is long.\nE
-allow|git push -u origin HEAD\nrm -f notes.md
-allow|cat t.json | jq '.a\n| .tls.key'
-deny|git push origin \\\nmain
-deny|git push -o 'a\nb' --force origin feature
-deny|git push \\\n  --force
-deny|git status\ngit push origin main
-deny|echo start\ncat .env
-CASES
+  done <"$(dirname "$0")/guard-cases.txt"
   # Tool events on files.
   out=$(printf '%s' '{"tool_name":"Read","tool_input":{"file_path":"/repo/.tls.key"}}' | "$0" 2>&1); rc=$?
   [[ $rc -eq 2 ]] || { echo "FAIL (deny, got $rc): Read .tls.key"; fails=$((fails + 1)); }
@@ -341,7 +237,11 @@ CASES
   [[ $rc -eq 2 ]] || { echo "FAIL (deny, got $rc): Read .env"; fails=$((fails + 1)); }
   out=$(printf '%s' '{"tool_name":"Read","tool_input":{"file_path":"/repo/.env.example"}}' | "$0" 2>&1); rc=$?
   [[ $rc -eq 0 ]] || { echo "FAIL (allow, got $rc): Read .env.example $out"; fails=$((fails + 1)); }
-  if [[ $fails -eq 0 ]]; then echo "guard self-test: all cases pass"; else echo "guard self-test: $fails failure(s)"; exit 1; fi
+  if [[ $fails -eq 0 ]]; then
+    echo "guard self-test: all cases pass"
+  else
+    echo "guard self-test: $fails failure(s)"; exit 1
+  fi
 }
 
 case "${1:-}" in
