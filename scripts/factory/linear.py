@@ -14,9 +14,9 @@ ELIGIBLE = ("query($id: String!) { issue(id: $id) { state { name } parent { stat
 # The stories of a team in some statuses. In Review too: a story whose final pull request is a draft goes on.
 STORIES = ("query($team: String!, $states: [String!]!) { issues(first: 50, filter: { "
            "team: { key: { eqIgnoreCase: $team } }, state: { name: { in: $states } }, "
-           "children: { length: { gt: 0 } } }) { nodes { identifier createdAt state { name } } "
+           "children: { length: { gt: 0 } } }) { nodes { identifier state { name } } "
            "pageInfo { hasNextPage } } }")
-STORY = ("query($id: String!) { issue(id: $id) { identifier title %s children(first: 100) { nodes { "
+STORY = ("query($id: String!) { issue(id: $id) { identifier title state { name } %s children(first: 100) { nodes { "
          "identifier title description state { name type } %s %s } pageInfo { hasNextPage } } } }"
          % (RELATIONS, LABELS, RELATIONS))
 ISSUE = ("query($id: String!) { issue(id: $id) { identifier title description "

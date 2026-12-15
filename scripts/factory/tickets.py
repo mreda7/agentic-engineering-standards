@@ -1,4 +1,4 @@
-"""One ticket, in the workflow factory-ticket.yml: commands `ticket-inputs` and `ticket-pr`."""
+"""The session of one ticket, in the workflow factory-ticket.yml: commands `ticket-inputs` and `ticket-pr`."""
 import json
 import os
 import subprocess
@@ -18,16 +18,19 @@ def ticket_inputs(identifier, folder):
     _, team, statuses, prefix = settings()
     d, identifier = Path(folder).resolve(), identifier.upper()
     issue = fetch_issue(identifier, team)
-    # Again here: the story or a blocker may have changed since `start`, and a human can start a ticket by hand.
+    # Again here: the story or a blocker may have changed since the plan, or a ticket it waits for failed.
     why = refusal(linear(ELIGIBLE, id=identifier)["issue"], statuses)
     if why:
         sys.exit(f"factory.py: {identifier} does not start: {why}")
     base = find_branch(prefix, issue["parent"]["identifier"])
     if not base:
-        sys.exit("factory.py: the story has no branch yet: start the workflow Factory")
+        sys.exit("factory.py: the story has no branch yet: the job Plan of the pipeline creates it")
     existing = pull_of(identifier, pages(f"pulls?state=all&per_page=100&base={base}"))
-    if existing and not existing["closed"]:
-        sys.exit(f"factory.py: {identifier} already has the pull request #{existing['number']}")
+    if existing and existing["merged"]:
+        sys.exit(f"factory.py: {identifier} is already merged, in #{existing['number']}")
+    if existing and not existing["closed"]:  # a pipeline started again: its rounds go on from the pull request
+        print(f"{identifier} already has the pull request #{existing['number']}: no session.")
+        return output(pr=existing["number"], start="")
     branch = find_branch("", identifier) or f"{identifier.lower()}-{slug(issue['title'])}"
     remote = subprocess.run(["git", "rev-parse", "--verify", "--quiet", f"origin/{branch}"],
                             capture_output=True).returncode == 0
@@ -56,6 +59,7 @@ def ticket_pr(identifier, path):
     pr = found[0] if found else api("pulls", "POST", title=title, head=branch, base=base,
                                     body=ticket_body(identifier, result))
     label(pr["number"], "agent:claude")
+    output(pr=pr["number"])
     # A new pull request on a commit that another one already had reviewed, for another story: review it first.
     sha = pr["head"]["sha"]
     if not found and any(s["context"] == "review" for s in pages(f"commits/{sha}/statuses?per_page=100")):

@@ -4,6 +4,19 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.8.0 - 2026-12-15
+
+- **Breaking.** One run per story, "Software factory · ABC-12", instead of a run per event: its graph shows each
+  step of the story (waves of tickets, their sessions, rounds of CI, review and fix, merges, the final pull request,
+  the CodeRabbit rounds), and "Re-run failed jobs" retries one. `factory` becomes the launcher: it starts the
+  pipeline of each story with work to do, never after a pipeline that failed, and runs only on the relay, by hand and
+  every hour. To upgrade: delete `factory-ticket.yml`, `factory-review.yml` and `factory-coderabbit.yml`, copy
+  `factory.yml` and the new `factory-story.yml` from the templates, and set its `ci` to the name of the CI.
+- The tickets of a story run in waves: a ticket after those that block it, never with one of its area.
+- **Breaking.** No CodeRabbit in the factory: its rounds took too long. The final pull request gets its auto-merge as
+  soon as every ticket is merged, and the CI of the default branch decides. `templates/coderabbit.yaml` is gone; a
+  project may delete its `.coderabbit.yaml` and uninstall CodeRabbit. A review of the whole story is to try next.
+
 ## 0.7.1 - 2026-12-15
 
 - The code checklist (`standards/review/code.md`, Data) checks each migration: no data loss without a copy or a

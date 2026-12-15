@@ -2,16 +2,18 @@
 """The software factory (docs/factory.md). Agents judge, this script decides. The code is in scripts/factory/.
 
 Called by the workflows .github/workflows/factory*.yml, from the checkout of the project:
-  factory.py start                            start the ready tickets, open the final pull requests
+  factory.py start                            the launcher: start the pipeline of each story with work to do
+  factory.py story-plan <story>               the waves of tickets of a pipeline; prints GitHub outputs
+  factory.py story-final <story> <planned>    open or refresh the final pull request, with auto-merge
   factory.py ticket-inputs <ticket> <dir>     write the inputs and the prompt of one ticket; prints GitHub outputs
   factory.py ticket-pr <ticket> <result>      open the pull request of a ticket, with auto-merge
-  factory.py plan                             what to do after a CI run; prints GitHub outputs
+  factory.py ci-wait <pr>                     wait for the CI of the head of a pull request; prints GitHub outputs
+  factory.py plan                             what to do after the CI of a head; prints GitHub outputs
   factory.py inputs <reviewer> <dir>          write the inputs and the prompt of one reviewer
   factory.py conclude <results dir>           merge the results, post the comment and the `review` status
   factory.py fix-inputs <reason> <dir>        write the inputs and the prompt of a fix (ci|review|remove)
   factory.py fix-message <reason> <file>      print the commit message of a fix
-  factory.py coderabbit-inputs <pr> <dir>     write the inputs and the prompt of a CodeRabbit round of fixes
-  factory.py coderabbit-pr <pr> <result>      open the pull request of that round, with auto-merge, and answer
+  factory.py merge-wait <pr>                  wait for the merge of a pull request into its story branch
   factory.py --self-test                      offline cases
 
 Linear is only read: it says what to do, and GitHub what is done.
@@ -21,10 +23,10 @@ import json
 import sys
 from pathlib import Path
 
-from factory.coderabbit import coderabbit_inputs, coderabbit_pr
+from factory.pipeline import ci_wait, merge_wait
 from factory.review import conclude, fix_inputs, inputs, plan
 from factory.review_rules import message
-from factory.stories import start
+from factory.stories import start, story_final, story_plan
 from factory.tests import self_test
 from factory.tickets import ticket_inputs, ticket_pr
 
@@ -36,15 +38,17 @@ def fix_message(reason, path):
 
 COMMANDS = {
     "start": start,
+    "story-plan": story_plan,
+    "story-final": story_final,
     "ticket-inputs": ticket_inputs,
     "ticket-pr": ticket_pr,
+    "ci-wait": ci_wait,
     "plan": plan,
     "inputs": inputs,
     "conclude": conclude,
     "fix-inputs": fix_inputs,
     "fix-message": fix_message,
-    "coderabbit-inputs": coderabbit_inputs,
-    "coderabbit-pr": coderabbit_pr,
+    "merge-wait": merge_wait,
     "--self-test": self_test,
 }
 

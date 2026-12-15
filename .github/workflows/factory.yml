@@ -1,6 +1,6 @@
-# Starts the ready tickets of every story in Todo or In Progress, opens the final pull requests, and starts the rounds
-# of fixes of their CodeRabbit findings
-# (docs/factory.md). No agent: scripts/factory.py decides from Linear and GitHub, and can always run again.
+# The launcher (docs/factory.md): starts the pipeline of each story in Todo, In Progress or In Review that has work
+# to do and no pipeline running. No agent, and it writes nothing but the start of pipelines: scripts/factory.py
+# decides from Linear and GitHub, and can always run again.
 name: Factory
 
 on:
@@ -20,13 +20,13 @@ permissions: {}
 
 jobs:
   start:
+    name: Start the pipelines
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
-      checks: read # the check of CodeRabbit on a final pull request
-      actions: read # the runs of the tickets; the App starts them
+      actions: read # the pipelines that run
     steps:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -47,11 +47,8 @@ jobs:
         with:
           client-id: ${{ inputs.client-id }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-          # Starts factory-ticket.yml and factory-coderabbit.yml: their end then starts this workflow again.
           permission-actions: write
-      - name: Start what is ready
+      - name: Start what has work to do
         working-directory: repo
         env:
           GH_REPO: ${{ github.repository }}

@@ -51,7 +51,7 @@ Machine-readable settings, read by `scripts/factory.py` and the skills:
 - `tracker.statuses` maps the workflow states to the project's status names. Only `linear` is
   supported in this version.
   With the software factory (`docs/factory.md`), `specReview` names the status where `/spec` leaves a story.
-- `factory`: optional settings of the software factory: `maxTickets` (tickets in progress at once, 3 by default)
+- `factory`: optional settings of the software factory: `maxTickets` (tickets of a story in progress at once, 3 by default)
   and `screens` (globs of the files that wake the UI and UX reviewers).
 - `notify`: optional GitHub logins that the factory assigns to the final pull request of a story, so that GitHub
   mails them its merge.

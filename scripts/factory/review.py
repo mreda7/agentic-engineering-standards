@@ -1,4 +1,5 @@
-"""Review and fix of a ticket pull request, after its CI: commands `plan`, `inputs`, `conclude` and `fix-inputs`."""
+"""Review and fix of a pull request to a story branch, in a round of the pipeline: commands `plan`, `inputs`,
+`conclude` and `fix-inputs`."""
 import json
 import os
 import re
@@ -7,9 +8,9 @@ import sys
 from pathlib import Path
 
 from .config import PLUGIN
-from .github import BOT, api, git, label, output, pages, show
+from .github import BOT, api, git, label, ours, output, pages, show
 from .linear import fetch_ticket
-from .review_rules import LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, render, select
+from .review_rules import LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, pending_fix, render, select
 from .text import prompt
 
 LOCKFILES = [":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml",
@@ -78,19 +79,18 @@ class Context:
 
 
 def plan():
-    """After a CI run: fix, review, stop or nothing. Prints GitHub outputs."""
-    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())["workflow_run"]
-    sha = event["head_sha"]
+    """After the CI of a head: fix, review, stop or nothing. HEAD and CONCLUSION come from the job `ci` of the
+    round. Prints GitHub outputs."""
+    sha, conclusion = os.environ["HEAD"], os.environ["CONCLUSION"]
 
     def skip(why):
         print(f"Nothing to do: {why}")
         output(action="none", fix="", pr="", reviewers="[]")
 
-    if event["head_repository"]["full_name"] != os.environ["GH_REPO"]:
-        return skip("the branch comes from a fork")
-    found = [p for p in pages(f"commits/{sha}/pulls?per_page=100") if p["state"] == "open" and p["head"]["sha"] == sha]
+    found = [p for p in pages(f"commits/{sha}/pulls?per_page=100")
+             if p["state"] == "open" and p["head"]["sha"] == sha and ours(p)]
     if len(found) != 1:
-        return skip("no open pull request has this commit as its head")
+        return skip("no open pull request of this repository has this commit as its head")
     ctx = Context(found[0]["number"])
     if ctx.pr["draft"] or not ctx.pr["base"]["ref"].startswith(ctx.config.get("storyBranchPrefix", "story/")):
         return skip("not a ticket pull request ready for review")
@@ -98,7 +98,7 @@ def plan():
     # A run that stopped between the comment and the status: review the head again, which posts the status.
     posted = reviewed != ctx.head or any(s["context"] == "review" and s["creator"]["login"] == BOT
                                          for s in pages(f"commits/{ctx.head}/statuses?per_page=100"))
-    action, fix = decide(event["conclusion"], ctx.counts, reviewed, ctx.head, posted)
+    action, fix = decide(conclusion, ctx.counts, reviewed, ctx.head, posted, pending_fix(ctx.state["findings"]))
     reviewers = []
     if action == "review":
         lists = checklists_of(ctx.base, ctx.config)
@@ -106,7 +106,7 @@ def plan():
         since_files = ctx.files(ctx.since) if ctx.since else None
         names = select(ctx.files(ctx.base), since_files, ctx.state, screens, lists)
         reviewers = [{"name": n, "model": model_of(n)} for n in names]
-    print(f"CI {event['conclusion']}, fixes {ctx.counts}: {action} {fix} {[r['name'] for r in reviewers]}")
+    print(f"CI {conclusion}, fixes {ctx.counts}: {action} {fix} {[r['name'] for r in reviewers]}")
     output(action=action, fix=fix, pr=ctx.number, reviewers=json.dumps(reviewers))
 
 
