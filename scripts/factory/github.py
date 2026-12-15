@@ -49,8 +49,9 @@ def as_app(action):
 
 
 def api(path, method="GET", **fields):
-    """A call to the REST API of the repository. Writes go as the App, except to `actions/`."""
-    if method == "GET" or path.startswith("actions/"):
+    """A call to the REST API of the repository. Writes go as the App: a session that GITHUB_TOKEN starts
+    sends no `workflow_run` at its end, so its failure would not start the factory again."""
+    if method == "GET":
         return call(path, method, fields)
     return as_app(lambda: call(path, method, fields))
 

@@ -76,6 +76,13 @@ round, removal, stop) with real reviewers and real fixes on a sample project, an
 stories, with GitHub and Linear replaced. Unverified until the pilot: the workflows on GitHub, the Linear calls, a
 real session of `factory-ticket.yml`, and a fix that runs the checks of the project.
 
+Pilot, checked on 2026-12-15 on GitHub runners: a run of `Factory ticket` started with `GITHUB_TOKEN` ends without a
+`workflow_run` (GitHub documentation: such events start no workflow, except a dispatch); with
+`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on, Claude Code refuses to run Bash without its sandbox, which `claude-code-action`
+v1.0.298 installs only for `allowed_non_write_users` (its `action.yml`); once installed, the sandbox blocks Docker and
+the step summary, and adds dotfiles to the repository. Unverified until the next run: that a session started by the
+App sends `workflow_run`.
+
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge
 Function has a public URL and takes a call without a Supabase key when `verify_jwt` is `false`. Unverified until the

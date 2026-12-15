@@ -4,6 +4,17 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.6.1 - 2026-12-15
+
+- Fixes found by the pilot. The GitHub App of the factory now needs **Actions: read and write**: `factory.py` starts
+  the sessions as the App, because a run that `GITHUB_TOKEN` starts sends no `workflow_run` at its end, so a failed
+  session never started `factory` again. The caller `factory.yml` grants `actions: read` instead of `write`.
+- The agent workflows turn `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` off. On, Claude Code requires its sandbox, which was
+  not installed, so no command ran; installed, it blocks Docker, so the local database. Commands of the agent can
+  read its Claude credentials (`docs/factory.md`, Security).
+- A ticket whose pull request comes from a branch with a folder (`feature/abc-12-...`, made before the factory) is
+  seen as delivered once that pull request is merged, instead of started again.
+
 ## 0.6.0 - 2026-12-15
 
 - Set-up: the default branch requires `decisions` but not an up-to-date branch. The access check of a human ticket

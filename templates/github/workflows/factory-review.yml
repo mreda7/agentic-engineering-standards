@@ -23,7 +23,7 @@ concurrency:
 jobs:
   review:
     if: github.event.workflow_run.head_repository.full_name == github.repository
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-review.yml@v0.6.0
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-review.yml@v0.6.1
     permissions:
       contents: read
       actions: read
@@ -38,7 +38,7 @@ jobs:
   fix:
     needs: review
     if: needs.review.outputs.fix != ''
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-fix.yml@v0.6.0
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-fix.yml@v0.6.1
     permissions:
       contents: read
       actions: read

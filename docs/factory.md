@@ -111,8 +111,9 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 
 ## Set up a project
 
-1. Create a GitHub App for the factory, installed on the project only: Contents and Pull requests (read and write),
-   nothing else.
+1. Create a GitHub App for the factory, installed on the project only: Contents, Pull requests and Actions (read and
+   write), nothing else. Actions lets it start the sessions: a run that `GITHUB_TOKEN` starts sends no `workflow_run`
+   at its end, so its failure would not start `factory` again.
 2. Copy `factory.yml`, `factory-ticket.yml`, `factory-review.yml`, `factory-coderabbit.yml` and `agentic-pr-checks.yml` from
    [the templates](../templates/github/workflows/), and add the variables and secrets that `factory-review.yml` lists.
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
@@ -145,6 +146,9 @@ A free Supabase project is paused after a week of inactivity: the hourly schedul
 - The default and story branches are protected, with required checks.
 - The agent acts through a GitHub App, without the Workflows permission.
 - A job that runs the code of a branch has no token that can push or merge: a separate job pushes.
+- Commands of the agent can read its Claude credentials (`CLAUDE_CODE_OAUTH_TOKEN`): hiding them needs the sandbox of
+  Claude Code, which blocks Docker, so the local database of the project. Replace the token if a session may have
+  leaked it.
 - Forks and unknown users never start an agent.
 - In a public repository, logs and pull requests are public: no sensitive data in tickets. An exposed secret alerts a
   human at once, and is replaced.
@@ -168,14 +172,14 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 
 ## Pilot on showroom
 
-Remove this section after the pilot. Version: `v0.6.0`.
+Remove this section after the pilot. Version: `v0.6.1`.
 
 1. **GitHub App.** Create it (§ Set up a project, step 1) and install it on showroom only. In showroom, add the
    variables `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_SLUG`, and the secrets `FACTORY_APP_PRIVATE_KEY`,
    `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `LINEAR_API_KEY` (read only, team `BON`).
 2. **One pull request in showroom**, on a branch from `main`:
    - `scripts/init-project.sh ~/dev/showroom` adds the missing factory workflows. It never overwrites: merge by
-     hand the job `decisions` into `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.6.0`.
+     hand the job `decisions` into `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.6.1`.
    - `agentic.config.json`: add `"specReview": "Spec Review"` to `tracker.statuses`; remove `budgets`, no longer read.
    - Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need, and make
      the end-to-end tests upload their screenshots as the artifact `screenshots`.
@@ -197,7 +201,7 @@ Remove this section after the pilot. Version: `v0.6.0`.
 
 - `factory` starts `ticket`, and a merged ticket starts `factory` again.
 - A status posted by the workflow satisfies the required check `review`.
-- The agent of `fix` can run the project's checks, its local database included, without the credentials of the session.
+- The agent of `fix` can run the project's checks, its local database included.
 - On the final pull request, `factory` starts `coderabbit`, its pull request merges into the story branch, its answers
   reach the threads, and CodeRabbit answers a `@coderabbitai review` written by the GitHub App.
 - A story moved to `Todo` in Linear starts `factory` through the relay, and the signature of Linear is the HMAC in hex
