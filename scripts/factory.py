@@ -331,18 +331,20 @@ def final_of(tickets):
     return "ready" if found <= {"done", "ignored"} else "draft"
 
 
-def final_body(story, findings, unreviewed=(), coderabbit=()):
+def final_body(story, findings, unreviewed=(), coderabbit=(), carried=()):
     """`findings`: (pull request, finding) decided by the reviewers in the merged tickets. `unreviewed`: merged ticket
     pull requests whose last commit has no factory review: their decisions are unknown. `coderabbit`: its Critical,
-    Major or unreadable findings left after its rounds of fixes."""
+    Major or unreadable findings left after its rounds of fixes. `carried`: its rows already published, kept while it has
+    no verdict on the last commit."""
     rows = [f"| #{n} {cell(f['title'])} | {f['severity']} | {'kept' if f['status'] == 'kept' else 'removed, to redo in a new ticket'} "
             f"| {cell(f['risk'])} | `{cell(f['file'])}:{f['line']}` |" for n, f in findings]
     rows += [f"| CodeRabbit: [{cell(f['title'])}]({f['url']}) | {f['severity']} | kept, after {CR_ROUNDS} rounds of fixes | not judged "
              f"by a reviewer | `{cell(f['path'] or 'review')}{':' + str(f['line']) if f['line'] else ''}` |" for f in coderabbit]
+    rows += list(carried)
     notes = ["**A blocking finding was kept.**"] if any(f["severity"] == "blocking" and f["status"] == "kept" for _, f in findings) else []
     if unreviewed:
         notes.append("**The factory did not review the last commit of " + ", ".join(f"#{n}" for n in unreviewed) + ".**")
-    if coderabbit:
+    if coderabbit or carried:
         notes.append("**CodeRabbit findings are left.**")
     stopped = [t for t in story["tickets"] if t["status"] not in ("done", "ignored")]
     out = [f"Closes {story['id']}", "## Decisions to review"]
@@ -672,7 +674,9 @@ def open_final(story, kind, default):
         return ""
     # Before the body: its findings left are decisions, and one write keeps the label of an unchanged set.
     line, left = coderabbit_step(current, default) if current and not current["draft"] else ("", [])  # no review of a draft
-    body = final_body(story, findings, unreviewed, left)
+    # No verdict on the last commit: its findings already published stay, with the blocking marker.
+    carried = [r for r in (current["body"] or "").splitlines() if r.startswith("| CodeRabbit: ")] if left is None else []
+    body = final_body(story, findings, unreviewed, left or [], carried)
     if not current:
         pr = api("pulls", "POST", title=f"feat: {story['title']} ({story['id']})", head=story["branch"], base=default, body=body,
                  draft=kind == "draft")
@@ -847,21 +851,27 @@ def cr_rounds(pr):
 
 
 def coderabbit_step(pr, default):
-    """What to do about CodeRabbit on an open final pull request. -> (line of the summary, findings left for the decisions)."""
+    """What to do about CodeRabbit on an open final pull request. -> (line of the summary, findings left for the decisions,
+    or None while it has no verdict on the last commit: the decisions already published stay)."""
     n, head = pr["number"], pr["head"]["sha"]
     rounds, used = cr_rounds(pr)
     runs = api("actions/workflows/factory-coderabbit.yml/runs?per_page=30")["workflow_runs"]
     if any(r["display_title"] == str(n) and r["status"] != "completed" for r in runs) or any(p["state"] == "open" for p in rounds):
-        return "CodeRabbit: a round of fixes is running.", []
-    check = (api(f"commits/{head}/check-runs?check_name=CodeRabbit")["check_runs"] or [{}])[0]
-    if check.get("status") != "completed":
-        return "CodeRabbit: waiting for its review.", []
-    findings = cr_findings(n, head)
+        return "CodeRabbit: a round of fixes is running.", None
+    checks = api(f"commits/{head}/check-runs?check_name=CodeRabbit")["check_runs"]
+    if checks and checks[0]["status"] != "completed":
+        return "CodeRabbit: waiting for its review.", None
+    if not checks:  # no check at all: give it 15 minutes after the commit
+        date = api(f"commits/{head}")["commit"]["committer"]["date"]
+        age = datetime.datetime.now(datetime.timezone.utc) - datetime.datetime.fromisoformat(date.replace("Z", "+00:00"))
+        if age < datetime.timedelta(minutes=15):
+            return "CodeRabbit: waiting for its review.", None
+    findings = cr_findings(n, head) if checks else None
     if findings is None:  # its check also passes when it is rate limited: ask once for this commit
         mark = f"<!-- factory: coderabbit review asked for {head} -->"
         if not any(mark in (c["body"] or "") for c in pages(f"issues/{n}/comments?per_page=100")):
             api(f"issues/{n}/comments", "POST", body=f"@coderabbitai review\n\n{mark}")
-        return "CodeRabbit: it did not review the last commit; asked once more.", []
+        return "CodeRabbit: it did not review the last commit; asked once more.", None
     if not findings:
         return "CodeRabbit: no Critical or Major finding left.", []
     if used >= CR_ROUNDS:
@@ -915,7 +925,8 @@ def coderabbit_pr(number, path):
     answers = result["answers"] if result else []
     findings = {f["id"]: f for f in cr_findings(number, head) or []}  # read again: never trust ids from the session
     title = f"fix: address the CodeRabbit review of #{number} (round {branch.rsplit('-', 1)[1]})"
-    rows = [f"| {cell(findings[a['id']]['title'])} | {findings[a['id']]['severity']} | {a['action']} | {cell(a['reason'])} |"
+    rows = [f"| [{cell(findings[a['id']]['title'])}]({findings[a['id']]['url']}) | {findings[a['id']]['severity']} | {a['action']} "
+            f"| {cell(a['reason'])} |"
             for a in answers if a["id"] in findings]
     body = "\n\n".join([f"Round of fixes of the CodeRabbit review of #{number}.", "## Summary",
                         clean(result["summary"]) if result else "The session ended before it finished.",
@@ -1218,6 +1229,9 @@ def self_test():
     check("coderabbit: latest review", [cr_latest([review(two), review("")])["body"], cr_latest([review(two), review("x", login="dev")])["body"],
                                         cr_latest([review(two), review("", "APPROVED")])["state"], cr_latest([])], [two, two, "APPROVED", None])
     check("coderabbit: commit message", message("coderabbit", None).startswith("fix: address the CodeRabbit review"), True)
+    carried_row = "| CodeRabbit: [Lost update](u) | Major | kept, after 2 rounds of fixes | not judged by a reviewer | `a.py:3` |"
+    carried_body = final_body({"id": "S-1", "tickets": []}, [], carried=[carried_row])
+    check("coderabbit: carried rows", (BLOCKING in carried_body, carried_row in carried_body), (True, True))
 
     # Review inputs, in a throwaway repository.
     import tempfile
