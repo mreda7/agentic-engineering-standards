@@ -71,7 +71,7 @@ def delivered(t):
 
 
 def refusal(issue, statuses):
-    """Why a ticket started by hand must not run, or "". Only the limit of failed sessions does not apply."""
+    """Why a ticket must not start its session, or "": checked again by the session itself."""
     allowed = (statuses["todo"], statuses["inProgress"], statuses["inReview"])
     labels = [label["name"].lower() for label in issue["labels"]["nodes"]]
     waiting = [b for node in (issue, issue["parent"] or {}) if "inverseRelations" in node

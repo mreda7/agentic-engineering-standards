@@ -18,13 +18,13 @@ def ticket_inputs(identifier, folder):
     _, team, statuses, prefix = settings()
     d, identifier = Path(folder).resolve(), identifier.upper()
     issue = fetch_issue(identifier, team)
-    # Again here: the story or a blocker may have changed since `start`, and a human can start a ticket by hand.
+    # Again here: the story or a blocker may have changed since the plan, or a ticket it waits for failed.
     why = refusal(linear(ELIGIBLE, id=identifier)["issue"], statuses)
     if why:
         sys.exit(f"factory.py: {identifier} does not start: {why}")
     base = find_branch(prefix, issue["parent"]["identifier"])
     if not base:
-        sys.exit("factory.py: the story has no branch yet: start the workflow Factory")
+        sys.exit("factory.py: the story has no branch yet: the job Plan of the pipeline creates it")
     existing = pull_of(identifier, pages(f"pulls?state=all&per_page=100&base={base}"))
     if existing and existing["merged"]:
         sys.exit(f"factory.py: {identifier} is already merged, in #{existing['number']}")

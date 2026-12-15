@@ -73,20 +73,16 @@ Factory, checked on 2026-12-14: `job.workflow_repository` and `job.workflow_sha`
 called workflow (GitHub documentation); the inputs of `claude-code-action` and its checks on bots (source code of
 v1.0.298); the Linear fields of `factory.py` (public schema). `factory.py` ran a full review cycle (review, fix, last
 round, removal, stop) with real reviewers and real fixes on a sample project, and the orchestration on two simulated
-stories, with GitHub and Linear replaced. Unverified until the pilot: the workflows on GitHub, the Linear calls, a
-real session of `factory-ticket.yml`, and a fix that runs the checks of the project.
+stories, with GitHub and Linear replaced.
 
-Pilot, checked on 2026-12-15 on GitHub runners: a run of `Factory ticket` started with `GITHUB_TOKEN` ends without a
-`workflow_run` (GitHub documentation: such events start no workflow, except a dispatch); with
-`CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on, Claude Code refuses to run Bash without its sandbox, which `claude-code-action`
-v1.0.298 installs only for `allowed_non_write_users` (its `action.yml`); once installed, the sandbox blocks Docker and
-the step summary, and adds dotfiles to the repository. A session started by the App sends `workflow_run` (seen on
-showroom). CodeRabbit can end its check with "Prior review carried forward" and no review. GitHub documentation:
-`check_run` runs the workflow of the default branch, and not for a check suite created by GitHub Actions. Unverified
-until the next run: that the check of CodeRabbit starts `factory`. GitHub documentation: dismissing a review is `PUT
-pulls/{n}/reviews/{id}/dismissals`; on a branch protection, only an administrator or an allowed dismisser may.
-The App, with Pull requests write, dismisses a review under a ruleset (seen on showroom #28). Unverified until the
-next run: that GitHub mails the assignees of a pull request when it merges.
+Pilot, checked on 2026-12-15 on GitHub runners: what `GITHUB_TOKEN` does starts no workflow, except a dispatch
+(GitHub documentation), hence pushes and pull requests as the App. With `CLAUDE_CODE_SUBPROCESS_ENV_SCRUB` on,
+Claude Code refuses to run Bash without its sandbox, which `claude-code-action` v1.0.298 installs only for
+`allowed_non_write_users` (its `action.yml`); once installed, the sandbox blocks Docker and the step summary, and adds
+dotfiles to the repository. CodeRabbit can end its check with "Prior review carried forward" and no review. GitHub
+documentation: dismissing a review is `PUT pulls/{n}/reviews/{id}/dismissals`; on a branch protection, only an
+administrator or an allowed dismisser may. The App, with Pull requests write, dismisses a review under a ruleset (seen
+on showroom #28). Unverified until the next run: that GitHub mails the assignees of a pull request when it merges.
 
 Pipeline of a story, checked on 2026-12-15 (GitHub documentation, reusing workflows, workflow syntax and limits): up
 to ten levels of workflows and 50 unique reusable workflows per run; a job with a matrix can call a reusable
