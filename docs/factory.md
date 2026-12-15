@@ -1,6 +1,6 @@
 # Software factory
 
-> **Status: in construction.** `review` and `fix` are built, and not tried on GitHub yet. See [Build order](#build-order).
+> **Status: in construction.** The four workflows are built, and not tried on GitHub yet. See [Build order](#build-order).
 
 The factory turns specified stories into pull requests ready for a human, in the cloud, with many tickets in
 parallel. A developer acts at the start (validate the spec) and at the end (review the final pull request).
@@ -33,17 +33,17 @@ Developer  reviews and merges into the default branch
 | `Backlog`     | Not specified                     | planning  |
 | `Spec Review` | Specified, assumptions to read    | `/spec`   |
 | `Todo`        | **Go: the factory may start**     | developer |
-| `In Progress` | At least one ticket started       | `factory` |
-| `In Review`   | Final pull request open           | `factory` |
+| `In Progress` | At least one ticket started       | Linear    |
+| `In Review`   | Final pull request open           | Linear    |
 
 **Tickets.** `/spec` moves each ticket it specified to `Todo`; only the story waits in `Spec Review`. A ticket starts
 when both are `Todo` or further, so the developer moves the story alone. A ticket still in `Backlog`, added later for
-example, is not specified: `factory` does not start it, and reports it on the story.
+example, is not specified: `factory` does not start it, and says so in the summary of its run.
 
 **Human tickets.** When a story needs an account, a secret or a permission, `/spec` still completes the spec and
 creates a ticket labelled `human`: steps, exact secret names, where to put them (never in Linear). It blocks only the
 tickets that need it. A need shared by several stories gets one ticket, on the milestone. When it is done, a check
-tests the access; if that fails, the ticket is reopened with the error.
+tests the access; if that fails, the ticket is reopened with the error (this check is not built yet).
 
 ## Workflows
 
@@ -54,10 +54,15 @@ tests the access; if that fails, the ticket is reopened with the error.
 | `review`  | end of the CI of a ticket pull request                 | if green, runs the reviewers, gives one check | yes |
 | `fix`     | `review`, when the CI or a finding is red              | fixes, pushes once                          | yes   |
 
+`factory` only reads Linear: the GitHub integration of Linear moves the tickets. The summary of each of its runs says
+where every ticket is, and why.
+
 They live here as reusable workflows; a project calls them at a pinned version. `factory.py` makes the decisions.
 
-**A ticket is ready when** it is `Todo`, its story is `Todo` or `In Progress`, everything that blocks it is done, no running ticket
-touches the same area (declared by `/spec`), it has no active run, and the limit of parallel tickets is not reached.
+**A ticket is ready when** it is `Todo`, its story is `Todo` or `In Progress`, everything that blocks it is done, it has
+no active run, no running ticket of the story touches the same area (`**Area:**` in its spec; without it, the ticket
+runs alone in its story), and the limit of parallel tickets is not reached (`factory.maxTickets` in
+`agentic.config.json`, 3 by default).
 
 ## Reviewers
 
@@ -84,28 +89,32 @@ comment of the pull request.
 | Suggestion                   | 0             | recorded                                                     |
 
 **The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
-concerned, through `fix`, and create a follow-up ticket.
+concerned, through `fix`. The final pull request lists what to redo in a new ticket.
 
-A session that reaches its time limit pushes its commits; a new one continues from the branch. A ticket whose run
-disappeared is started again once, then stops.
+A session that does not finish pushes its commits; one hour later, a new one continues from the branch. After two
+failed sessions, the ticket stops. A conflict with the story branch stops it too: resolve it on the branch of its pull
+request, or close that pull request. To start a ticket again by hand: run the workflow `Factory ticket`.
 
 ## Final pull request
 
 - The description starts with the decisions: ticket, remaining problem, choice, risk, how to reverse it.
 - It stays a draft if a ticket stopped.
 - CodeRabbit reviews it: 2 fixes at most, then its open findings join the decisions. Its check also passes when it is
-  rate limited: check that it reviewed the last commit.
+  rate limited: check that it reviewed the last commit. This loop is not built yet: run `/coderabbit` by hand.
 - A decision on a **blocking** finding needs a label added by a human before the merge.
 
 ## Set up a project
 
 1. Create a GitHub App for the factory, installed on the project only: Contents and Pull requests (read and write),
    nothing else.
-2. Copy [factory-review.yml](../templates/github/workflows/factory-review.yml), and add the variables and secrets that
-   its header lists.
+2. Copy `factory.yml`, `factory-ticket.yml`, `factory-review.yml` and `agentic-pr-checks.yml` from
+   [the templates](../templates/github/workflows/), and add the variables and secrets that `factory-review.yml` lists.
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
 4. Make the end-to-end tests upload their screenshots as the artifact `screenshots`.
-5. Once a first pull request has the `review` status, make it required on the story branches.
+5. Allow auto-merge and squash merging. Protect the story branches with a ruleset that requires the check `review`:
+   without it, `ticket` opens its pull requests but does not merge them. Require `decisions` on the default branch.
+6. In Linear, add the status `Spec Review`, set `tracker.statuses.specReview` in `agentic.config.json`, and connect the
+   GitHub integration.
 
 ## Security
 
@@ -134,7 +143,7 @@ stops at the pull request. `autonomy.md`, `delivery.md` and `/spec` change with 
 
 ## To test in the pilot
 
+- `factory` starts `ticket`, and a merged ticket starts `factory` again.
 - A status posted by the workflow satisfies the required check `review`.
 - The agent of `fix` can run the project's checks, its local database included, without the credentials of the session.
-- An auto-merge wakes `factory`; otherwise the schedule does.
 - Installing the project is fast enough on a GitHub runner. If not, consider Cursor cloud agents for `ticket`.
