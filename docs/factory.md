@@ -101,7 +101,7 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 - It stays a draft if a ticket stopped.
 - CodeRabbit reviews it: 2 fixes at most, then its open findings join the decisions. Its check also passes when it is
   rate limited: check that it reviewed the last commit. This loop is not built yet: run `/coderabbit` by hand.
-- A decision on a **blocking** finding needs a label added by a human before the merge.
+- Keeping a **blocking** finding needs a label added by a human before the merge.
 
 ## Set up a project
 
@@ -127,8 +127,8 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 
 ## Claude only
 
-Decided: the factory runs Claude through `claude-code-action`, which does not run Codex. Codex support, the adapters
-and their build are removed after the pilot.
+The factory runs Claude through `claude-code-action`. The Claude Code plugin of these standards gives the developer
+`/spec`, the planning skills (`/discovery`, `/plan-prd`) and `/coderabbit`; the factory reads its reviewer roles.
 
 ## Build order
 
@@ -138,8 +138,20 @@ and their build are removed after the pilot.
 4. `factory` on one story, 3 tickets in parallel; then several stories, then milestones.
 5. Linear webhook, through a small relay, if the delay of the schedule is a problem.
 
-The factory replaces `implement-story`, the delivery steps of `implement`, and the delivery scripts; `/implement` then
-stops at the pull request. `autonomy.md`, `delivery.md` and `/spec` change with the step that needs it.
+## Pilot: next steps
+
+Remove this section after the pilot.
+
+1. Merge #15, then #16 (based on #15: point it to `main` first).
+2. In the pilot project, one pull request: add `factory.yml` and `factory-ticket.yml`, add the job `decisions` to
+   `agentic-pr-checks.yml`, pin every `uses` of the factory to the merge commit, set `tracker.statuses.specReview`,
+   and move the plugin `ref` of `.claude/settings.json` to the same version.
+3. Settings: require `review` on the story branches and `decisions` on the default branch; add the status
+   `Spec Review` in Linear; check that the GitHub integration of Linear is on.
+4. Decide how a final pull request behind the default branch is updated: the default branch requires an up-to-date
+   branch, and the story branches refuse direct pushes.
+5. Run `/spec` on a small story whose ticket changes a screen, move it to `Todo`, run the workflow `Factory`, and
+   check the list below.
 
 ## To test in the pilot
 

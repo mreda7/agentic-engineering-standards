@@ -52,39 +52,62 @@ latest_review() {
 }
 
 # Critical, Major and unrecognized findings that the latest review (stdin, from pick_latest) lists
-# only in its body. Two formats are known:
+# only in its body. Three formats are known:
 # - rows of "### Architecture review (n)", whose severity is the "alt" of an image;
-# - "`12-34`: **<picture>...</picture> Major**" under "Additional comments".
-# The rest fails closed: a Critical or Major badge elsewhere, a numbered section with another name
-# or rows that cannot be read give one finding of severity "unknown", to check by hand.
+# - "`12-34`: **<picture>...</picture> Major**" under "Additional comments";
+# - layout "actionable-findings-layout:v1": rows of "#### Architecture Findings", whose severity is
+#   "<!-- severity:major -->", each announced by a badge "<img alt="Major"> · title". Its "Inline
+#   Comments" section only counts the threads.
+# The rest fails closed: a Critical or Major badge elsewhere, a section with another name or rows
+# that cannot be read give one finding of severity "unknown", to check by hand.
 body_findings() {
   jq '
     def row: "<!-- actionable-architecture-row:start -->(?<r>[\\s\\S]*?)<!-- actionable-architecture-row:end -->";
     def remark: "`(?<l>[0-9]+(?:-[0-9]+)?)`: \\*\\*<picture>(?:(?!</picture>)[\\s\\S])*</picture> (?<s>Critical|Major)\\*\\*[\\s\\S]*?\\n\\*\\*(?<t>[^*\\n]+)\\*\\*";
+    # Badge of the v1 layout: of one finding ("· title"), or of a group ("· 4</summary>").
+    def badge: "<img[^>]*alt=\"(?<s>Critical|Major|Minor|Trivial|Nitpick|Info)\"[^>]*>\\s*</picture>\\s*</sub> · ";
+    def severities: ["Critical", "Major", "Minor", "Trivial", "Nitpick", "Info"];
+    def blocking: . == "Critical" or . == "Major";
     def text: gsub("<[^>]+>"; "") | gsub("\\s+"; " ") | gsub("^ | $"; "");
     def unknown($title): {lines: null, severity: "unknown", title: $title};
     if . == null then [] else
       .commit as $commit
       | ((.body // "") | gsub("\r"; "")) as $b
+      | ($b | test("<!-- actionable-findings-layout:v1 -->")) as $v1
       | [ $b | scan(row) | .[0]
           | {lines: null,
-             severity: ((capture("alt=\"(?<s>Critical|Major|Minor|Trivial|Nitpick|Info)\"") | .s) // "unknown"),
+             severity: (((capture("<!-- severity:(?<s>[a-z]+) -->") | .s | (.[0:1] | ascii_upcase) + .[1:])
+                         // (capture("alt=\"(?<s>[A-Za-z]+)\"") | .s) // "unknown")
+                        | if . as $s | severities | index([$s]) then . else "unknown" end),
              title: (text | .[0:300])} ] as $rows
       | [ $b | scan(remark) | {lines: .[0], severity: .[1], title: .[2]} ] as $remarks
       # What no format above explains. The prompt for agents repeats the findings in a code block,
       # and the first line only counts the threads.
+      # In v1, the two known sections go: their badges announce rows (checked below) or count threads.
       | ($b | gsub(row; "") | gsub(remark; "")
+            | (if $v1 then gsub("(?:^|\n)#### (?:Architecture Findings|Inline Comments)\n[\\s\\S]*?(?=\n#### |\n---|$)"; "") else . end)
             | gsub("(?<f>`{3,})[\\s\\S]*?\\k<f>"; "")
             | gsub("\\*\\*[0-9]+ actionable comments? [^\n]*"; "")) as $rest
       | ([ $b | scan("(?:^|\n)### Architecture review \\(([0-9]+)\\)") | .[0] | tonumber ] | add // 0) as $announced
+      | (if $v1 then ($b | capture("(?:^|\n)#### Architecture Findings\n(?<a>[\\s\\S]*?)(?=\n#### |\n---|$)") | .a) // "" else "" end) as $arch
+      | ([ $arch | scan(badge + "(?![0-9]+</summary>)") | .[0] | select(blocking) ] | length) as $announced_v1
+      | ([ $rows[] | select(.severity | blocking) ] | length) as $read_v1
       | ($rows
          + $remarks
          + (if $announced > ($rows | length)
             then [unknown("Architecture review: \($announced) findings announced, \($rows | length) read")]
             else [] end)
+         + (if $announced_v1 > $read_v1
+            then [unknown("Architecture Findings: \($announced_v1) Critical or Major announced, \($read_v1) read")]
+            else [] end)
          + [ $rest | scan("(?:^|\n)### ([^\n]+ \\([0-9]+\\))") | .[0]
              | select(startswith("Architecture review (") | not)
              | unknown("Unrecognized section: \(.)") ]
+         + (if $v1 then
+              [ $rest | scan("(?:^|\n)#### ([^\n]+)") | .[0]
+                | select(. != "Architecture Findings" and . != "Inline Comments")
+                | unknown("Unrecognized section: \(.)") ]
+            else [] end)
          + (if $rest | test("alt=\"(Critical|Major)\"|</picture> (Critical|Major)\\*\\*")
             then [unknown("Critical or Major badge outside the known formats")] else [] end))
       | map(select(.severity == "Critical" or .severity == "Major" or .severity == "unknown")
@@ -102,9 +125,9 @@ body_text() {
     "author: \(.author)  commit: \(.commit)  state: \(.state)",
     ((.body // "") | gsub("\r"; "") | gsub("<!--[\\s\\S]*?-->"; "")
      | gsub("<img[^>]*alt=\"(?<s>Critical|Major|Minor|Trivial|Nitpick|Info)\"[^>]*>"; "[\(.s)]")
-     | gsub("<[^>]+>"; "") | gsub("\n{3,}"; "\n\n")
+     | gsub("<[^>]+>"; "") | gsub("&nbsp;"; " ") | gsub("&apos;"; "\u0027") | gsub("\n{3,}"; "\n\n")
      | if $unread then "(a part is not recognized: whole text)\n\(.)" else
-         [ scan("(?s)((?:Architecture review|Nitpick comments|Additional comments|Outside diff range comments|Duplicate comments) \\([^\n]*\n.*?)(?=\n(?:### )?(?:Architecture review|Nitpick comments|Additional comments|Outside diff range comments|Duplicate comments|Review details|---|[^\n]*Prompt to fix all issues|[^\n]*Review info)|$)") | .[0] ]
+         [ scan("(?s)((?:(?:Architecture review|Nitpick comments|Additional comments|Outside diff range comments|Duplicate comments) \\([^\n]*|Architecture Findings)\n.*?)(?=\n(?:#{3,4} )?(?:Architecture review|Architecture Findings|Inline Comments|Nitpick comments|Additional comments|Outside diff range comments|Duplicate comments|Review details|---|[^\n]*Prompt to fix all issues|[^\n]*Review info)|$)") | .[0] ]
          | if length == 0 then "(no finding outside threads)" else join("\n\n") end
        end)
     end' <<<"$review"
@@ -142,6 +165,28 @@ self_test() {
     got=$(printf '%s\n' "$@" | jq -s '[.]' | pick_latest | body_findings | jq -r 'map(.severity) | join(",")')
     [[ "$got" == "$want" ]] || { echo "FAIL $name: expected '$want', got '$got'"; fails=$((fails + 1)); }
   }
+  # Layout v1: a badge announces each row; a group badge and the inline section only count.
+  v1badge() { printf '<sub><picture><source srcset="x.svg" /><img width="36" height="16" alt="%s" src="x.svg" /></picture></sub> · %s' "$1" "$2"; }
+  v1row() {
+    printf '<details>\n<summary>&nbsp;&nbsp;%s…</summary>\n\n<dl><dd>\n\n<!-- actionable-architecture-row:start -->\n\n' "$(v1badge "$1" "$3")"
+    printf '<!-- severity:%s -->\n\n<div>%s</div>\n\n<!-- actionable-architecture-row:end -->\n\n</dd></dl>\n\n</details>\n\n' "$2" "$3"
+  }
+  v1() { printf '<!-- actionable-findings-layout:v1 -->\n\n## Review comments\n\n%s' "$1"; }
+  local arch inline
+  arch="#### Architecture Findings
+
+$(v1row Major major "The status comes before the record.")
+$(v1row Minor minor "The branch is reused.")"
+  inline="#### Inline Comments
+
+<details>
+<summary>&nbsp;&nbsp;$(v1badge Major 9)</summary>
+
+<ol>
+<li>Do not count an open PR.<!-- actionable-inline:abc --></li>
+</ol>
+
+</details>"
   local two prompt header
   two="### Architecture review (2)
 
@@ -172,6 +217,21 @@ A new format")"
 
 Text")"
   expect "stray badge" "unknown" "$(review "$(badge Critical) A new format")"
+  expect "v1 rows" "Major" "$(review "$(v1 "$arch
+
+$inline")")"
+  expect "v1 inline comments are threads" "" "$(review "$(v1 "$inline")")"
+  expect "v1 badge without its row" "Major,unknown" "$(review "$(v1 "$arch
+<details><summary>&nbsp;&nbsp;$(v1badge Critical "Lost update…")</summary></details>")")"
+  expect "v1 badge outside the known sections" "unknown" "$(review "$(v1 "<details><summary>$(v1badge Critical "Lost update…")</summary></details>")")"
+  expect "v1 unknown section" "unknown" "$(review "$(v1 "#### Outside Diff Comments
+
+Text")")"
+  expect "v1 row without a known severity" "unknown,unknown" "$(review "$(v1 "#### Architecture Findings
+
+$(v1row Major severe "Text")")")"
+  out=$(review "$(v1 "$arch")" | jq -s '[.]' | pick_latest | body_text)
+  [[ "$out" == *"[Major] · The status comes"* && "$out" != *"&nbsp;"* ]] || { echo "FAIL text of the v1 layout: $out"; fails=$((fails + 1)); }
   out=$(review "$two" | jq -s '[.]' | pick_latest | body_text)
   [[ "$out" == *"[Major] The cache outlives"* ]] || { echo "FAIL text of the known sections: $out"; fails=$((fails + 1)); }
   out=$(review "### Threat review (1)
