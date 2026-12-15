@@ -83,7 +83,9 @@ body_findings() {
       | [ $b | scan(remark) | {lines: .[0], severity: .[1], title: .[2]} ] as $remarks
       # What no format above explains. The prompt for agents repeats the findings in a code block,
       # and the first line only counts the threads.
-      | ($b | gsub(row; "") | gsub(remark; "") | (if $v1 then gsub(badge; "") else . end)
+      # In v1, the two known sections go: their badges announce rows (checked below) or count threads.
+      | ($b | gsub(row; "") | gsub(remark; "")
+            | (if $v1 then gsub("(?:^|\n)#### (?:Architecture Findings|Inline Comments)\n[\\s\\S]*?(?=\n#### |\n---|$)"; "") else . end)
             | gsub("(?<f>`{3,})[\\s\\S]*?\\k<f>"; "")
             | gsub("\\*\\*[0-9]+ actionable comments? [^\n]*"; "")) as $rest
       | ([ $b | scan("(?:^|\n)### Architecture review \\(([0-9]+)\\)") | .[0] | tonumber ] | add // 0) as $announced
@@ -221,6 +223,7 @@ $inline")")"
   expect "v1 inline comments are threads" "" "$(review "$(v1 "$inline")")"
   expect "v1 badge without its row" "Major,unknown" "$(review "$(v1 "$arch
 <details><summary>&nbsp;&nbsp;$(v1badge Critical "Lost update…")</summary></details>")")"
+  expect "v1 badge outside the known sections" "unknown" "$(review "$(v1 "<details><summary>$(v1badge Critical "Lost update…")</summary></details>")")"
   expect "v1 unknown section" "unknown" "$(review "$(v1 "#### Outside Diff Comments
 
 Text")")"

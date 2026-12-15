@@ -13,8 +13,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   `scripts/build_adapters.py`, the path tokens and `VERSION` are removed; `roles/` becomes `agents/`; the version is
   in `.claude-plugin/plugin.json`.
 - `coderabbit.sh`: reads the findings of the review layout `actionable-findings-layout:v1`.
-- Skill `coderabbit`: the pull request of a round to the story branch has auto-merge; if it cannot merge, the rounds
-  stop.
+- Skill `coderabbit`: the pull request of a round to the story branch has auto-merge; a conflict is resolved by
+  merging the story branch; if it still cannot merge, the rounds stop.
+- The final pull request lists the decisions of every pull request merged into the story branch, rounds of fixes
+  included. Only a kept blocking finding needs the label `approved:factory-decisions`.
 - Skill `coderabbit`: for the final pull request of a story, 2 rounds of fixes, pushed through a pull request to the
   story branch.
 - Software factory, in construction (`docs/factory.md`): reusable workflows `factory-review.yml` and

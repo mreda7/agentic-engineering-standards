@@ -76,8 +76,9 @@ Only if a Critical, Major or blocking-rule finding needs a fix.
 2. Run typecheck, lint and unit tests, plus the end-to-end tests if application code changed. All green.
 3. **One commit, one push per round:** `fix(<scope>): address CodeRabbit review (round <n>)`, one line per
    finding, `Refs <ID>`. The story branch is protected: push to a new branch, open a pull request to it with
-   auto-merge (`gh pr merge --auto --squash`), and wait for its merge before the next round. If it cannot merge (red
-   checks, conflict), stop the rounds: Step 6.
+   auto-merge (`gh pr merge --auto --squash`), and wait for its merge before the next round. A conflict with the story
+   branch: merge the story branch into yours, resolve it and push again (never a force push). If it still cannot merge
+   (red checks), stop the rounds: Step 6.
 
 ## Step 5: Reply
 

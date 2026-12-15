@@ -101,7 +101,7 @@ request, or close that pull request. To start a ticket again by hand: run the wo
 - It stays a draft if a ticket stopped.
 - CodeRabbit reviews it: 2 fixes at most, then its open findings join the decisions. Its check also passes when it is
   rate limited: check that it reviewed the last commit. This loop is not built yet: run `/coderabbit` by hand.
-- A decision on a **blocking** finding needs a label added by a human before the merge.
+- Keeping a **blocking** finding needs a label added by a human before the merge.
 
 ## Set up a project
 

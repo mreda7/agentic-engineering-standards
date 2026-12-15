@@ -620,11 +620,14 @@ def read_story(node, statuses, prefix, runs, now):
 
 def open_final(story, kind, default):
     findings, unreviewed = [], []
-    for t in (t for t in story["tickets"] if t["status"] == "done" and t["pr"]):
-        comment, state = decode(pages(f"issues/{t['pr']['number']}/comments?per_page=100"))
-        if not comment or state["head"] != t["pr"]["head"]:
-            unreviewed.append(t["pr"]["number"])
-        findings += [(t["pr"]["number"], f) for f in state["findings"] if f["status"] in ("kept", "removed")]
+    # Every pull request merged into the story branch, not only those of tickets: a round of fixes is reviewed too.
+    merged = [p for p in pages(f"pulls?state=closed&per_page=100&base={story['branch']}")
+              if p["merged_at"] and (p["head"]["repo"] or {}).get("full_name") == os.environ["GH_REPO"]]
+    for p in merged:
+        comment, state = decode(pages(f"issues/{p['number']}/comments?per_page=100"))
+        if not comment or state["head"] != p["head"]["sha"]:
+            unreviewed.append(p["number"])
+        findings += [(p["number"], f) for f in state["findings"] if f["status"] in ("kept", "removed")]
     findings.sort(key=lambda x: (x[1]["severity"] != "blocking", x[1]["status"] != "kept"))
     owner = os.environ["GH_REPO"].split("/")[0]
     found = api(f"pulls?state=all&base={default}&head={owner}:{story['branch']}")
