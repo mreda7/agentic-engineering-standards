@@ -177,14 +177,14 @@ The factory runs Claude through `claude-code-action`. The Claude Code plugin of 
 
 ## Pilot on showroom
 
-Remove this section after the pilot. Version: `v0.7.0`.
+Remove this section after the pilot. Version: `v0.7.1`.
 
 1. **GitHub App.** Create it (§ Set up a project, step 1) and install it on showroom only. In showroom, add the
    variables `FACTORY_APP_CLIENT_ID` and `FACTORY_APP_SLUG`, and the secrets `FACTORY_APP_PRIVATE_KEY`,
    `CLAUDE_CODE_OAUTH_TOKEN` (`claude setup-token`) and `LINEAR_API_KEY` (read only, team `BON`).
 2. **One pull request in showroom**, on a branch from `main`:
    - `scripts/init-project.sh ~/dev/showroom` adds the missing factory workflows. It never overwrites: copy by
-     hand `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.7.0`.
+     hand `agentic-pr-checks.yml`, and set the `ref` of `.claude/settings.json` to `v0.7.1`.
    - `agentic.config.json`: add `"specReview": "Spec Review"` to `tracker.statuses`; remove `budgets`, no longer read.
    - Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need, and make
      the end-to-end tests upload their screenshots as the artifact `screenshots`.
