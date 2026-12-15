@@ -153,5 +153,4 @@ with the same report.
 ## Step 5: Report
 
 End with the report of `planning.md` § Report, plus the withheld files and the state of
-`.gitignore`. Do not run `trace.sh`: this skill has no pull request, and it would pick the one of
-the user's branch.
+`.gitignore`.

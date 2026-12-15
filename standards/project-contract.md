@@ -21,7 +21,7 @@ Directory-level `AGENTS.md` files keep their usual role: rules scoped to that di
 
 ## `agentic.config.json`: what scripts read
 
-Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` and the skills:
+Machine-readable settings, read by `scripts/factory.py` and the skills:
 
 ```json
 {
@@ -32,6 +32,7 @@ Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` an
     "team": "ABC",
     "statuses": {
       "backlog": "Backlog",
+      "specReview": "Spec Review",
       "todo": "Todo",
       "inProgress": "In Progress",
       "inReview": "In Review",
@@ -39,13 +40,6 @@ Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` an
     }
   },
   "reviewChecklists": "docs/agents",
-  "budgets": {
-    "spec": { "maxTurns": 60, "maxUsd": 8, "maxMinutes": 30, "maxTokens": 2000000 },
-    "ticket": { "maxTurns": 200, "maxUsd": 30, "maxMinutes": 120, "maxTokens": 8000000 },
-    "delivery": { "maxTurns": 100, "maxUsd": 10, "maxMinutes": 90, "maxTokens": 4000000 },
-    "story": { "maxTurns": 150, "maxUsd": 20, "maxMinutes": 600, "maxTokens": 4000000 },
-    "ciReview": { "maxTurns": 80, "maxUsd": 5 }
-  },
   "migrations": {
     "paths": ["**/migrations/**/*.sql"],
     "destructivePatterns": ["\\bDROP\\s+(TABLE|COLUMN|SCHEMA|DATABASE)\\b", "\\bTRUNCATE\\b"]
@@ -53,7 +47,7 @@ Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` an
 }
 ```
 
-- `tracker.statuses` maps the five workflow states to the project's status names. Only `linear` is
+- `tracker.statuses` maps the workflow states to the project's status names. Only `linear` is
   supported in this version.
   With the software factory (`docs/factory.md`), `specReview` names the status where `/spec` leaves a story.
 - `factory`: optional settings of the software factory: `maxTickets` (tickets in progress at once, 3 by default)
@@ -61,9 +55,6 @@ Machine-readable settings, read by `scripts/run-agent.sh`, `scripts/trace.sh` an
 - `reviewChecklists`: optional directory of project checklists (`review-*.md`), added to the
   standard ones (`review/`). Each checklist states in its first paragraph which files trigger it; for the
   factory, also as globs in its front matter: `paths: ["src/billing/*"]`.
-- `budgets`: see `budgets.md`. The story budget covers the orchestrator only; each ticket session
-  it starts gets the ticket budget. `delivery` covers the session in which `/implement` runs CI and
-  CodeRabbit; a kind that is missing gets the defaults of `run-agent.sh`.
 - `migrations`: used by the CI template to require human approval of destructive migrations
   (`guardrails.md`).
 

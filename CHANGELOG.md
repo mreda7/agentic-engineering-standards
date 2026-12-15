@@ -4,6 +4,13 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- **Breaking:** the factory replaces the local delivery flow. Removed: Codex support and its adapter, the skills
+  `implement`, `implement-story`, `review`, `ci` and `ci-review`, the roles `code-explorer` and `screen-checker`, the
+  scripts `run-agent.sh`, `trace.sh`, `deliver.sh`, `ci.sh`, `ci-review.sh`, `lock.sh`, `quiet.sh`, `gh-app-token.sh`
+  and `install-codex.sh`, the workflow `agentic-review.yml`, the standards `budgets.md`, `traceability.md` and
+  `identity.md`, and the Playwright MCP server of the plugin. `init-project.sh` places the factory workflows.
+- Skill `coderabbit`: for the final pull request of a story, 2 rounds of fixes, pushed through a pull request to the
+  story branch.
 - Software factory, in construction (`docs/factory.md`): reusable workflows `factory-review.yml` and
   `factory-fix.yml`. After the CI of a ticket pull request, separate reviewers (code, security, UI, UX, project
   checklists) give one `review` status, and one session fixes what is red: 3 fixes at most for the checks, 2 for the

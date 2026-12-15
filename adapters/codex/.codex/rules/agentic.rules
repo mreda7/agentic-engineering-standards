@@ -1,7 +1,0 @@
-# Generated from scripts/build_adapters.py (standards/guardrails.md).
-prefix_rule(pattern = ["git", "push", "--force"], decision = "forbidden", justification = "Force push rewrites published history.")
-prefix_rule(pattern = ["git", "push", "-f"], decision = "forbidden", justification = "Force push rewrites published history.")
-prefix_rule(pattern = ["git", "push", "--force-with-lease"], decision = "forbidden", justification = "Force push rewrites published history.")
-prefix_rule(pattern = ["git", "push", "--mirror"], decision = "forbidden", justification = "Mirror push can delete remote branches.")
-prefix_rule(pattern = ["git", "filter-branch"], decision = "forbidden", justification = "Rewriting history is forbidden.")
-prefix_rule(pattern = ["gh", "repo", "delete"], decision = "forbidden", justification = "Deleting a repository is a human action.")

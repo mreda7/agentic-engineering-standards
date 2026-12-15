@@ -94,5 +94,3 @@ Merge the reviewers' outputs into one completed specification per ticket:
 
 End with: the tickets specified and moved to `Todo`, tickets created or split, the number of
 assumptions per ticket with the three most impactful ones, and any block (`BLOCKED: …` first line).
-If you were not started by `run-agent.sh`, record the run:
-`${CLAUDE_PLUGIN_ROOT}/scripts/trace.sh --skill "spec $ARGUMENTS" --result <success|blocked>`.

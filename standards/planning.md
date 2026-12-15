@@ -44,8 +44,6 @@ human).
 5. Commit (`docs(prd): add <slug> PRD`, or `update`), push, and open the pull request to the default
    branch, or update its description. The description has the PRD summary and a section titled
    exactly `## Assumptions` (the table of `autonomy.md`, or `None.`), which CI checks. Never merge it.
-   If the environment variable `AGENTIC_PR_FILE` is set, write the pull request number, alone, to
-   the file it names: `run-agent.sh` then records the run on that pull request.
 
 ## Local PRD
 
@@ -61,9 +59,6 @@ the user's checkout, with no branch, commit or pull request, and never force-add
 - Nothing is created in Linear before that validation. The run ends there, with a report whose first
   line is `AWAITING VALIDATION: <path of the PRD>`; the Linear plan is a later run,
   or the rest of the same conversation.
-- If the environment variable `AGENTIC_PR_FILE` is set, write `none` to the file it names as soon as
-  you know the PRD is local: `run-agent.sh` then posts no trace on the pull request of the user's
-  branch.
 - The file has no history: when you remove an item that has a Linear identifier, record it in
   `## Assumptions` so that it can be reported as an orphan.
 
@@ -86,4 +81,4 @@ the user's checkout, with no branch, commit or pull request, and never force-add
 ## Report
 
 The pull request link (or the path of a local PRD), the Linear project link, the issues created per
-milestone, the orphans, the main assumptions, and the next step: `/spec <story>` then `/implement-story <story>`.
+milestone, the orphans, the main assumptions, and the next step: `/spec <story>`, then moving the story to `Todo` starts the factory.

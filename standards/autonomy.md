@@ -20,7 +20,7 @@ Record every such decision as an assumption (below). An assumption is never a re
 ## Assumptions
 
 Each assumption goes in the `## Assumptions` section of the ticket (written by `/spec`) and of the
-pull request (written by `/implement`), as one table row:
+pull request (written by the factory), as one table row:
 
 | Ambiguity | Choice | Why it is idiomatic (file or rule) | How to reverse it |
 | --------- | ------ | ---------------------------------- | ----------------- |
@@ -43,19 +43,15 @@ An agent stops only in these cases. Anything not on this list is decided by an a
      change that loses data);
    - rewriting published history (`git push --force`, rebasing a pushed branch);
    - merging into the default branch, or deploying to production;
-   - with the CI review, merging a branch that changes the repository's workflows (`delivery.md`
-     § CI review);
    - deleting a resource (repository, branch with unmerged work, cloud resource, tracker issue);
    - spending money or sending a message outside the team (email, customer, public post).
 3. **Missing or contradictory input:** the ticket does not exist, or two sources of truth disagree
    and no convention breaks the tie.
 4. **Locked artifact that looks wrong:** a locked acceptance test or a reference case appears
    incorrect. The agent never edits the test that judges its own work (`delivery.md` § Locked
-   tests). Found during `/review`, it does not cut the review short: the review finishes and reports
-   it as blocking, then the skill that called it blocks.
+   tests). A reviewer reports it as blocking.
 5. **Broken environment:** a tool or service is still unavailable after the retries a skill allows, or a
    check or a blocking review finding is still there after the fix attempts it allows.
-6. **Budget exhausted:** the run reached a limit of `budgets.md`.
 
 A project may add cases to this list in its `AGENTS.md` (section `Extra blocking cases`), never
 remove one.

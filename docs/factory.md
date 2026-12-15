@@ -127,8 +127,8 @@ the workflow `Factory ticket`.
 
 ## Claude only
 
-Decided: the factory runs Claude through `claude-code-action`, which does not run Codex. Codex support, the adapters
-and their build are removed after the pilot.
+The factory runs Claude through `claude-code-action`. The Claude Code plugin of these standards gives the developer
+`/spec`, the planning skills (`/discovery`, `/plan-prd`) and `/coderabbit`; the factory reads its reviewer roles.
 
 ## Build order
 
@@ -137,9 +137,6 @@ and their build are removed after the pilot.
 3. `ticket`, started by hand.
 4. `factory` on one story, 3 tickets in parallel; then several stories, then milestones.
 5. Linear webhook, through a small relay, if the delay of the schedule is a problem.
-
-The factory replaces `implement-story`, the delivery steps of `implement`, and the delivery scripts; `/implement` then
-stops at the pull request. `autonomy.md`, `delivery.md` and `/spec` change with the step that needs it.
 
 ## To test in the pilot
 

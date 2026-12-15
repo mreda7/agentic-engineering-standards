@@ -3,7 +3,6 @@
 
 Sources (edited by hand):   skills/, roles/, standards/, scripts/, VERSION
 Output (never edited):      adapters/claude/agentic/   Claude Code plugin
-                            adapters/codex/            files installed into a project for Codex
 
 Usage:
     build_adapters.py            regenerate adapters/
@@ -20,14 +19,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PLUGIN = "agentic"
 TOKEN_RE = re.compile(r"\{\{([A-Z_]+)(?::([a-z0-9-]+))?\}\}")
-ROLE_TOOLS = {"read-only", "read-only+browser"}
+ROLE_TOOLS = {"read-only"}
 ROLE_MODELS = {"strong": "opus", "standard": "sonnet"}
 # Scripts shipped with the adapters (build and check tooling stays in this repository).
-SHIPPED_SCRIPTS = [
-    "ci.sh", "ci-review.sh", "review-inputs.sh", "deliver.sh", "coderabbit.sh",
-    "lock.sh", "quiet.sh", "guard.sh", "trace.sh", "run-agent.sh", "gh-app-token.sh",
-]
-PLAYWRIGHT_MCP = "@playwright/mcp@0.0.86"
+SHIPPED_SCRIPTS = ["coderabbit.sh", "guard.sh"]
 
 
 class BuildError(Exception):
@@ -117,7 +112,7 @@ def build_claude(out: Path, skills, roles, version):
     manifest = {
         "name": PLUGIN,
         "version": version,
-        "description": "Agentic engineering standards: autonomous spec, implement, review, CI and CodeRabbit loops, with guardrails, budgets and traces.",
+        "description": "Agentic engineering standards: specification and planning skills, reviewers and guardrails for the software factory.",
         "author": {"name": "mreda7"},
         "repository": "https://github.com/mreda7/agentic-engineering-standards",
         "license": "UNLICENSED",
@@ -131,12 +126,7 @@ def build_claude(out: Path, skills, roles, version):
     (plugin / "agents").mkdir()
     for name, meta, body in roles:
         agent_meta = {"name": name, "description": meta["description"]}
-        if meta["tools"] == "read-only":
-            agent_meta["tools"] = "Read, Grep, Glob"
-        else:
-            # Plugin subagents cannot declare MCP servers: the plugin's .mcp.json provides the
-            # browser, and write tools are denied instead of allow-listing MCP tool names.
-            agent_meta["disallowedTools"] = "Write, Edit, MultiEdit, NotebookEdit, Bash"
+        agent_meta["tools"] = "Read, Grep, Glob"
         agent_meta["model"] = ROLE_MODELS[meta["model"]]
         (plugin / "agents" / f"{name}.md").write_text(
             frontmatter(agent_meta) + render(body, tokens, f"roles/{name}")
@@ -159,90 +149,17 @@ def build_claude(out: Path, skills, roles, version):
     mcp = {
         "mcpServers": {
             "linear": {"type": "http", "url": "https://mcp.linear.app/mcp"},
-            "playwright": {
-                "type": "stdio",
-                "command": "npx",
-                "args": ["-y", PLAYWRIGHT_MCP, "--headless", "--isolated"],
-            },
         }
     }
     (plugin / ".mcp.json").write_text(json.dumps(mcp, indent=2) + "\n")
     (plugin / "README.md").write_text(
         "# agentic\n\nClaude Code plugin generated from "
         "[agentic-engineering-standards](https://github.com/mreda7/agentic-engineering-standards): "
-        "skills `spec`, `implement`, `implement-story`, `review`, `ci`, `ci-review`, `coderabbit`, `discovery` and `plan-prd`, "
-        "read-only reviewer subagents, a guard hook that blocks force pushes, merges into the default "
-        "branch and secret reads, and the scripts for budgets and run traces. Do not edit this folder: "
+        "skills `spec`, `coderabbit`, `discovery` and `plan-prd`, read-only reviewer subagents, and a guard hook "
+        "that blocks force pushes, merges into the default branch and secret reads. Do not edit this folder: "
         "change the sources in the repository and regenerate it. Setup and usage: the repository's README.\n"
     )
     copy_shared(plugin, version)
-
-
-def toml_string(value: str) -> str:
-    return json.dumps(value)  # a JSON string is a valid TOML basic string
-
-
-def build_codex(out: Path, skills, roles, version):
-    base = out / "codex"
-    agents_dir = base / ".agents"
-    for name, meta, body in skills:
-        tokens = {
-            "STANDARDS_DIR": ".agents/standards",
-            "SCRIPTS_DIR": ".agents/scripts",
-            "SKILL_DIR": f".agents/skills/{name}",
-            "AGENT": "codex",
-            "INVOKE": lambda s: f"`${s}`",
-        }
-        target = agents_dir / "skills" / name
-        target.mkdir(parents=True)
-        # Codex documents only name and description in SKILL.md frontmatter.
-        codex_meta = {"name": meta["name"], "description": meta["description"]}
-        (target / "SKILL.md").write_text(frontmatter(codex_meta) + render(body, tokens, f"skills/{name}"))
-        write_references(name, target, tokens["INVOKE"])
-    copy_shared(agents_dir, version)
-    (agents_dir / "VERSION").write_text(version + "\n")
-    role_tokens = {
-        "STANDARDS_DIR": ".agents/standards",
-        "SCRIPTS_DIR": ".agents/scripts",
-        "SKILL_DIR": ".agents/skills",
-        "AGENT": "codex",
-        "INVOKE": lambda s: f"`${s}`",
-    }
-    (base / ".codex" / "agents").mkdir(parents=True)
-    for name, meta, body in roles:
-        instructions = render(body, role_tokens, f"roles/{name}").strip()
-        if meta["tools"] != "read-only":
-            instructions += "\n\nUse the browser MCP server if the session provides one; never edit files."
-        toml = (
-            f"name = {toml_string(name)}\n"
-            f"description = {toml_string(meta['description'])}\n"
-            f"developer_instructions = {toml_string(instructions)}\n"
-        )
-        (base / ".codex" / "agents" / f"{name}.toml").write_text(toml)
-    hooks = {
-        "hooks": {
-            "PreToolUse": [
-                {"hooks": [{"type": "command", "command": ".agents/scripts/guard.sh"}]}
-            ]
-        }
-    }
-    (base / ".codex" / "hooks.json").write_text(json.dumps(hooks, indent=2) + "\n")
-    (base / ".codex" / "rules").mkdir()
-    forbidden = [
-        (["git", "push", "--force"], "Force push rewrites published history."),
-        (["git", "push", "-f"], "Force push rewrites published history."),
-        (["git", "push", "--force-with-lease"], "Force push rewrites published history."),
-        (["git", "push", "--mirror"], "Mirror push can delete remote branches."),
-        (["git", "filter-branch"], "Rewriting history is forbidden."),
-        (["gh", "repo", "delete"], "Deleting a repository is a human action."),
-    ]
-    rules = "# Generated from scripts/build_adapters.py (standards/guardrails.md).\n"
-    for pattern, why in forbidden:
-        rules += (
-            f"prefix_rule(pattern = {json.dumps(pattern)}, decision = \"forbidden\", "
-            f"justification = {json.dumps(why)})\n"
-        )
-    (base / ".codex" / "rules" / "agentic.rules").write_text(rules)
 
 
 def build(out: Path):
@@ -251,7 +168,6 @@ def build(out: Path):
         shutil.rmtree(out)
     out.mkdir(parents=True)
     build_claude(out, skills, roles, version)
-    build_codex(out, skills, roles, version)
     leftovers = [str(p) for p in out.rglob("*.md") if TOKEN_RE.search(p.read_text())]
     if leftovers:
         raise BuildError(f"unresolved tokens in {leftovers}")

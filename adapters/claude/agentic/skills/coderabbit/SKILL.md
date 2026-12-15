@@ -1,6 +1,6 @@
 ---
 name: coderabbit
-description: CodeRabbit review loop on a pull request to the default branch - triages each comment, fixes or disputes it with evidence, replies in the thread, pushes one commit per round and waits for the next review, until the reviewed head has no Critical or Major thread left (5 rounds at most). Decides alone, never asks, never merges.
+description: CodeRabbit review loop on the final pull request of a story - triages each comment, fixes or disputes it with evidence, replies in the thread, pushes one commit per round and waits for the next review, until the reviewed head has no Critical or Major thread left (2 rounds of fixes at most). Decides alone, never asks, never merges.
 argument-hint: "[pr-number]"
 ---
 
@@ -75,8 +75,8 @@ Only if a Critical, Major or blocking-rule finding needs a fix.
 1. Apply all the fixes of the round, then re-read your diff: each change maps to a comment.
 2. Run typecheck, lint and unit tests, plus the end-to-end tests if application code changed. All green.
 3. **One commit, one push per round:** `fix(<scope>): address CodeRabbit review (round <n>)`, one line per
-   finding, `Refs <ID>`. A CI fix that `/agentic:ci` already diagnosed may go in the same push, as its own
-   commit (its "One writer" section).
+   finding, `Refs <ID>`. The story branch is protected: push to a new branch, open a pull request to it, and wait
+   for its merge before the next round.
 
 ## Step 5: Reply
 
@@ -96,19 +96,19 @@ run `coderabbit.sh wait-replies <pr> 15` in the background, resolve and report t
 
 ## Step 6: End
 
-**5 rounds at most**; a round counts only if CodeRabbit reviewed the head. If the 5th pushed, wait for the
+**2 rounds of fixes at most**; a round counts only if CodeRabbit reviewed the head. If the 2nd pushed, wait for the
 review of the new head, reply and resolve, without pushing again. Check `state` a last time: the head must
 still be the collected head. The outcome is one of:
 
 - **Success:** `clean_on_head` is true, or only false because of fixed findings of older commits
   (`findings-without-thread.md`); every comment is triaged, no blocking-rule violation is open.
 - **Finished with deferred threads:** the head was reviewed and no blocking-rule violation remains, but a
-  Critical or Major is disputed, settled or tracked, or the rounds are spent.
+  Critical or Major is disputed, settled or tracked, or the rounds are spent. Add each one to the decisions of
+  the description: problem, choice, risk.
 - **Not ready:** a confirmed blocking-rule violation remains, or CodeRabbit never reviewed the head.
 - The pull request was merged or closed.
 
-Report. First line, unless you block: `CodeRabbit: <success|deferred|not ready> on <head sha>`, which
-`deliver.sh` reads. Then: rounds and duration, commits (sha and summary), comments fixed, disputed, settled and
+Report. First line, unless you block: `CodeRabbit: <success|deferred|not ready> on <head sha>`. Then: rounds and duration, commits (sha and summary), comments fixed, disputed, settled and
 tracked, the link of each Critical or Major thread open or resolved without a fix with one line of
 justification, and the valid Minors left. Check that the description contains no "Summary by CodeRabbit"
 block. Remind that the merge (squash) is the human's.

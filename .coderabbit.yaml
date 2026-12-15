@@ -47,11 +47,11 @@ reviews:
         - Bash scripts must run on Bash 3.2 (macOS default): no mapfile/readarray, no ${x,,} or
           ${x^^}, no associative arrays, no `declare -n`, no `|&`.
         - A new or changed rule in guard.sh has a matching case in its --self-test.
-        - Scripts never print secrets or tokens (gh-app-token.sh output goes to stdout only).
+        - Scripts never print secrets or tokens (factory.py never puts a token in a command line).
     - path: '{skills,roles}/**'
       instructions: |
-        - Agent-neutral sources: use {{STANDARDS_DIR}}, {{SCRIPTS_DIR}}, {{SKILL_DIR}}, {{AGENT}}
-          and {{INVOKE:skill}}; never hard-code "/agentic:", "$skill", ".claude/" or ".codex/".
+        - Sources with tokens: use {{STANDARDS_DIR}}, {{SCRIPTS_DIR}}, {{SKILL_DIR}}, {{AGENT}}
+          and {{INVOKE:skill}}; never hard-code "/agentic:" or the plugin path.
         - Agents never ask a human or stop outside standards/autonomy.md; ambiguity is decided
           and recorded in the Assumptions section.
         - No skill merges into the default branch.

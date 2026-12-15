@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Pre-tool guard shared by every agent (standards/guardrails.md).
-# Claude Code runs it as a PreToolUse hook (plugin hooks/hooks.json); the Codex adapter installs
-# it in .codex/hooks.json. It reads the hook's JSON on stdin and refuses forbidden actions:
+# Pre-tool guard of the Claude Code plugin (standards/guardrails.md).
+# Claude Code runs it as a PreToolUse hook (plugin hooks/hooks.json). It reads the hook's JSON on stdin and refuses forbidden actions:
 # exit 2 with the reason on stderr blocks the tool call; exit 0 lets the normal permission flow
 # decide. It stops mistakes; it is not a security boundary (branch protection is).
 #

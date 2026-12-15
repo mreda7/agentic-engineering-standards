@@ -1,7 +1,6 @@
 # agentic-engineering-standards
 
-Shared standards, skills and reviewer agents for autonomous coding agents, generated into each
-agent's format. Overview and layout: `README.md`.
+Shared standards, skills, reviewer agents and the software factory (`docs/factory.md`), for Claude. Overview and layout: `README.md`.
 
 ## Commands
 
@@ -18,8 +17,7 @@ format-check: python3 scripts/build_adapters.py --check
 
 - `adapters/` is generated: never edit it. Change the sources, run `scripts/build_adapters.py`,
   commit both. (blocking)
-- Skills and roles stay agent-neutral: no agent-specific path, tool name or variable in
-  `skills/` or `roles/`; use the tokens `{{STANDARDS_DIR}}`, `{{SCRIPTS_DIR}}`, `{{SKILL_DIR}}`,
+- Skills and roles use no plugin path: use the tokens `{{STANDARDS_DIR}}`, `{{SCRIPTS_DIR}}`, `{{SKILL_DIR}}`,
   `{{AGENT}}` and `{{INVOKE:<skill>}}`, resolved by `scripts/build_adapters.py`. (blocking)
 - A rule lives in one place: skills point to `standards/` instead of copying it.
 - Nothing project-specific: no project name, stack, command or domain rule. Projects supply them
