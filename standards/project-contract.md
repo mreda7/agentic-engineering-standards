@@ -54,7 +54,7 @@ Machine-readable settings, read by `scripts/factory.py` and the skills:
   and `screens` (globs of the files that wake the UI and UX reviewers).
 - `reviewChecklists`: optional directory of project checklists (`review-*.md`), added to the
   standard ones (`review/`). Each checklist states in its first paragraph which files trigger it; for the
-  factory, also as globs in its front matter: `paths: ["src/billing/*"]`.
+  factory, also as globs in its front matter, a JSON array on one line: `paths: ["src/billing/*"]`.
 - `migrations`: used by the CI template to require human approval of destructive migrations
   (`guardrails.md`).
 

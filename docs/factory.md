@@ -92,8 +92,8 @@ comment of the pull request.
 concerned, through `fix`. The final pull request lists what to redo in a new ticket.
 
 A session that does not finish pushes its commits; one hour later, a new one continues from the branch. After two
-failed sessions, the ticket stops. A conflict with the story branch stops it too. To start a ticket again by hand: run
-the workflow `Factory ticket`.
+failed sessions, the ticket stops. A conflict with the story branch stops it too: resolve it on the branch of its pull
+request, or close that pull request. To start a ticket again by hand: run the workflow `Factory ticket`.
 
 ## Final pull request
 
@@ -111,8 +111,8 @@ the workflow `Factory ticket`.
    [the templates](../templates/github/workflows/), and add the variables and secrets that `factory-review.yml` lists.
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
 4. Make the end-to-end tests upload their screenshots as the artifact `screenshots`.
-5. Allow auto-merge. Protect the story branches, with the check `review` required: without it, `ticket` opens its pull
-   requests but does not merge them. Require `decisions` on the default branch.
+5. Allow auto-merge and squash merging. Protect the story branches with a ruleset that requires the check `review`:
+   without it, `ticket` opens its pull requests but does not merge them. Require `decisions` on the default branch.
 6. In Linear, add the status `Spec Review`, set `tracker.statuses.specReview` in `agentic.config.json`, and connect the
    GitHub integration.
 
