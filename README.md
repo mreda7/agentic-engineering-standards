@@ -53,20 +53,19 @@ installs the plugin once: `claude plugin install agentic@agentic-engineering-sta
 | `docs/factory.md`     | Design of the factory                                                 | yes            |
 | `.github/workflows/`  | Reusable workflows of the factory (`factory*.yml`), and the checks of this repository | yes |
 | `standards/`          | Rules: autonomy, planning, delivery, guardrails, review checklists    | yes            |
-| `skills/`             | Skills, with `{{TOKENS}}` for paths; rare cases in `references/`      | yes            |
-| `roles/`              | Reviewers                                                             | yes            |
-| `scripts/`            | `factory.py` (decisions of the factory), guard, CodeRabbit plumbing, build and install tools | yes |
+| `skills/`             | Skills; rare cases in `references/`                                   | yes            |
+| `agents/`             | Reviewers                                                             | yes            |
+| `scripts/`            | `factory.py` (decisions of the factory), guard, CodeRabbit plumbing, install tool | yes |
 | `templates/`          | Files `init-project.sh` places in a project                           | yes            |
-| `adapters/`           | Generated Claude Code plugin, also read by the factory                | **no**         |
+| `.claude-plugin/`, `hooks/`, `.mcp.json` | The repository is the Claude Code plugin `agentic`: manifest, guard hook, Linear server | yes |
 
 ## Change the standards
 
-1. Edit `docs/`, `standards/`, `skills/`, `roles/`, `scripts/`, `templates/` or the workflows.
-   A `SKILL.md` has 1300 words at most, so that a human can review it (`scripts/check.sh` enforces it).
-2. `scripts/build_adapters.py` to regenerate `adapters/`, then `scripts/check.sh`.
-3. Pull request with both the sources and the regenerated adapters; CI fails if they differ.
-4. After merge: bump `VERSION`, add a `CHANGELOG.md` entry, tag `vX.Y.Z`. Projects move to the new tag when they
-   choose: the `ref` in `.claude/settings.json` and the `uses` of their factory workflows.
+1. Edit the files in place: each one exists once. A `SKILL.md` has 1300 words at most, so that a human can review
+   it (`scripts/check.sh` enforces it).
+2. `scripts/check.sh`, then a pull request.
+3. After merge: bump `version` in `.claude-plugin/plugin.json`, add a `CHANGELOG.md` entry, tag `vX.Y.Z`. The project
+   moves to the new tag: the `ref` in `.claude/settings.json` and the `uses` of its factory workflows.
 
 ## Verified and unverified
 
@@ -79,4 +78,7 @@ real session of `factory-ticket.yml`, and a fix that runs the checks of the proj
 
 Skills, checked on 2026-12-14: the limit of 500 lines for a `SKILL.md`, and supporting files one level deep in
 `references/` (Agent Skills specification). Path variables are documented as replaced in `SKILL.md` only, hence no
-path token in `references/`. Checked on 2026-12-12: the Claude Code plugin, marketplace, settings and hook formats.
+path variable in `references/`. Checked on 2026-12-12: the Claude Code plugin, marketplace, settings and hook formats.
+Checked on 2026-12-15 (Claude Code docs, plugin marketplaces and plugins reference): a plugin can be the marketplace
+root, with its components at the plugin root; `${CLAUDE_PLUGIN_ROOT}` is replaced in skill and agent content; an
+installed plugin is a copy of its folder, here the whole repository.

@@ -29,7 +29,7 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PLUGIN = ROOT / "adapters/claude/agentic"
+PLUGIN = ROOT  # the repository is the Claude Code plugin
 LIMITS = {"ci": 3, "review": 2, "remove": 1}
 STOPPED = "factory:stopped"
 BOT = "github-actions[bot]"

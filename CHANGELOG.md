@@ -9,6 +9,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   scripts `run-agent.sh`, `trace.sh`, `deliver.sh`, `ci.sh`, `ci-review.sh`, `lock.sh`, `quiet.sh`, `gh-app-token.sh`
   and `install-codex.sh`, the workflow `agentic-review.yml`, the standards `budgets.md`, `traceability.md` and
   `identity.md`, and the Playwright MCP server of the plugin. `init-project.sh` places the factory workflows.
+- **Breaking:** the repository is the Claude Code plugin (marketplace source `./`). No generated copy: `adapters/`,
+  `scripts/build_adapters.py`, the path tokens and `VERSION` are removed; `roles/` becomes `agents/`; the version is
+  in `.claude-plugin/plugin.json`.
+- `coderabbit.sh`: reads the findings of the review layout `actionable-findings-layout:v1`.
 - Skill `coderabbit`: for the final pull request of a story, 2 rounds of fixes, pushed through a pull request to the
   story branch.
 - Software factory, in construction (`docs/factory.md`): reusable workflows `factory-review.yml` and

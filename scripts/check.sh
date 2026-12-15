@@ -26,9 +26,6 @@ scripts/review-inputs.sh --self-test
 echo "== JSON files"
 find . -name '*.json' -not -path './.git/*' -print0 | xargs -0 -n1 jq empty
 
-echo "== adapters match the sources"
-python3 scripts/build_adapters.py --check
-
 echo "== size of the skills"
 # In words, not lines: lines can be made longer. Above the limit, cut a rule, or move a mechanical step to
 # a script or a rare case to references/. Raise a limit only with the reason in the pull request.
@@ -51,7 +48,7 @@ import re, sys
 from pathlib import Path
 bad = []
 for md in Path(".").rglob("*.md"):
-    if ".git" in md.parts or "adapters" in md.parts or "templates" in md.parts:
+    if ".git" in md.parts or "templates" in md.parts:
         continue
     for target in re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", md.read_text()):
         if "://" in target or target.startswith("mailto:"):

@@ -5,7 +5,7 @@
 # Usage: review-inputs.sh <dir> <base-ref> [--since <commit>] [--repo <dir>] [--rule <file>]... [--exclude <glob>]...
 #   --since  commit already reviewed: also writes the diff since then
 #   --rule   rule file to add to the AGENTS.md, CLAUDE.md and review-*.md files (a design system file)
-#   --exclude generated files to leave out of the diffs, for example 'adapters/**'
+#   --exclude generated files to leave out of the diffs, for example 'dist/**'
 #
 # Writes to <dir>, emptied of an earlier run's files first:
 #   diff.patch       diff of the branch, without lockfiles

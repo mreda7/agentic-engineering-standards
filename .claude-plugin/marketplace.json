@@ -5,7 +5,7 @@
   "plugins": [
     {
       "name": "agentic",
-      "source": "./adapters/claude/agentic",
+      "source": "./",
       "description": "Autonomous spec, implement, review, CI and CodeRabbit loops with guardrails, budgets and traces."
     }
   ]

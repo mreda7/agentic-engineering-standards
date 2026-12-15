@@ -12,9 +12,9 @@ URL; empty = the pull request of the current branch).
 You decide each finding; the human reads your decisions in the pull request.
 
 Read first: the project's `AGENTS.md` (root and touched directories), `.coderabbit.yaml`
-(`path_instructions`), `{{STANDARDS_DIR}}/delivery.md`, the checklists that apply to the changed files
-(`{{STANDARDS_DIR}}/review/` and the project's `reviewChecklists`), the pull request and its Linear issue:
-its criteria bound the scope. GitHub plumbing goes through `{{SCRIPTS_DIR}}/coderabbit.sh`.
+(`path_instructions`), `${CLAUDE_PLUGIN_ROOT}/standards/delivery.md`, the checklists that apply to the changed files
+(`${CLAUDE_PLUGIN_ROOT}/standards/review/` and the project's `reviewChecklists`), the pull request and its Linear issue:
+its criteria bound the scope. GitHub plumbing goes through `${CLAUDE_PLUGIN_ROOT}/scripts/coderabbit.sh`.
 
 ## Rules
 
@@ -42,7 +42,7 @@ Run `coderabbit.sh wait <pr> 30` in the background.
    otherwise back to Step 1.
 2. `coderabbit.sh threads <pr>`: the open threads. If `replies_truncated`, read the rest at its `url`.
 3. `coderabbit.sh review <pr>`: the findings without a thread. Read all of it, every round: Major findings can
-   be only there. If there are any, read `{{SKILL_DIR}}/references/findings-without-thread.md`.
+   be only there. If there are any, read `${CLAUDE_SKILL_DIR}/references/findings-without-thread.md`.
 
 Severity `unknown` means that the script could not read it: read it on GitHub, treat it as blocking until
 then, and report the new format. Triage everything, even if `clean_on_head` is already true.
