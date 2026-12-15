@@ -8,7 +8,7 @@ PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "confli
 
 def ticket(identifier, **more):
     return {"id": identifier, "title": "t", "state": "Todo", "type": "unstarted", "labels": [], "blockers": [],
-            "area": [identifier], "pr": None, "active": False, "failures": [], "status": "", "reason": "", **more}
+            "area": [identifier], "pr": None, "active": False, "failures": 0, "status": "", "reason": "", **more}
 
 
 def relations(blockers):
@@ -44,15 +44,15 @@ def cases(check):
         ("canceled", ticket("A", type="canceled"), "ignored"), ("session", ticket("A", active=True), "running"),
         ("blocked", ticket("A", blockers=["D", "B"]), "blocked"),
         ("blocker done", ticket("A", blockers=["D"]), "ready"),
-        ("just failed", ticket("A", failures=[9000]), "waiting"), ("failed once", ticket("A", failures=[1]), "ready"),
-        ("failed twice", ticket("A", failures=[1, 2]), "stopped"), ("open", ticket("A", pr=PULL), "running"),
+        ("failed once", ticket("A", failures=1), "ready"), ("failed twice", ticket("A", failures=2), "stopped"),
+        ("open", ticket("A", pr=PULL), "running"),
         ("red", ticket("A", pr={**PULL, "stopped": True}), "stopped"),
         ("conflict", ticket("A", pr={**PULL, "conflict": True}), "stopped"),
         ("closed", ticket("A", pr={**PULL, "closed": True}), "stopped"),
         ("done in Linear, pull request open", ticket("A", state="Done", type="completed", pr=PULL), "running"),
         ("canceled, pull request open", ticket("A", type="canceled", pr=PULL), "running"),
         ("canceled, pull request closed", ticket("A", type="canceled", pr={**PULL, "closed": True}), "ignored")):
-        check(name, classify(t, {"D"}, NAMES, 10000)[0], expected)
+        check(name, classify(t, {"D"}, NAMES)[0], expected)
 
     def done(**more):
         return delivered(ticket("A", type="completed", **more))

@@ -93,7 +93,8 @@ comment of the pull request.
 **The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
 concerned, through `fix`. The final pull request lists what to redo in a new ticket.
 
-A session that does not finish pushes its commits; one hour later, a new one continues from the branch. After two
+A session that does not finish pushes its commits; its failure starts `factory`, and a new session continues from
+the branch. After two
 failed sessions, the ticket stops. A conflict with the story branch stops it too: resolve it on the branch of its pull
 request, or close that pull request. To start a ticket again by hand: run the workflow `Factory ticket`.
 

@@ -18,7 +18,8 @@ on:
   pull_request_review:
     types: [submitted]
   # A change of status in Linear, through the relay linear-to-factory, or by hand.
-  # Safety net, every hour: a session to try again, a missed event, a project without the relay.
+  # Safety net, every hour: a missed event, a project without the relay, and CodeRabbit when its check passes
+  # without a review (rate limit).
   schedule:
     - cron: '7 * * * *'
 
