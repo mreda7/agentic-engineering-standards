@@ -510,11 +510,12 @@ def conclude(folder):
             api(f"issues/{ctx.number}/labels/{STOPPED}", "DELETE")
     body = render(ctx.state, f"{summary} Commit {ctx.head[:7]}." if summary.endswith(".") else f"{summary}. Commit {ctx.head[:7]}.",
                   suggestions, unverified)
+    # The status first: once the comment holds this head, a retry of the run does nothing.
+    status(verdict, summary)
     if ctx.comment:
         api(f"issues/comments/{ctx.comment}", "PATCH", body=body)
     else:
         api(f"issues/{ctx.number}/comments", "POST", body=body)
-    status(verdict, summary)
     output(fix=fix)
 
 
