@@ -230,11 +230,10 @@ def step_of(name):
     return None
 
 
-def progress(jobs, plan=()):
+def progress(jobs):
     """The table of the tickets of a run, one row per ticket, one link per step to the log of its job. The jobs of a
-    step (a session and its pull request, a fix and its push) show as one, with the worst result. `plan`: the waves of
-    the run, lists of {id, job}; a ticket planned that has not started yet shows as waiting."""
-    rows, columns = {f"{t['job']} (wave {n + 1})": {} for n, wave in enumerate(plan) for t in wave}, []
+    step (a session and its pull request, a fix and its push) show as one, with the worst result."""
+    rows, columns = {}, []
     for job in jobs:
         step, mark = step_of(job["name"]), icon(job)
         if not step or not mark:
@@ -251,14 +250,9 @@ def progress(jobs, plan=()):
     def order(column):
         return (0, 0) if column == "Implementation" else (2, 0) if column == "Merge" else (1, int(column.split()[1]))
 
-    columns = sorted(columns, key=order) or ["Implementation"]
-
-    def cells(steps):
-        if not steps:
-            return ["waiting"] + [""] * (len(columns) - 1)
-        return [" ".join(f"[{m} {lb}]({u})" for lb, (m, u) in steps.get(c, {}).items()) for c in columns]
-
-    lines = [f"| {cell(t)} | " + " | ".join(cells(steps)) + " |" for t, steps in rows.items()]
+    columns.sort(key=order)
+    lines = [f"| {cell(t)} | " + " | ".join(" ".join(f"[{m} {lb}]({u})" for lb, (m, u) in steps.get(c, {}).items())
+                                         for c in columns) + " |" for t, steps in rows.items()]
     legend = "✅ passed · ❌ failed · ⛔ canceled · ⏳ running."
     return (f"### Tickets of this run\n\n{legend} Each link opens the log of its job.\n\n"
             + table(["Ticket", *columns], lines))

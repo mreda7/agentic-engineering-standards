@@ -4,7 +4,6 @@
 Called by the workflows .github/workflows/factory*.yml, from the checkout of the project:
   factory.py start                            the launcher: start the pipeline of each story with work to do
   factory.py story-plan <story>               the waves of tickets of a pipeline; prints GitHub outputs
-  factory.py story-progress <story> <plan>   the live progress of a pipeline, in a comment of the story in Linear
   factory.py story-final <story> <planned>    open or refresh the final pull request, with auto-merge; wait for it
   factory.py ticket-inputs <ticket> <dir>     write the inputs and the prompt of one ticket; prints GitHub outputs
   factory.py ticket-pr <ticket> <result>      open the pull request of a ticket, with auto-merge
@@ -27,7 +26,7 @@ from pathlib import Path
 from factory.pipeline import merge_wait, pr_head
 from factory.review import conclude, fix_inputs, inputs, plan
 from factory.review_rules import message
-from factory.stories import start, story_final, story_plan, story_progress
+from factory.stories import start, story_final, story_plan
 from factory.tests import self_test
 from factory.tickets import ticket_inputs, ticket_pr
 
@@ -40,7 +39,6 @@ def fix_message(reason, path):
 COMMANDS = {
     "start": start,
     "story-plan": story_plan,
-    "story-progress": story_progress,
     "story-final": story_final,
     "ticket-inputs": ticket_inputs,
     "ticket-pr": ticket_pr,

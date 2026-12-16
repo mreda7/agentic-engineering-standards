@@ -149,8 +149,3 @@ def cases(check):
         "| B-2 · Login (wave 1) | [❌ session](u) | [✅ checks](u) | [✅ checks](u) | [⏳ merged](u) |"])
     check("progress, no ticket", progress([{"name": "Story B-1 / Planning the tickets", "status": "completed",
                                             "conclusion": "success", "html_url": "u"}]), "")
-    plan = [[{"id": "B-2", "job": "B-2 · Login"}], [{"id": "B-3", "job": "B-3 · Logout"}]]
-    check("progress, planned", progress([job("Round 1 / Running the checks")], plan).splitlines()[-2:], [
-        "| B-2 · Login (wave 1) | [✅ checks](u) |", "| B-3 · Logout (wave 2) | waiting |"])
-    check("progress, nothing started", progress([], plan).splitlines()[-1], "| B-3 · Logout (wave 2) | waiting |")
-

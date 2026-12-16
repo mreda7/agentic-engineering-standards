@@ -3,12 +3,11 @@ carries the story from its tickets to the merge of its final pull request."""
 import json
 import os
 import re
-import time
 
 from .config import settings
 from .github import api, as_app, auto_merge, label, output, ours, owner, pages, run
 from .pipeline import final_wait
-from .linear import STORIES, STORY, blockers_of, comment, linear, truncated
+from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .review_rules import STOPPED, decode
 from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id, job_title,
                           progress, run_of, slug, waves, work)
@@ -166,7 +165,6 @@ def story_plan(identifier):
     titles = {t["id"]: job_title(t) for t in story["tickets"]} if story else {}
     # Each ticket with the name of its job, for the graph of the run.
     output(**{f"wave{n + 1}": json.dumps([{"id": i, "job": titles[i]} for i in w]) for n, w in enumerate(planned)},
-           plan=json.dumps([[{"id": i, "job": titles[i]} for i in w] for w in planned if w]),
            planned=json.dumps([i for w in planned for i in w]),
            parallel=config.get("factory", {}).get("maxTickets", 3))
     summary(report_of(story) if story else f"### {identifier}\n\n{why} Nothing to do.")
@@ -192,29 +190,6 @@ def story_final(identifier, planned):
         summary(table)
     if kind == "ready" and not pr["merged_at"]:
         final_wait(pr["number"])
-
-
-FINAL_JOB = "Final pull request"  # .github/workflows/factory-story.yml
-
-
-def story_progress(identifier, plan):
-    """Beside the tickets of a pipeline: the table of its progress, in one comment of the story in Linear, written again
-    every 30 seconds until the job Final pull request ends. `plan`: the waves of the run (output `plan`)."""
-    if not os.environ.get("LINEAR_API_KEY"):
-        return print("No LINEAR_PROGRESS_KEY: no live progress in Linear.")
-    plan, deadline = json.loads(plan or "[]"), time.monotonic() + 350 * 60
-    url = f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GH_REPO']}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
-    known, last = None, ""
-    while True:
-        jobs = run_jobs()
-        done = any(j["name"].endswith(FINAL_JOB) and j["status"] == "completed" for j in jobs)
-        body = (f"**Software factory**: [this run]({url}) {'has ended' if done else 'is running'}.\n\n"
-                + progress(jobs, plan))
-        if body != last:
-            known, last = comment(identifier, url, body, known), body
-        if done or time.monotonic() > deadline:
-            return print(body)
-        time.sleep(30)
 
 
 def idle(story):

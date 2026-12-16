@@ -79,13 +79,10 @@ The jobs of a pipeline:
 | Round n | Running the checks, then Reviews (Code review, Security review…, Review verdict), then a fix if something is red: Fixing the red checks, Fixing the review findings or Removing the refused code |
 | Merging into the story branch | waits for the auto-merge of the pull request |
 | Final pull request | opens or refreshes it, the decisions in its description, turns on its auto-merge, and waits for its merge |
-| Live progress in Linear | beside the others: the table below, in a comment of the story, written again every 30 seconds |
 
 **Following a run.** In the graph, each ticket is one node, named by its identifier and its title; open it for its
-rounds. The table of the run has one row per ticket, in the order of the plan, and its steps round by round (✅ ❌ ⏳),
-each a link to the log of its job; a ticket of a later wave shows as waiting. It is live in a comment of the story in
-Linear (with the secret `LINEAR_PROGRESS_KEY`), and in the summary of the run once it ends: GitHub shows a summary
-only when its job ends.
+rounds. The summary of the run ends with a table: one row per ticket, its steps round by round (✅ ❌ ⏳), each a link
+to the log of its job. GitHub shows it once the run ends.
 
 **One run per story, nothing else.** The checks of the tickets run in the run of their story, and the launcher
 deletes its earlier runs that started nothing: the list of runs of the project shows the pipelines, the runs that
@@ -258,7 +255,6 @@ rulesets, Linear, relay): only the workflows change.
 - The checks of a ticket run in its round: `factory-ci` fails on a red check, the round fixes it, the run ends green;
   the UI and UX reviewers get the screenshots; no CI or Agentic PR checks run appears for a ticket pull request.
 - The launcher deletes its earlier runs that started nothing, and keeps those with the job Pipelines started.
-- The comment of the story in Linear changes while the run goes, and ends with the result of every ticket.
 - The table of the summary lists every ticket and its steps: the API names the job of a called workflow
   "caller / called", as `step_of` in `story_rules.py` expects, and `actions: read` lets the final job list them.
 - The jobs of a ticket in a later wave wait for the merge of the tickets it waits for.

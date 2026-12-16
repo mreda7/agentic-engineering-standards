@@ -89,16 +89,13 @@ run, 256 jobs per matrix, 20 concurrent jobs on GitHub Free; standard runners fr
 $0.006 a minute otherwise. Unverified until the pilot: the graph of a run, nested calls through `$/` at every level,
 and `max-parallel` from the output of a job.
 
-Names, checks and progress of a run, checked on 2026-12-16 (GitHub documentation: contexts, variables, workflow
-commands, reusing workflows, events, REST API workflow jobs and runs; Linear documentation: API keys, GraphQL
-schema): the name of a job may use `needs` and `matrix`; a step may use `job.check_run_id`; `GITHUB_RUN_ID` is set on
-the runner; the jobs of a run are listed 100 per page, those of its latest attempt by default; a job summary shows
+Names, checks and summary of a run, checked on 2026-12-16 (GitHub documentation: contexts, variables, workflow
+commands, reusing workflows, events, REST API workflow jobs and runs): the name of a job may use `needs` and
+`matrix`; a step may use `job.check_run_id`; `GITHUB_RUN_ID` is set on the runner; the jobs of a run are listed 100 per page, those of its latest attempt by default; a job summary shows
 only once its job ends; `./` and `$/` in `uses` name the repository of the file that writes them, so a reusable
 workflow of these standards cannot call the CI of a project; `branches-ignore` of `pull_request` filters on the base
-branch; deleting a run needs write access; a Linear API key can be limited to Write and to a team, and
-`commentCreate` takes an issue identifier. Unverified until the pilot: that the API names the job of a called workflow
-"caller / called", which the table needs; that the `check_run_url` of a job ends with its `check_run_id`; that
-`commentUpdate` works with a Write key.
+branch; deleting a run needs write access. Unverified until the pilot: that the API names the job of a called workflow
+"caller / called", which the table needs; that the `check_run_url` of a job ends with its `check_run_id`.
 
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge
