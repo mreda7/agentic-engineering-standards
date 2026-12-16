@@ -12,14 +12,14 @@ from .github import api, auto_merge, git, label, ours, output, owner, pages
 from .story_rules import final_of
 from .stories import load
 from .text import prompt
-from .update_rules import UPDATE, migration_renames
+from .update_rules import UPDATE, migration_renames, update_branch
 
 MESSAGE = "merge: bring {default} into the story"
 AUTHOR = ["-c", "user.name=factory", "-c", "user.email=factory@users.noreply.github.com"]
 
 
 def update_inputs(identifier, folder):
-    """Starts the update of a story branch: merges the default branch into it, on update/<story>-<head>. Prints
+    """Starts the update of a story branch: merges the default branch into it, on update/<head>. Prints
     GitHub outputs: `start` (the story head; empty: nothing to do), `branch`, `base`, `conflicts` (1 when the merge
     waits for an agent), `pr` (an update already open: its rounds go on)."""
     story, why, _, _, default = load(identifier)
@@ -27,9 +27,9 @@ def update_inputs(identifier, folder):
     if not story or not story["branch"] or final_of(story["tickets"]) != "ready":
         print(f"No update: {why or 'the story is not ready for its final pull request'}")
         return output(**nothing)
-    base, mine = story["branch"], f"{UPDATE}{story['id'].lower()}-"
+    base = story["branch"]
     found = [p for p in pages(f"pulls?state=open&per_page=100&base={base}")
-             if ours(p) and p["head"]["ref"].startswith(mine)]
+             if ours(p) and p["head"]["ref"].startswith(UPDATE)]
     if found:
         print(f"The update is already open: #{found[0]['number']}.")
         return output(**{**nothing, "pr": found[0]["number"]})
@@ -37,7 +37,7 @@ def update_inputs(identifier, folder):
         print(f"{base} already has every commit of {default}: no update.")
         return output(**nothing)
     start = git("rev-parse", f"origin/{base}").strip()
-    branch = mine + start[:7]  # one branch per head of the story branch: an update is never pushed over another
+    branch = update_branch(start)
     git("checkout", "--quiet", "-B", branch, start)
     merged = subprocess.run(["git", *AUTHOR, "merge", "--quiet", "--no-ff", "-m", MESSAGE.format(default=default),
                              f"origin/{default}"], capture_output=True, text=True).returncode == 0
@@ -85,7 +85,8 @@ def update_pr(identifier):
     squashed, the default branch would not be an ancestor of the story branch."""
     branch, base = os.environ["BRANCH"], os.environ["BASE"]
     found = api(f"pulls?state=open&head={owner()}:{branch}&base={base}")
-    title = f"merge: bring the default branch into the story ({identifier.upper()})"
+    # No identifier in the title, nor in the branch: Linear would move the story to Done at the merge.
+    title = "merge: bring the default branch into the story"
     body = ("The default branch moved since this story started: its changes come in here, so that the checks run on "
             "both. No review by agents: the code of the default branch is already reviewed, and the checks judge the "
             "merge. Conflicts, if any, were resolved by an agent; migrations of the story, if any, got a later "
