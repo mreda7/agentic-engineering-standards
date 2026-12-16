@@ -169,10 +169,12 @@ branch stops it too: resolve it on the branch of its pull request, then start th
    ([template](../templates/github/actions/factory-ci/action.yml)), which uploads the screenshots of the end-to-end
    tests under the artifact named in its input `screenshots`. Make the CI workflow call it, and add
    `branches-ignore: ['story/**']` to its `pull_request` trigger.
-5. Allow auto-merge and squash merging. Protect the story branches with a ruleset that requires the check `review`:
-   without it, the pipeline opens the pull requests of the tickets but does not merge them. Require the CI on the default branch, without
-   it the final pull request does not merge, but not an up-to-date branch: the story branch refuses direct pushes, and the CI of a pull request already runs on
-   its merge with the default branch.
+5. Allow auto-merge and squash merging, and turn on "Automatically delete head branches" (Settings > General > Pull
+   Requests): each ticket branch, then the story branch, goes once merged. Protect the story branches with a ruleset
+   that requires the check `review` and no other: without it, the pipeline opens the pull requests of the tickets but
+   does not merge them, and the CI, which ignores them, would never post another. Require the CI on the default
+   branch, without it the final pull request does not merge, but not an up-to-date branch: the story branch refuses
+   direct pushes, and the CI of a pull request already runs on its merge with the default branch.
 6. In Linear, add the status `Spec Review`, set `tracker.statuses.specReview` in `agentic.config.json`, and connect the
    GitHub integration.
 7. Add the Linear relay (below), so that a story moved to `Todo` starts at once instead of within the hour.
