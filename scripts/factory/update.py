@@ -39,11 +39,11 @@ def update_inputs(identifier, folder):
     start = git("rev-parse", f"origin/{base}").strip()
     branch = update_branch(start)
     git("checkout", "--quiet", "-B", branch, start)
-    merged = subprocess.run(["git", *AUTHOR, "merge", "--quiet", "--no-ff", "-m", MESSAGE.format(default=default),
-                             f"origin/{default}"], capture_output=True, text=True).returncode == 0
-    conflicts = [] if merged else git("diff", "--name-only", "--diff-filter=U").splitlines()
-    if not merged and not conflicts:
-        sys.exit(f"factory.py: the merge of {default} into {base} failed without a conflict")
+    conflicts = merge_default(default)
+    if conflicts:
+        # The setup of the project runs next, on the story head: a file with conflict markers, such as a
+        # configuration, would make it fail. `update-merge` merges again once it has run.
+        git("merge", "--abort")
     d = Path(folder).resolve()
     d.mkdir(parents=True, exist_ok=True)
     (d / "prompt.md").write_text(prompt("update", default=default, base=base, files="\n".join(
@@ -51,6 +51,24 @@ def update_inputs(identifier, folder):
     print(f"Merge of {default} into {base}: " + (f"{len(conflicts)} conflict(s): {', '.join(conflicts)}"
                                                  if conflicts else "no conflict"))
     output(start=start, branch=branch, base=base, conflicts="1" if conflicts else "", pr="")
+
+
+def merge_default(default):
+    """Merges the default branch into the checked-out branch: -> the paths in conflict, [] when it merged."""
+    merged = subprocess.run(["git", *AUTHOR, "merge", "--quiet", "--no-ff", "-m", MESSAGE.format(default=default),
+                             f"origin/{default}"], capture_output=True, text=True).returncode == 0
+    conflicts = [] if merged else git("diff", "--name-only", "--diff-filter=U").splitlines()
+    if not merged and not conflicts:
+        sys.exit(f"factory.py: the merge of {default} failed without a conflict")
+    return conflicts
+
+
+def update_merge():
+    """After the setup of the project: merges the default branch again, and leaves its conflicts to the agent."""
+    default = json.loads(Path("agentic.config.json").read_text()).get("defaultBranch", "main")
+    conflicts = merge_default(default)
+    print(f"Merge of {default}: " + (f"{len(conflicts)} conflict(s) for the agent: {', '.join(conflicts)}"
+                                     if conflicts else "no conflict left"))
 
 
 def update_finish():

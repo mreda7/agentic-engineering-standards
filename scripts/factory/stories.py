@@ -3,6 +3,7 @@ carries the story from its tickets to the merge of its final pull request."""
 import json
 import os
 import re
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from .pipeline import final_wait
 from .report import report, usage_of
 from .review_rules import STOPPED, decode
 from .story_rules import (FINAL, MAX_TICKETS, classify, delivered, final_body, final_of, has_id, job_title,
-                          reasons, run_of, sequence, slug, work)
+                          final_stop, reasons, run_of, sequence, slug, work)
 
 PIPELINE = "factory-story.yml"
 LAUNCHER = "factory.yml"
@@ -193,7 +194,15 @@ def story_final(identifier, planned):
     # A ticket of this run without a pull request: its sessions failed, or it was refused.
     story, why, _, _, default = load(identifier, failed=planned)
     if not story:
-        return summary(f"### Final pull request\n\n{why}")
+        summary(f"### Final pull request\n\n{why}")
+        # A story moved to Done in Linear before its final pull request merged: the run must not look delivered.
+        branch = find_branch(settings()[3], identifier)
+        merged = branch and any(p["merged_at"] for p in pages(
+            f"pulls?state=closed&per_page=100&base={default}&head={owner()}:{branch}"))
+        stop = final_stop(why, branch, merged)
+        if stop:
+            sys.exit(stop)
+        return
     for t in story["tickets"]:
         if t["id"] in planned and t["status"] == "running":  # its pull request did not merge in this run
             t["status"], t["reason"] = "stopped", "its pull request did not merge: see the jobs of this run"

@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 from ..text import annotation
 from ..report import duration, report, tokens, usage_of
 from ..story_rules import (BLOCKING, FINAL, classify, delivered, final_body, final_of, final_state, has_id, job_title,
-                           reasons, refusal, run_of, sequence, slug, step_of, ticket_body, work)
+                           final_stop, reasons, refusal, run_of, sequence, slug, step_of, ticket_body, work)
 
 NAMES = {"todo": "Todo", "inProgress": "In Progress", "inReview": "In Review"}
 PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "conflict": False}
@@ -34,6 +34,7 @@ def planned(*tickets):
 
 def cases(check):
     stop_cases(check)
+    final_cases(check)
     check("slug", slug("M1-US2 : Créer un véhicule, l'éditer et le supprimer"),
           "m1-us2-creer-un-vehicule-l-editer-et-le")
     check("identifier", [has_id(b, "AB-1") for b in ("ab-1-x", "ab-1", "ab-12-x")], [True, True, False])
@@ -189,3 +190,11 @@ def stop_cases(check):
     check("reasons: cut", reasons([("B-6 · t / x", "factory.py: " + "a" * 20)], width=10), ["B-6: aaaaaaaaa…"])
     check("annotation: one command", annotation("a\n::warning::b 100%"),
           "::error title=Software factory::a%0A::warning::b 100%25")
+
+
+def final_cases(check):
+    why = "It is in Done, not Todo."
+    check("final: story delivered, branch deleted", final_stop(why, None, False), "")
+    check("final: story delivered, branch merged", final_stop(why, "story/ab-1-x", True), "")
+    check("final: story in Done, branch not merged", final_stop(why, "story/ab-1-x", False),
+          "factory.py: no final pull request: It is in Done, not Todo. Its branch story/ab-1-x is not merged.")

@@ -4,6 +4,12 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- The update of a story branch with conflicts sets the project up on the story head, then merges again for the
+  agent. Before, the setup ran on files with conflict markers, and failed on a configuration file before the agent
+  could start (`factory.py update-merge`).
+- The job Final pull request fails when the story is no longer to finish (in Done, for example) while its branch is
+  not merged into the default branch. Before, it ended in success without opening the final pull request.
+
 ## 0.13.0 - 2026-12-16
 
 - The update of a story branch (job Updating from main) is on `update/<head>`, and its pull request title no longer
