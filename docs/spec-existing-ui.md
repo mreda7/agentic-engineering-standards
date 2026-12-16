@@ -75,7 +75,14 @@ skipped when the code already meets it:
    simulated implementation, so that stories replace it without touching the screen.
 5. **Accessibility:** the screens meet the accessibility rule of `AGENTS.md`.
 
-Tickets 3 and 4 change no pixel: their pull requests show the screenshots of ticket 2 unchanged.
+Tickets 3 and 4 change no pixel, and a pixel comparison proves it: ticket 2 also adds a
+**Foundation-only visual check**, outside the locked tests, that compares each screen with its
+baseline (Playwright `toHaveScreenshot`, with dates, random data and animations frozen, and a small
+tolerance for font rendering). Deterministic and free of tokens, it catches a shifted button or a
+changed color that a reviewer can miss. Ticket 5 removes it first, since accessibility fixes may
+change pixels on purpose (contrast, focus): from there on, as in the stories, screens change on
+purpose, and regenerating its images at each change would be noise. The reviewers
+judge them from then on (§ 4).
 
 ### 4. Reviews
 
@@ -93,11 +100,9 @@ branch.
 
 ## Open questions
 
-1. Is a pixel comparison (Playwright `toHaveScreenshot`) worth adding to ticket 4, or do reviewers
-   judge the screenshots? Proposal: reviewers first; a pixel check if they miss regressions.
-2. Lovable can generate a Supabase backend (Lovable Cloud). If the prototype has one, its
+1. Lovable can generate a Supabase backend (Lovable Cloud). If the prototype has one, its
    migrations stay out of the plan until a story needs them: confirm on the first project.
-3. Visibility: a public repository needs the history scan of § 1 to be clean first. A private one
+2. Visibility: a public repository needs the history scan of § 1 to be clean first. A private one
    until then?
 
 ## Delivery
