@@ -1,0 +1,32 @@
+# The checks of the CI of the project, run by the software factory on each pull request of a ticket, in the run of
+# its story (agentic-engineering-standards, docs/factory.md). The project is checked out and set up
+# (.github/actions/factory-setup) before it. Fail when a check fails: the factory then fixes it.
+#
+# Keep the checks in one place: the CI workflow of the project calls this action too, and ignores the pull requests
+# into story branches (`pull_request: branches-ignore: ['story/**']`). It gets no secret.
+name: Factory CI
+description: Runs the checks of the CI of the project
+inputs:
+  screenshots:
+    description: Name of the artifact for the screenshots of the end-to-end tests
+    required: false
+    default: screenshots
+runs:
+  using: composite
+  steps:
+    # Replace with the commands of the CI, as in the Commands of AGENTS.md.
+    - name: Lint
+      shell: bash
+      run: echo "::error::Replace with the lint command of the project" && exit 1
+    - name: Tests
+      shell: bash
+      run: echo "::error::Replace with the test command of the project" && exit 1
+    # The UI and UX reviewers read these screenshots: upload them even when the tests fail.
+    - name: Upload the screenshots
+      if: ${{ !cancelled() }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.screenshots }}
+        path: test-results/screenshots/
+        if-no-files-found: ignore
+        overwrite: true

@@ -76,22 +76,31 @@ The jobs of a pipeline:
 | ABC-13 · title (wave n) | one ticket: the jobs below |
 | Implementation | one session writes the tests, then the code, and opens the pull request |
 | Implementation, second attempt | only if the first failed: continues from its branch |
-| Round n | Waiting for CI, then Reviews (Code review, Security review…, Review verdict), then a fix if something is red: Fixing the red checks, Fixing the review findings or Removing the refused code |
+| Round n | Running the checks, then Reviews (Code review, Security review…, Review verdict), then a fix if something is red: Fixing the red checks, Fixing the review findings or Removing the refused code |
 | Merging into the story branch | waits for the auto-merge of the pull request |
 | Final pull request | opens or refreshes it, the decisions in its description, turns on its auto-merge, and waits for its merge |
+| Live progress in Linear | beside the others: the table below, in a comment of the story, written again every 30 seconds |
 
 **Following a run.** In the graph, each ticket is one node, named by its identifier and its title; open it for its
-rounds. The summary of the run ends with a table: one row per ticket, its steps round by round (✅ ❌ ⏳), each a link
-to the log of its job.
+rounds. The table of the run has one row per ticket, in the order of the plan, and its steps round by round (✅ ❌ ⏳),
+each a link to the log of its job; a ticket of a later wave shows as waiting. It is live in a comment of the story in
+Linear (with the secret `LINEAR_PROGRESS_KEY`), and in the summary of the run once it ends: GitHub shows a summary
+only when its job ends.
+
+**One run per story, nothing else.** The checks of the tickets run in the run of their story, and the launcher
+deletes its earlier runs that started nothing: the list of runs of the project shows the pipelines, the runs that
+started them, and the CI of the final pull requests and of the humans.
 
 **Waves.** A ticket runs after the tickets that block it, and never in the same wave as a ticket of the same area
 (`**Area:**` in its spec; without it, the ticket is alone in its wave). At most `factory.maxTickets` tickets run at
 once (`agentic.config.json`, 3 by default), per story. A ticket that waits for something outside the pipeline (a
 human ticket, another story) is left out: the launcher starts a new pipeline once it is free.
 
-**The CI is not a job of the pipeline**: GitHub does not let a reusable workflow call the CI of the project, whose
-name changes from one project to the next. The CI runs on the pull request as usual, and the job Waiting for CI waits for it,
-a few minutes. The pipeline gets the name of that workflow in `ci`.
+**The checks run in the pipeline.** The job Running the checks of a round runs the action `factory-ci` of the
+project on the head of the pull request, after `factory-setup`, with no secret. A red check leaves the job green, with
+an annotation: the round goes on to Fixing the red checks, and the run ends green once it is fixed. The CI workflow
+of the project calls the same action, and ignores the pull requests into story branches: GitHub cannot show the run
+of another workflow inside this one, and a reusable workflow of these standards cannot call the CI of the project.
 
 **When the launcher starts a pipeline.** The story is in `Todo`, `In Progress` or `In Review`, no pipeline of it is
 running, and it has a ticket to carry or a final pull request to open or to finish. After a pipeline that failed,
@@ -153,13 +162,15 @@ branch stops it too: resolve it on the branch of its pull request, then start th
 ## Set up a project
 
 1. Create a GitHub App for the factory, installed on the project only: Contents, Pull requests and Actions (read and
-   write), nothing else. It pushes and opens the pull requests, so that their CI runs (what `GITHUB_TOKEN` does starts
-   no workflow), and starts the pipelines.
+   write), nothing else. It pushes and opens the pull requests, so that the CI of the final one runs (what `GITHUB_TOKEN` does
+   starts no workflow), starts the pipelines, and deletes the launcher runs that started nothing.
 2. Copy `factory.yml`, `factory-story.yml` and `agentic-pr-checks.yml` from
    [the templates](../templates/github/workflows/), and add the variables and secrets that `factory-story.yml` lists.
-   Set its `ci` to the `name` of the workflow of the CI.
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
-4. Make the end-to-end tests upload their screenshots as the artifact `screenshots`.
+4. Move the checks of the CI into `.github/actions/factory-ci/action.yml`
+   ([template](../templates/github/actions/factory-ci/action.yml)), which uploads the screenshots of the end-to-end
+   tests under the artifact named in its input `screenshots`. Make the CI workflow call it, and add
+   `branches-ignore: ['story/**']` to its `pull_request` trigger.
 5. Allow auto-merge and squash merging. Protect the story branches with a ruleset that requires the check `review`:
    without it, the pipeline opens the pull requests of the tickets but does not merge them. Require the CI on the default branch, without
    it the final pull request does not merge, but not an up-to-date branch: the story branch refuses direct pushes, and the CI of a pull request already runs on
@@ -244,6 +255,10 @@ rulesets, Linear, relay): only the workflows change.
 - `$/.github/workflows/…` calls the reusable workflows of these standards at the same commit, at every level.
 - The graph of a run shows one node per ticket, named by its identifier and title, and its rounds inside; a matrix of
   reusable workflows works with `max-parallel` from an output.
+- The checks of a ticket run in its round: `factory-ci` fails on a red check, the round fixes it, the run ends green;
+  the UI and UX reviewers get the screenshots; no CI or Agentic PR checks run appears for a ticket pull request.
+- The launcher deletes its earlier runs that started nothing, and keeps those with the job Pipelines started.
+- The comment of the story in Linear changes while the run goes, and ends with the result of every ticket.
 - The table of the summary lists every ticket and its steps: the API names the job of a called workflow
   "caller / called", as `step_of` in `story_rules.py` expects, and `actions: read` lets the final job list them.
 - The jobs of a ticket in a later wave wait for the merge of the tickets it waits for.

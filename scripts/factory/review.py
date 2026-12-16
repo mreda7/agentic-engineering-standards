@@ -80,7 +80,7 @@ class Context:
 
 
 def plan():
-    """After the CI of a head: fix, review, stop or nothing. HEAD and CONCLUSION come from the job `ci` of the
+    """After the checks of a head: fix, review, stop or nothing. HEAD and CONCLUSION come from the job `ci` of the
     round. Prints GitHub outputs."""
     sha, conclusion = os.environ["HEAD"], os.environ["CONCLUSION"]
 
@@ -137,7 +137,7 @@ def inputs(reviewer, folder):
         f"- Ticket: `{d}/ticket.md`.",
         f"- Diff of the pull request, without lockfiles: `{d}/diff.patch`.",
         f"- Rule files changed by the branch, as they apply (base version): `{d}/base-rules/`. Empty: none changed.",
-        "- Project commands: the CI of this commit is green. Do not report their results as unverified points.",
+        "- Project commands: the checks of this commit are green. Do not report their results as unverified points.",
         f"- Earlier findings still open: `{d}/open.json`. Answers of the author: `{d}/answers.md`."]
     if reviewer == "code":
         lines.append(f"- Tests committed first, and what happened to them since: `{d}/tests-first.txt`. "

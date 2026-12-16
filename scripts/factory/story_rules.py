@@ -199,8 +199,9 @@ def job_title(ticket):
 
 # The jobs of a run, in the table of its summary (progress). The names are those of .github/workflows/factory*.yml.
 TICKET_JOB = re.compile(r"^[A-Z][A-Z0-9]*-\d+ · ")
-STEP_LABELS = {"Waiting for CI": "CI", "Fixing the red checks": "fix CI", "Fixing the review findings": "fix findings",
-               "Removing the refused code": "removal", "Choosing the reviewers": None, "Review verdict": "verdict"}
+STEP_LABELS = {"Running the checks": "checks", "Fixing the red checks": "fix checks",
+               "Fixing the review findings": "fix findings", "Removing the refused code": "removal",
+               "Choosing the reviewers": None, "Review verdict": "verdict"}
 ICONS = ("✅", "⏳", "⛔", "❌")  # from the best to the worst
 
 
@@ -229,10 +230,11 @@ def step_of(name):
     return None
 
 
-def progress(jobs):
+def progress(jobs, plan=()):
     """The table of the tickets of a run, one row per ticket, one link per step to the log of its job. The jobs of a
-    step (a session and its pull request, a fix and its push) show as one, with the worst result."""
-    rows, columns = {}, []
+    step (a session and its pull request, a fix and its push) show as one, with the worst result. `plan`: the waves of
+    the run, lists of {id, job}; a ticket planned that has not started yet shows as waiting."""
+    rows, columns = {f"{t['job']} (wave {n + 1})": {} for n, wave in enumerate(plan) for t in wave}, []
     for job in jobs:
         step, mark = step_of(job["name"]), icon(job)
         if not step or not mark:
@@ -240,18 +242,23 @@ def progress(jobs):
         ticket, column, label = step
         if column not in columns:
             columns.append(column)
-        cells = rows.setdefault(ticket, {}).setdefault(column, {})
-        if label not in cells or ICONS.index(mark) > ICONS.index(cells[label][0]):
-            cells[label] = (mark, job["html_url"])
+        found = rows.setdefault(ticket, {}).setdefault(column, {})
+        if label not in found or ICONS.index(mark) > ICONS.index(found[label][0]):
+            found[label] = (mark, job["html_url"])
     if not rows:
         return ""
 
     def order(column):
         return (0, 0) if column == "Implementation" else (2, 0) if column == "Merge" else (1, int(column.split()[1]))
 
-    columns.sort(key=order)
-    lines = [f"| {cell(t)} | " + " | ".join(" ".join(f"[{m} {lb}]({u})" for lb, (m, u) in steps.get(c, {}).items())
-                                         for c in columns) + " |" for t, steps in rows.items()]
+    columns = sorted(columns, key=order) or ["Implementation"]
+
+    def cells(steps):
+        if not steps:
+            return ["waiting"] + [""] * (len(columns) - 1)
+        return [" ".join(f"[{m} {lb}]({u})" for lb, (m, u) in steps.get(c, {}).items()) for c in columns]
+
+    lines = [f"| {cell(t)} | " + " | ".join(cells(steps)) + " |" for t, steps in rows.items()]
     legend = "✅ passed · ❌ failed · ⛔ canceled · ⏳ running."
     return (f"### Tickets of this run\n\n{legend} Each link opens the log of its job.\n\n"
             + table(["Ticket", *columns], lines))

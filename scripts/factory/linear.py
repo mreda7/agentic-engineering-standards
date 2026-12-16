@@ -1,4 +1,5 @@
-"""Linear, read only: it says what to do. LINEAR_API_KEY is the key."""
+"""Linear: it says what to do. LINEAR_API_KEY is the key, read only, except for the live comment of a pipeline
+(`comment`), which uses a key that can write."""
 import json
 import os
 import re
@@ -72,3 +73,20 @@ def fetch_ticket(branch, team):
     if not m:
         return "This pull request has no ticket. Items that need one are unverified points."
     return ticket_text(fetch_issue(m[0].upper(), team))
+
+
+COMMENTS = "query($id: String!) { issue(id: $id) { comments(first: 100) { nodes { id body } } } }"
+CREATE = ("mutation($id: String!, $body: String!) { commentCreate(input: { issueId: $id, body: $body }) "
+          "{ comment { id } } }")
+UPDATE = "mutation($id: String!, $body: String!) { commentUpdate(id: $id, input: { body: $body }) { success } }"
+
+
+def comment(issue, mark, body, known=None):
+    """Writes `body` in the comment of `issue` that contains `mark`, or creates it. -> the id of the comment."""
+    if not known:
+        found = linear(COMMENTS, id=issue)["issue"]["comments"]["nodes"]
+        known = next((c["id"] for c in found if mark in c["body"]), None)
+    if known:
+        linear(UPDATE, id=known, body=body)
+        return known
+    return linear(CREATE, id=issue, body=body)["commentCreate"]["comment"]["id"]

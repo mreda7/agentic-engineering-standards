@@ -18,10 +18,6 @@ on:
         description: Client ID of the GitHub App of the factory
         type: string
         required: true
-      ci:
-        description: Name of the workflow of the CI, which runs on pull requests
-        type: string
-        default: CI
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
@@ -29,6 +25,9 @@ on:
         required: true
       LINEAR_API_KEY:
         required: true
+      # Optional: a Linear key that can write, for the live progress of the run in a comment of the story.
+      LINEAR_PROGRESS_KEY:
+        required: false
 
 permissions: {}
 
@@ -50,6 +49,7 @@ jobs:
       wave3: ${{ steps.plan.outputs.wave3 }}
       wave4: ${{ steps.plan.outputs.wave4 }}
       wave5: ${{ steps.plan.outputs.wave5 }}
+      plan: ${{ steps.plan.outputs.plan }}
       planned: ${{ steps.plan.outputs.planned }}
       parallel: ${{ steps.plan.outputs.parallel }}
     steps:
@@ -82,6 +82,33 @@ jobs:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: ../standards/scripts/factory.py story-plan "$STORY"
 
+  # The progress of the run, live, in a comment of the story in Linear, until the job Final pull request ends. A
+  # failure here fails nothing else.
+  progress:
+    name: Live progress in Linear
+    needs: plan
+    if: needs.plan.outputs.planned != '[]'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    permissions:
+      contents: read
+      actions: read # the jobs of this run
+    steps:
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Write the progress of the run in Linear, until it ends
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_PROGRESS_KEY }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+        run: standards/scripts/factory.py story-progress "$STORY" "$PLAN"
+
   wave-1:
     name: ${{ matrix.ticket.job }} (wave 1)
     needs: plan
@@ -101,7 +128,6 @@ jobs:
       ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
-      ci: ${{ inputs.ci }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
@@ -126,7 +152,6 @@ jobs:
       ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
-      ci: ${{ inputs.ci }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
@@ -151,7 +176,6 @@ jobs:
       ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
-      ci: ${{ inputs.ci }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
@@ -176,7 +200,6 @@ jobs:
       ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
-      ci: ${{ inputs.ci }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
@@ -201,7 +224,6 @@ jobs:
       ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
-      ci: ${{ inputs.ci }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}

@@ -3,8 +3,10 @@
 #
 # Variables: FACTORY_APP_CLIENT_ID and FACTORY_APP_SLUG, of the GitHub App of the factory.
 # Secrets: CLAUDE_CODE_OAUTH_TOKEN, FACTORY_APP_PRIVATE_KEY, and LINEAR_API_KEY (Read permission, limited to
-# the team of the project: what a reviewer reads can appear on the pull request).
-# The project also needs the action .github/actions/factory-setup, which installs it.
+# the team of the project: what a reviewer reads can appear on the pull request). Optional: LINEAR_PROGRESS_KEY (Write
+# permission, limited to the team of the project), for the live progress of each run in a comment of its story.
+# The project also needs the actions .github/actions/factory-setup, which installs it, and
+# .github/actions/factory-ci, which runs the checks of its CI.
 name: Software factory
 
 # factory.yml finds the pipeline of a story by this name, "Software factory · ABC-12", then what it does: keep it.
@@ -39,8 +41,8 @@ jobs:
       story: ${{ inputs.story }}
       bot: ${{ vars.FACTORY_APP_SLUG }}
       client-id: ${{ vars.FACTORY_APP_CLIENT_ID }}
-      ci: CI # the `name` of the workflow that runs the tests on pull requests
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+      LINEAR_PROGRESS_KEY: ${{ secrets.LINEAR_PROGRESS_KEY }}

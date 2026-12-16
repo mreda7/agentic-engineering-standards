@@ -127,13 +127,14 @@ def cases(check):
     t = "Story B-1 / B-2 · Login (wave 1)"
     check("steps", [step_of(f"{t} / {n}") for n in (
         "Implementation / Writing tests and code", "Implementation, second attempt / Opening the pull request",
-        "Round 1 / Waiting for CI", "Round 1 / Reviews / Choosing the reviewers", "Round 2 / Reviews / Code review",
+        "Round 1 / Running the checks", "Round 1 / Reviews / Choosing the reviewers", "Round 2 / Reviews / Code review",
         "Round 2 / Reviews / api checklist review", "Round 1 / Fixing the red checks / Pushing the fix",
         "Merging into the story branch")] + [step_of("Story B-1 / Planning the tickets")],
           [("B-2 · Login (wave 1)", c, lb) for c, lb in (
-              ("Implementation", "session"), ("Implementation", "retry"), ("Round 1", "CI"))] + [None] +
+              ("Implementation", "session"), ("Implementation", "retry"), ("Round 1", "checks"))] + [None] +
           [("B-2 · Login (wave 1)", c, lb) for c, lb in (
-              ("Round 2", "Code"), ("Round 2", "api checklist"), ("Round 1", "fix CI"), ("Merge", "merged"))] + [None])
+              ("Round 2", "Code"), ("Round 2", "api checklist"), ("Round 1", "fix checks"),
+              ("Merge", "merged"))] + [None])
 
     def job(name, conclusion="success", status="completed"):
         return {"name": f"{t} / {name}", "status": status, "conclusion": conclusion, "html_url": "u"}
@@ -141,11 +142,15 @@ def cases(check):
     table = progress([job("Merging into the story branch", status="in_progress", conclusion=None),
                       job("Implementation / Writing tests and code"), job("Implementation / Opening the pull request",
                                                                           "failure"),
-                      job("Round 2 / Waiting for CI"), job("Round 3 / Waiting for CI", "skipped"),
-                      job("Round 1 / Waiting for CI")])
+                      job("Round 2 / Running the checks"), job("Round 3 / Running the checks", "skipped"),
+                      job("Round 1 / Running the checks")])
     check("progress", table.splitlines()[-3:], [
         "| Ticket | Implementation | Round 1 | Round 2 | Merge |", "| --- | --- | --- | --- | --- |",
-        "| B-2 · Login (wave 1) | [❌ session](u) | [✅ CI](u) | [✅ CI](u) | [⏳ merged](u) |"])
+        "| B-2 · Login (wave 1) | [❌ session](u) | [✅ checks](u) | [✅ checks](u) | [⏳ merged](u) |"])
     check("progress, no ticket", progress([{"name": "Story B-1 / Planning the tickets", "status": "completed",
                                             "conclusion": "success", "html_url": "u"}]), "")
+    plan = [[{"id": "B-2", "job": "B-2 · Login"}], [{"id": "B-3", "job": "B-3 · Logout"}]]
+    check("progress, planned", progress([job("Round 1 / Running the checks")], plan).splitlines()[-2:], [
+        "| B-2 · Login (wave 1) | [✅ checks](u) |", "| B-3 · Logout (wave 2) | waiting |"])
+    check("progress, nothing started", progress([], plan).splitlines()[-1], "| B-3 · Logout (wave 2) | waiting |")
 

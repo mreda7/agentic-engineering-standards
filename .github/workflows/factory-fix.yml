@@ -19,8 +19,8 @@ on:
         description: Commit reviewed, the head of the pull request
         type: string
         required: true
-      ci-run:
-        description: Run of the CI of that commit
+      check:
+        description: Check run of the job that ran the checks of that commit, in this run
         type: string
         required: true
       bot:
@@ -98,14 +98,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr }}
           REASON: ${{ inputs.reason }}
-          CI_RUN: ${{ inputs.ci-run }}
+          CHECK: ${{ inputs.check }}
           MERGED: ${{ steps.story.outputs.merged }}
         run: |
           # Out of the project: its own tools must not see these files.
           mv .factory "$RUNNER_TEMP/standards"
           mkdir "$RUNNER_TEMP/fix"
           if [[ "$REASON" == ci ]]; then
-            gh run view "$CI_RUN" --log-failed | tail -n 3000 >"$RUNNER_TEMP/fix/ci.log"
+            # The job that ran the checks, found by its check run. Its red step continued on error, so GitHub counts
+            # no failed step: the end of its whole log.
+            job=$(gh api --paginate "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" \
+              --jq ".jobs[] | select(.check_run_url | endswith(\"/$CHECK\")) | .id")
+            gh run view --job "$job" --log | tail -n 3000 >"$RUNNER_TEMP/fix/ci.log"
           fi
           "$RUNNER_TEMP/standards/scripts/factory.py" fix-inputs "$REASON" "$RUNNER_TEMP/fix"
       # The project installs its tools and its dependencies there.
