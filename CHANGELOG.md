@@ -4,6 +4,17 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-16
+
+- Launch milestone: `/plan-prd` and `/discovery` plan what only the hosted environments or the launch need
+  (provider accounts, hosted secrets, domain, production settings, checks on real devices) as `human` tickets of a
+  last milestone, outside any story, and no other ticket waits for them; the code uses simulated providers.
+  `/spec` moves such a ticket there. In a story, it kept the final pull request from opening, and the stories it
+  blocks waited.
+- To upgrade: change the tag to `v0.12.1` in `factory-story.yml` (its 9 references), `factory.yml` and
+  `.claude/settings.json`; set `factory.launchMilestone` in `agentic.config.json` if the milestone is not named
+  `Public launch`.
+
 ## 0.12.0 - 2026-12-16
 
 - Stories in parallel: before its final pull request, a story takes in the default branch (job Updating from main).

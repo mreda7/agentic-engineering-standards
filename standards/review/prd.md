@@ -45,6 +45,8 @@ Architecture:
 10. **Feasibility:** consistent with the project's stack, rules and existing code; risky or unknown
     points are named; deterministic logic is separate from any AI component.
 11. **Split:** the scope can be delivered in milestones that are each usable, foundations first.
+    What only the hosted environments or the launch need is in the launch milestone, last
+    (`planning.md` § PRD), and no other ticket waits for it.
 
 ## Out of this checklist
 
