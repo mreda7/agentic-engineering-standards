@@ -58,7 +58,10 @@ example, is not specified: `factory` does not start it, and says so in the summa
 **Human tickets.** When a story needs an account, a secret or a permission, `/spec` still completes the spec and
 creates a ticket labelled `human`: steps, exact secret names, where to put them (never in Linear). It blocks only the
 tickets that need it. A need shared by several stories gets one ticket, on the milestone. When it is done, the
-tickets it blocks start; if the access still fails, their session fails and says so.
+tickets it blocks start; if the access still fails, their session fails and says so. A task that only the hosted
+environments or the launch need (hosted secrets, production settings, checks on real devices) gets no parent and no
+relation, on the milestone `factory.launchMilestone`: an open `human` ticket in a story keeps its final pull request
+from opening, and the stories it blocks wait.
 
 ## Workflows
 

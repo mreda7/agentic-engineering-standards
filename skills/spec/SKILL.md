@@ -66,8 +66,12 @@ Merge the reviewers' outputs into one completed specification per ticket:
   separate areas run in parallel.
 - **Factory project** (`tracker.statuses.specReview` is set): a missing account, secret or permission that only the
   implementation needs does not block. Create a ticket labelled `human` with the steps, the exact names of the secrets
-  and where to put them (never in Linear). It blocks only the tickets that need it. If other stories need it too,
-  create it once, outside the story, on the milestone.
+  and where to put them (never in Linear). If the code or its tests need it, put it in the story: it blocks only the
+  tickets that need it. If only the hosted environments or the launch need it (hosted secrets, production settings,
+  checks on preview, production or real devices), give it no parent and no relation, on the milestone
+  `factory.launchMilestone` of `agentic.config.json` (else the milestone of the story): an open `human` ticket in a
+  story keeps the story from ending. If other stories need it too, create it once, outside the story, on the
+  milestone.
 - A blocking case reported by a reviewer and confirmed by you: block (`autonomy.md` § How to block),
   listing the tickets that could not be completed. Tickets unaffected by the block are still
   written (Step 4) but stay in `Backlog` until the block is lifted, because the story is specified
@@ -81,7 +85,7 @@ Merge the reviewers' outputs into one completed specification per ticket:
      tests, out of scope), starting with the line ``**Area:** `src/invoices/*`, `tests/invoices/*` ``;
    - `## Assumptions` (the table, or `None.`).
 2. Create the new tickets (same team, project, milestone and parent as their siblings; a `human` ticket shared by
-   several stories has no parent), with the
+   several stories, or needed only by the launch, has no parent), with the
    same two sections and the planning identifier pattern of `AGENTS.md` § Planning identifiers if
    any; then the "blocked by" relations, blocking tickets first, using only identifiers Linear
    returned. Never create a relation that makes a cycle.

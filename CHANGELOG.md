@@ -4,6 +4,15 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-16
+
+- `/spec` puts a `human` ticket that only the hosted environments or the launch need (hosted secrets, production
+  settings, checks on real devices) outside the story, without a parent or a relation, on the milestone
+  `factory.launchMilestone` of `agentic.config.json`. In a story, such a ticket kept its final pull request from
+  opening, and the stories it blocks waited.
+- To upgrade: change the tag to `v0.12.1` in `factory-story.yml` (its 9 references), `factory.yml` and
+  `.claude/settings.json`; set `factory.launchMilestone` in `agentic.config.json` if you want such a milestone.
+
 ## 0.12.0 - 2026-12-16
 
 - Stories in parallel: before its final pull request, a story takes in the default branch (job Updating from main).
