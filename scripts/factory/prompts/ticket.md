@@ -11,7 +11,10 @@ You implement one ticket of a story. The current directory is the repository, on
 1. Find the closest existing feature: it is your reference for structure and naming. Reuse before you write.
 2. Turn each criterion into tests, check that they fail for the right reason, and commit them alone, with
    "add failing tests" in the title. Then implement until they pass, without changing them.
-3. Run the project's checks (`AGENTS.md` § Commands), with the integration and end-to-end tests that your change needs.
+3. Before you finish, run what the round runs (`AGENTS.md` § Commands): every check, and the whole integration and
+   end-to-end suites, locked tests included. A test that fails there costs a round of fixes. Only a suite longer than
+   about 10 minutes may be cut to the tests of what you changed, plus every locked test. A suite that cannot run here
+   (no browser, no database): say it in `tests`.
 4. Commit everything in small commits. Do not push: another job does.
 
 ## Rules

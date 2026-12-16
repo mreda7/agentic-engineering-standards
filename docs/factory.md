@@ -21,6 +21,7 @@ other. A developer acts at the start (validate the spec) and at the end (review 
 Developer  runs /spec on the story, reads the assumptions, moves the story to Todo
 factory    the launcher starts the pipeline of the story: one run, "Software factory · ABC-12 · build 3 tickets"
 plan       puts the ready tickets in order, 6 at most
+update     a story that resumes takes in first what merged into the default branch since it started (as below)
 ticket     one after the other: one session (tests, then code) → pull request to the story branch,
            then rounds of checks, review and fix → auto-merge into the story branch
 update     the default branch moved (another story merged) → merges it into the story branch: an agent resolves
@@ -81,6 +82,7 @@ The jobs of a pipeline:
 | --- | --- |
 | Planning the tickets | reads Linear, creates the story branch, puts the tickets in order (6 at most) |
 | ABC-13 · title | one ticket, after the one before it: the jobs below |
+| Updating from main, first | before the first ticket, if the story already has a branch and the default branch moved: the same jobs as the update at the end. The tickets wait for it, and none starts if it fails |
 | Implementation | one session writes the tests, then the code, and opens the pull request |
 | Implementation, second attempt | only if the first failed: continues from its branch |
 | Round n | Running the checks, then Reviews (Code review, Security review…, Review verdict), then a fix if something is red: Fixing the red checks, Fixing the review findings or Removing the refused code |
@@ -169,7 +171,9 @@ branch stops it too: resolve it on the branch of its pull request, then start th
   pipeline first assigns the pull request to the GitHub logins of `notify` in `agentic.config.json`, so GitHub mails
   them the merge.
 - Before it, the story branch takes in the default branch (job Updating from main): stories run in parallel, and
-  another one may have merged meanwhile. A script merges it on `update/<head>` (never the story identifier: Linear would
+  another one may have merged meanwhile. A story that resumes does it also before its first ticket (job
+  Update-first), so that its tickets build on the default branch of today, and a conflict comes up early and small;
+  the update at the end then usually has nothing to do. A script merges it on `update/<head>` (never the story identifier: Linear would
   move the story to Done at its merge). With conflicts, the project is set up on the story head first, then the
   merge is done again and an agent resolves the
   conflicts, keeping both intentions; the migrations of the story that would run before the last one of the default
