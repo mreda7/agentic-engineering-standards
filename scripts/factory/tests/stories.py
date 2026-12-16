@@ -1,6 +1,6 @@
 """Stories and tickets: statuses, manual start, scheduling, final pull request."""
 from ..story_rules import (BLOCKING, FINAL, area, classify, delivered, final_body, final_of, final_state, has_id,
-                           overlap, refusal, run_of, slug, ticket_body, waves, work)
+                           job_title, overlap, progress, refusal, run_of, slug, step_of, ticket_body, waves, work)
 
 NAMES = {"todo": "Todo", "inProgress": "In Progress", "inReview": "In Review"}
 PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "conflict": False}
@@ -120,3 +120,32 @@ def cases(check):
           [True, True, False, False, False])
     body = ticket_body("A-1", {"summary": "s", "tests": "t", "assumptions": []})
     check("ticket body", "\n## Assumptions\n\nNone.\n" in body, True)
+
+    # Names of the jobs, and the table of a run
+    check("job title", (job_title({"id": "B-2", "title": "Add  the login form"}),
+                        len(job_title({"id": "B-2", "title": "x" * 80}))), ("B-2 · Add the login form", 56))
+    t = "Story B-1 / B-2 · Login (wave 1)"
+    check("steps", [step_of(f"{t} / {n}") for n in (
+        "Implementation / Writing tests and code", "Implementation, second attempt / Opening the pull request",
+        "Round 1 / Waiting for CI", "Round 1 / Reviews / Choosing the reviewers", "Round 2 / Reviews / Code review",
+        "Round 2 / Reviews / api checklist review", "Round 1 / Fixing the red checks / Pushing the fix",
+        "Merging into the story branch")] + [step_of("Story B-1 / Planning the tickets")],
+          [("B-2 · Login (wave 1)", c, lb) for c, lb in (
+              ("Implementation", "session"), ("Implementation", "retry"), ("Round 1", "CI"))] + [None] +
+          [("B-2 · Login (wave 1)", c, lb) for c, lb in (
+              ("Round 2", "Code"), ("Round 2", "api checklist"), ("Round 1", "fix CI"), ("Merge", "merged"))] + [None])
+
+    def job(name, conclusion="success", status="completed"):
+        return {"name": f"{t} / {name}", "status": status, "conclusion": conclusion, "html_url": "u"}
+
+    table = progress([job("Merging into the story branch", status="in_progress", conclusion=None),
+                      job("Implementation / Writing tests and code"), job("Implementation / Opening the pull request",
+                                                                          "failure"),
+                      job("Round 2 / Waiting for CI"), job("Round 3 / Waiting for CI", "skipped"),
+                      job("Round 1 / Waiting for CI")])
+    check("progress", table.splitlines()[-3:], [
+        "| Ticket | Implementation | Round 1 | Round 2 | Merge |", "| --- | --- | --- | --- | --- |",
+        "| B-2 · Login (wave 1) | [❌ session](u) | [✅ CI](u) | [✅ CI](u) | [⏳ merged](u) |"])
+    check("progress, no ticket", progress([{"name": "Story B-1 / Planning the tickets", "status": "completed",
+                                            "conclusion": "success", "html_url": "u"}]), "")
+

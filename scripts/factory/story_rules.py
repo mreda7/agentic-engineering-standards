@@ -189,3 +189,69 @@ def ticket_body(identifier, result):
     return "\n\n".join([f"Closes {identifier}", "## Summary", clean(result["summary"]), "## Tests",
                         clean(result["tests"]), "## Review", "See the check `review` and its comment.",
                         "## Assumptions", assumptions]) + "\n"
+
+
+def job_title(ticket):
+    """The name of the job of a ticket in the graph of a run: its identifier and its title, short."""
+    title = " ".join(ticket["title"].split())
+    return f"{ticket['id']} · " + (title if len(title) <= 50 else title[:49].rstrip() + "…")
+
+
+# The jobs of a run, in the table of its summary (progress). The names are those of .github/workflows/factory*.yml.
+TICKET_JOB = re.compile(r"^[A-Z][A-Z0-9]*-\d+ · ")
+STEP_LABELS = {"Waiting for CI": "CI", "Fixing the red checks": "fix CI", "Fixing the review findings": "fix findings",
+               "Removing the refused code": "removal", "Choosing the reviewers": None, "Review verdict": "verdict"}
+ICONS = ("✅", "⏳", "⛔", "❌")  # from the best to the worst
+
+
+def icon(job):
+    if job["status"] != "completed":
+        return "⏳"
+    return {"success": "✅", "skipped": None, "cancelled": "⛔"}.get(job["conclusion"], "❌")
+
+
+def step_of(name):
+    """A job of a run, by its name "… / BON-2 · title (wave 1) / Round 1 / Reviews / Code review" -> (ticket, column,
+    label), or None for a job of no ticket or one left out."""
+    parts = name.split(" / ")
+    i = next((i for i, p in enumerate(parts) if TICKET_JOB.match(p)), None)
+    rest = parts[i + 1:] if i is not None else []
+    if not rest:
+        return None
+    if rest[0].startswith("Implementation"):
+        return parts[i], "Implementation", "retry" if rest[0] != "Implementation" else "session"
+    if rest[0].startswith("Round ") and len(rest) > 1:
+        label = rest[2] if rest[1] == "Reviews" and len(rest) > 2 else rest[1]
+        label = STEP_LABELS.get(label, label.removesuffix(" review"))
+        return (parts[i], rest[0], label) if label else None
+    if rest[0].startswith("Merging"):
+        return parts[i], "Merge", "merged"
+    return None
+
+
+def progress(jobs):
+    """The table of the tickets of a run, one row per ticket, one link per step to the log of its job. The jobs of a
+    step (a session and its pull request, a fix and its push) show as one, with the worst result."""
+    rows, columns = {}, []
+    for job in jobs:
+        step, mark = step_of(job["name"]), icon(job)
+        if not step or not mark:
+            continue
+        ticket, column, label = step
+        if column not in columns:
+            columns.append(column)
+        cells = rows.setdefault(ticket, {}).setdefault(column, {})
+        if label not in cells or ICONS.index(mark) > ICONS.index(cells[label][0]):
+            cells[label] = (mark, job["html_url"])
+    if not rows:
+        return ""
+
+    def order(column):
+        return (0, 0) if column == "Implementation" else (2, 0) if column == "Merge" else (1, int(column.split()[1]))
+
+    columns.sort(key=order)
+    lines = [f"| {cell(t)} | " + " | ".join(" ".join(f"[{m} {lb}]({u})" for lb, (m, u) in steps.get(c, {}).items())
+                                         for c in columns) + " |" for t, steps in rows.items()]
+    legend = "✅ passed · ❌ failed · ⛔ canceled · ⏳ running."
+    return (f"### Tickets of this run\n\n{legend} Each link opens the log of its job.\n\n"
+            + table(["Ticket", *columns], lines))

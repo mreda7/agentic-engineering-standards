@@ -24,7 +24,7 @@ def ticket_inputs(identifier, folder):
         sys.exit(f"factory.py: {identifier} does not start: {why}")
     base = find_branch(prefix, issue["parent"]["identifier"])
     if not base:
-        sys.exit("factory.py: the story has no branch yet: the job Plan of the pipeline creates it")
+        sys.exit("factory.py: the story has no branch yet: the job Planning the tickets creates it")
     existing = pull_of(identifier, pages(f"pulls?state=all&per_page=100&base={base}"))
     if existing and existing["merged"]:
         sys.exit(f"factory.py: {identifier} is already merged, in #{existing['number']}")

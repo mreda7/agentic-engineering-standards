@@ -10,7 +10,8 @@ from pathlib import Path
 from .config import PLUGIN
 from .github import BOT, api, git, label, ours, output, pages, show
 from .linear import fetch_ticket
-from .review_rules import LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, pending_fix, render, select
+from .review_rules import (LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, pending_fix, render, select,
+                           title_of)
 from .text import prompt
 
 LOCKFILES = [":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml",
@@ -105,7 +106,7 @@ def plan():
         screens = ctx.config.get("factory", {}).get("screens", SCREENS)
         since_files = ctx.files(ctx.since) if ctx.since else None
         names = select(ctx.files(ctx.base), since_files, ctx.state, screens, lists)
-        reviewers = [{"name": n, "model": model_of(n)} for n in names]
+        reviewers = [{"name": n, "model": model_of(n), "title": title_of(n)} for n in names]
     print(f"CI {conclusion}, fixes {ctx.counts}: {action} {fix} {[r['name'] for r in reviewers]}")
     output(action=action, fix=fix, pr=ctx.number, reviewers=json.dumps(reviewers))
 

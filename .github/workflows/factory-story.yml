@@ -38,7 +38,7 @@ env:
 
 jobs:
   plan:
-    name: Plan
+    name: Planning the tickets
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -73,7 +73,7 @@ jobs:
           client-id: ${{ inputs.client-id }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-contents: write
-      - name: Plan the waves of tickets
+      - name: Sort the tickets into waves
         id: plan
         working-directory: repo
         env:
@@ -83,7 +83,7 @@ jobs:
         run: ../standards/scripts/factory.py story-plan "$STORY"
 
   wave-1:
-    name: Wave 1 · ${{ matrix.ticket }}
+    name: ${{ matrix.ticket.job }} (wave 1)
     needs: plan
     if: needs.plan.outputs.wave1 != '[]'
     strategy:
@@ -98,7 +98,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket }}
+      ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
       ci: ${{ inputs.ci }}
@@ -108,7 +108,7 @@ jobs:
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
   wave-2:
-    name: Wave 2 · ${{ matrix.ticket }}
+    name: ${{ matrix.ticket.job }} (wave 2)
     needs: [plan, wave-1]
     if: ${{ !cancelled() && needs.plan.outputs.wave2 != '[]' }}
     strategy:
@@ -123,7 +123,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket }}
+      ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
       ci: ${{ inputs.ci }}
@@ -133,7 +133,7 @@ jobs:
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
   wave-3:
-    name: Wave 3 · ${{ matrix.ticket }}
+    name: ${{ matrix.ticket.job }} (wave 3)
     needs: [plan, wave-2]
     if: ${{ !cancelled() && needs.plan.outputs.wave3 != '[]' }}
     strategy:
@@ -148,7 +148,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket }}
+      ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
       ci: ${{ inputs.ci }}
@@ -158,7 +158,7 @@ jobs:
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
   wave-4:
-    name: Wave 4 · ${{ matrix.ticket }}
+    name: ${{ matrix.ticket.job }} (wave 4)
     needs: [plan, wave-3]
     if: ${{ !cancelled() && needs.plan.outputs.wave4 != '[]' }}
     strategy:
@@ -173,7 +173,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket }}
+      ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
       ci: ${{ inputs.ci }}
@@ -183,7 +183,7 @@ jobs:
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
   wave-5:
-    name: Wave 5 · ${{ matrix.ticket }}
+    name: ${{ matrix.ticket.job }} (wave 5)
     needs: [plan, wave-4]
     if: ${{ !cancelled() && needs.plan.outputs.wave5 != '[]' }}
     strategy:
@@ -198,7 +198,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket }}
+      ticket: ${{ matrix.ticket.id }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
       ci: ${{ inputs.ci }}
@@ -216,6 +216,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      actions: read # the jobs of this run, for the table of its summary
     steps:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

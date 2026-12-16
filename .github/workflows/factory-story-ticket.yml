@@ -1,5 +1,6 @@
 # One ticket in the pipeline of its story (docs/factory.md): its session, a second one if the first fails, then the
-# rounds of its pull request until it merges into the story branch. Called by factory-story.yml.
+# rounds of CI, review and fix of its pull request, then its merge into the story branch. 7 rounds at most: 3 fixes of
+# red checks, 2 of findings and 1 removal (docs/factory.md § Limits). Called by factory-story.yml.
 name: Software factory ticket
 
 on:
@@ -33,7 +34,7 @@ permissions: {}
 
 jobs:
   implement:
-    name: Implement
+    name: Implementation
     uses: $/.github/workflows/factory-ticket.yml
     permissions:
       contents: read
@@ -50,7 +51,7 @@ jobs:
 
   # A session that does not finish pushes its commits: the second continues from them.
   implement-again:
-    name: Implement again
+    name: Implementation, second attempt
     needs: implement
     if: ${{ !cancelled() && needs.implement.result == 'failure' }}
     uses: $/.github/workflows/factory-ticket.yml
@@ -67,11 +68,11 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  pull-request:
-    name: Pull request
+  round-1:
+    name: Round 1
     needs: [implement, implement-again]
     if: ${{ !cancelled() && (needs.implement-again.outputs.pr || needs.implement.outputs.pr) != '' }}
-    uses: $/.github/workflows/factory-pr.yml
+    uses: $/.github/workflows/factory-round.yml
     permissions:
       contents: read
       pull-requests: write
@@ -86,3 +87,148 @@ jobs:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  round-2:
+    name: Round 2
+    needs: [implement, implement-again, round-1]
+    if: ${{ !cancelled() && needs.round-1.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+      ci: ${{ inputs.ci }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  round-3:
+    name: Round 3
+    needs: [implement, implement-again, round-2]
+    if: ${{ !cancelled() && needs.round-2.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+      ci: ${{ inputs.ci }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  round-4:
+    name: Round 4
+    needs: [implement, implement-again, round-3]
+    if: ${{ !cancelled() && needs.round-3.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+      ci: ${{ inputs.ci }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  round-5:
+    name: Round 5
+    needs: [implement, implement-again, round-4]
+    if: ${{ !cancelled() && needs.round-4.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+      ci: ${{ inputs.ci }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  round-6:
+    name: Round 6
+    needs: [implement, implement-again, round-5]
+    if: ${{ !cancelled() && needs.round-5.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+      ci: ${{ inputs.ci }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  round-7:
+    name: Round 7
+    needs: [implement, implement-again, round-6]
+    if: ${{ !cancelled() && needs.round-6.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+      ci: ${{ inputs.ci }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  merge:
+    name: Merging into the story branch
+    needs: [implement, implement-again, round-1, round-2, round-3, round-4, round-5, round-6, round-7]
+    if: ${{ !cancelled() && (needs.implement-again.outputs.pr || needs.implement.outputs.pr) != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Wait for the merge into the story branch
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+        run: standards/scripts/factory.py merge-wait "$PR"

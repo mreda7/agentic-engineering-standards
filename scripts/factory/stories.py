@@ -9,8 +9,8 @@ from .github import api, as_app, auto_merge, label, output, ours, owner, pages, 
 from .pipeline import final_wait
 from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .review_rules import STOPPED, decode
-from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id, run_of,
-                          slug, waves, work)
+from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id, job_title,
+                          progress, run_of, slug, waves, work)
 
 PIPELINE = "factory-story.yml"
 
@@ -116,6 +116,13 @@ def report_of(story, line=""):
             + "\n\n| Ticket | Status | Reason |\n| --- | --- | --- |\n" + rows)
 
 
+def run_jobs():
+    """The jobs of this run, of its latest attempt."""
+    out = run("gh", "api", "--paginate", "--slurp",
+              f"repos/{os.environ['GH_REPO']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/jobs?per_page=100")
+    return [job for page in json.loads(out) for job in page["jobs"]]
+
+
 def summary(text):
     print(text)
     if "GITHUB_STEP_SUMMARY" in os.environ:
@@ -153,7 +160,9 @@ def story_plan(identifier):
         story["branch"] = f"{settings()[3]}{story['id'].lower()}-{slug(story['title'])}"
         sha = api(f"git/ref/heads/{default}")["object"]["sha"]
         api("git/refs", "POST", ref=f"refs/heads/{story['branch']}", sha=sha)
-    output(**{f"wave{n + 1}": json.dumps(w) for n, w in enumerate(planned)},
+    titles = {t["id"]: job_title(t) for t in story["tickets"]} if story else {}
+    # Each ticket with the name of its job, for the graph of the run.
+    output(**{f"wave{n + 1}": json.dumps([{"id": i, "job": titles[i]} for i in w]) for n, w in enumerate(planned)},
            planned=json.dumps([i for w in planned for i in w]),
            parallel=config.get("factory", {}).get("maxTickets", 3))
     summary(report_of(story) if story else f"### {identifier}\n\n{why} Nothing to do.")
@@ -174,6 +183,9 @@ def story_final(identifier, planned):
     pr, line = open_final(story, kind, default) if kind else (None, "not yet")
     where = f" #{pr['number']}" if pr else ""
     summary(report_of(story, f"Final pull request{where}: {line}."))
+    table = progress(run_jobs())
+    if table:
+        summary(table)
     if kind == "ready" and not pr["merged_at"]:
         final_wait(pr["number"])
 

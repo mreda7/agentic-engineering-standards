@@ -63,6 +63,12 @@ def select(files, since_files, state, screens, checklists):
     return [n for n in names if n in waiting or in_scope(n, since_files, screens, checklists)]
 
 
+def title_of(reviewer):
+    """The name of the job of a reviewer: Code review, UI review, or `name` checklist review."""
+    known = {"code": "Code", "security": "Security", "ui": "UI", "ux": "UX"}
+    return f"{known[reviewer]} review" if reviewer in known else f"{reviewer} checklist review"
+
+
 def settle(finding, judged, final, can_remove):
     """Status of a blocking or must-fix finding that is still there."""
     if not final:

@@ -72,11 +72,17 @@ The jobs of a pipeline:
 
 | Job | Does |
 | --- | --- |
-| Plan | reads Linear, creates the story branch, sorts the tickets into waves (5 at most) |
-| Wave n · ticket | Implement (one session), Implement again if it failed, then the rounds of its pull request |
-| Round n | CI (waits for the CI of the head), Review (the reviewers), Fix (one session, if something is red) |
-| Merge | waits for the auto-merge of the pull request into the story branch |
+| Planning the tickets | reads Linear, creates the story branch, sorts the tickets into waves (5 at most) |
+| ABC-13 · title (wave n) | one ticket: the jobs below |
+| Implementation | one session writes the tests, then the code, and opens the pull request |
+| Implementation, second attempt | only if the first failed: continues from its branch |
+| Round n | Waiting for CI, then Reviews (Code review, Security review…, Review verdict), then a fix if something is red: Fixing the red checks, Fixing the review findings or Removing the refused code |
+| Merging into the story branch | waits for the auto-merge of the pull request |
 | Final pull request | opens or refreshes it, the decisions in its description, turns on its auto-merge, and waits for its merge |
+
+**Following a run.** In the graph, each ticket is one node, named by its identifier and its title; open it for its
+rounds. The summary of the run ends with a table: one row per ticket, its steps round by round (✅ ❌ ⏳), each a link
+to the log of its job.
 
 **Waves.** A ticket runs after the tickets that block it, and never in the same wave as a ticket of the same area
 (`**Area:**` in its spec; without it, the ticket is alone in its wave). At most `factory.maxTickets` tickets run at
@@ -84,7 +90,7 @@ once (`agentic.config.json`, 3 by default), per story. A ticket that waits for s
 human ticket, another story) is left out: the launcher starts a new pipeline once it is free.
 
 **The CI is not a job of the pipeline**: GitHub does not let a reusable workflow call the CI of the project, whose
-name changes from one project to the next. The CI runs on the pull request as usual, and the job CI waits for it,
+name changes from one project to the next. The CI runs on the pull request as usual, and the job Waiting for CI waits for it,
 a few minutes. The pipeline gets the name of that workflow in `ci`.
 
 **When the launcher starts a pipeline.** The story is in `Todo`, `In Progress` or `In Review`, no pipeline of it is
@@ -125,7 +131,7 @@ second time, in another way, which would then conflict. After that merge, the ne
 **The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
 concerned, through `fix`. The final pull request lists what to redo in a new ticket.
 
-A session that does not finish pushes its commits, and the job Implement again continues from the branch. After two
+A session that does not finish pushes its commits, and the job Implementation, second attempt, continues from the branch. After two
 failed sessions, the ticket stops, with the tickets that wait for it; the others go on. A conflict with the story
 branch stops it too: resolve it on the branch of its pull request, then start the pipeline of the story again, not
 "Re-run failed jobs": the new head needs its CI and its review, and the new run takes the pull request where it is.
@@ -236,10 +242,12 @@ rulesets, Linear, relay): only the workflows change.
 ## To test in the pilot
 
 - `$/.github/workflows/…` calls the reusable workflows of these standards at the same commit, at every level.
-- The graph of a run shows the waves, the rounds and their jobs; a matrix of reusable workflows works with
-  `max-parallel` from an output.
+- The graph of a run shows one node per ticket, named by its identifier and title, and its rounds inside; a matrix of
+  reusable workflows works with `max-parallel` from an output.
+- The table of the summary lists every ticket and its steps: the API names the job of a called workflow
+  "caller / called", as `step_of` in `story_rules.py` expects, and `actions: read` lets the final job list them.
 - The jobs of a ticket in a later wave wait for the merge of the tickets it waits for.
-- A status posted by the pipeline satisfies the required check `review`, and the job Merge sees the auto-merge.
+- A status posted by the pipeline satisfies the required check `review`, and the job Merging into the story branch sees the auto-merge.
 - The agent of `fix` can run the project's checks, its local database included.
 - A story moved to `Todo` in Linear starts the launcher through the relay, which starts the pipeline; the hourly
   launcher starts nothing while it runs, and nothing after it failed.

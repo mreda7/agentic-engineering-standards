@@ -48,7 +48,7 @@ env:
 
 jobs:
   plan:
-    name: Plan
+    name: Choosing the reviewers
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -91,7 +91,7 @@ jobs:
       fail-fast: false
       matrix:
         reviewer: ${{ fromJSON(needs.plan.outputs.reviewers) }}
-    name: ${{ matrix.reviewer.name }}
+    name: ${{ matrix.reviewer.title }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -164,7 +164,7 @@ jobs:
           retention-days: 7
 
   conclude:
-    name: Verdict
+    name: Review verdict
     needs: [plan, reviewer]
     if: ${{ !cancelled() && (needs.plan.outputs.action == 'review' || needs.plan.outputs.action == 'stop') }}
     runs-on: ubuntu-latest

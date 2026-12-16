@@ -45,7 +45,7 @@ env:
 
 jobs:
   agent:
-    name: Session
+    name: Writing the fix
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
@@ -159,7 +159,7 @@ jobs:
           retention-days: 7
 
   push:
-    name: Push
+    name: Pushing the fix
     needs: agent
     # An unfinished session leaves a red job, and its work is still pushed.
     if: ${{ !cancelled() }}

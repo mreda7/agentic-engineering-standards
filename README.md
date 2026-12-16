@@ -89,6 +89,11 @@ run, 256 jobs per matrix, 20 concurrent jobs on GitHub Free; standard runners fr
 $0.006 a minute otherwise. Unverified until the pilot: the graph of a run, nested calls through `$/` at every level,
 and `max-parallel` from the output of a job.
 
+Names of the jobs, checked on 2026-12-16 (GitHub documentation, contexts, variables, REST API workflow jobs): the
+name of a job may use `needs` and `matrix`; `GITHUB_RUN_ID` is set on the runner; the jobs of a run are listed 100
+per page, those of its latest attempt by default. Unverified until the pilot: that the API names the job of a called
+workflow "caller / called", which the table of the summary needs.
+
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge
 Function has a public URL and takes a call without a Supabase key when `verify_jwt` is `false`. Unverified until the
