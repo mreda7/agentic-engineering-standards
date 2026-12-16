@@ -160,6 +160,8 @@ jobs:
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+          # The merge brings the workflows of the default branch; the push below checks that it changes no other.
+          permission-workflows: write
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -184,7 +186,15 @@ jobs:
           BASE: ${{ needs.s01-merge.outputs.base }}
         run: |
           git fetch --quiet ../out/update.bundle HEAD
-          git push --quiet origin "FETCH_HEAD:refs/heads/$BRANCH"
+          head=$(git rev-parse FETCH_HEAD)
+          default=$(git ls-remote --symref origin HEAD | awk '/^ref:/ { sub("refs/heads/", "", $2); print $2 }')
+          git fetch --quiet origin "$default"
+          # The agent resolved the conflicts: its workflows must be those of the default branch, nothing else.
+          if ! git diff --quiet FETCH_HEAD "$head" -- .github/workflows; then
+            echo "::error::The update changes workflows of $default: a human must look." >&2
+            exit 1
+          fi
+          git push --quiet origin "$head:refs/heads/$BRANCH"
           ../standards/scripts/factory.py update-pr "$STORY"
 
   s03-round-1:
@@ -282,6 +292,7 @@ jobs:
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
+          permission-workflows: write  # the merge brings the workflows of the default branch
       - name: Check out the standards
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

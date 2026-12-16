@@ -4,6 +4,16 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.12.3 - 2026-12-16
+
+- The update of a story branch from the default branch (job Updating from main) asks the factory App for the
+  Workflows permission: GitHub refuses an App the push of a merge that brings in changed workflows. It pushes only if
+  the workflows of the merge are those of the default branch, since an agent resolved its conflicts. The other jobs
+  still leave the permission out.
+- To upgrade: give the factory App the Workflows permission (read and write) and accept it on the installation, then
+  change the tag to `v0.12.3` in `factory-story.yml` (its 9 references), `factory.yml` and `.claude/settings.json`.
+  Without the permission, the job Updating from main fails at its token.
+
 ## 0.12.2 - 2026-12-16
 
 - A pull request into the story branch that GitHub does not auto-merge, though it is mergeable with its review green

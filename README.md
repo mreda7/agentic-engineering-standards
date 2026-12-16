@@ -115,6 +115,15 @@ the commit of a resolved conflict, the refusal of a conflict marker left, and th
 after the last one of the default branch (`git ls-tree` takes no `:(glob)` pathspec, `git diff` does). Unverified
 until the next run of two stories in parallel: the job Updating from main on GitHub.
 
+Workflows permission, checked on 2026-12-16 (GitHub Apps docs, `actions/create-github-app-token` README): an App
+that edits files of `.github/workflows` needs the Workflows permission, and the token asks for it with
+`permission-workflows`; asking for a permission the installation lacks fails. The docs do not say whether a pushed
+merge that brings in the workflows of the default branch counts as an edit, nor whether merging a pull request does:
+both are assumed, unverified until the first job Updating from main whose merge brings a workflow.
+
+Auto-merge, seen on 2026-12-16 in the pilot: GitHub once never started the auto-merge of a pull request that was
+mergeable, with its required check green, and logged no ruleset evaluation for it; the docs describe no such case.
+
 Seen on GitHub on 2026-12-16, in the pilot and in throwaway runs: the API names the job of a called workflow
 "caller / called"; the graph draws the jobs of a matrix in one box and flattens the other calls of reusable workflows
 into the line of the run; a box is titled by the name of its job only when that name is fixed, else by its job id;
