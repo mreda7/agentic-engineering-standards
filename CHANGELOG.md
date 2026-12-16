@@ -8,6 +8,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   requires a Git repository with a `package.json`, records `existingUi` (`origin`, `baseline` commit) in
   `agentic.config.json` without overwriting it, scans the whole history for secrets with gitleaks when installed,
   and prints the next steps of the mode. First step of [the existing UI mode](docs/spec-existing-ui.md).
+- `/plan-prd` with `existingUi`: reads the screens from the code (routes, files, data sources, missing states), and
+  plans a first milestone, `Foundation`: checks, a locked screen tour with a temporary visual check, design tokens,
+  mock data behind adapters, the end of the visual check, accessibility (`skills/plan-prd/references/existing-ui.md`,
+  `planning.md` § PRD). Stories then change the existing screens instead of building them.
 
 ## 0.14.0 - 2026-12-16
 
