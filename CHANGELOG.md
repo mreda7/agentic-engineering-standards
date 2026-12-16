@@ -4,6 +4,15 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.12.2 - 2026-12-16
+
+- A pull request into the story branch that GitHub does not auto-merge, though it is mergeable with its review green
+  and its auto-merge on, is merged by the factory after 2 minutes, with the method of its auto-merge. GitHub once
+  never started such an auto-merge: the job failed after 15 minutes, and every later ticket of the story waited.
+  The jobs Merging into the story branch get the token of the factory App for it.
+- To upgrade: change the tag to `v0.12.2` in `factory-story.yml` (its 9 references), `factory.yml` and
+  `.claude/settings.json`.
+
 ## 0.12.1 - 2026-12-16
 
 - Launch milestone: `/plan-prd` and `/discovery` plan what only the hosted environments or the launch need
