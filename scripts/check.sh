@@ -19,6 +19,28 @@ scripts/factory.py --self-test
 long=$(awk 'length > 120 { print FILENAME ":" FNR }' scripts/factory.py scripts/factory/*.py scripts/factory/tests/*.py)
 [[ -z "$long" ]] || { echo "lines over 120 characters:"; echo "$long"; exit 1; }
 
+echo "== init-project.sh"
+fixture=$(mktemp -d)
+trap 'rm -rf "$fixture"' EXIT
+mkdir "$fixture/plain" "$fixture/ui"
+git -C "$fixture/ui" init -q
+git -C "$fixture/ui" -c user.name=t -c user.email=t@example.com commit -q --allow-empty -m init
+if scripts/init-project.sh --existing-ui lovable "$fixture/ui" >/dev/null 2>&1; then
+  echo "init-project.sh: accepted an existing UI without package.json"; exit 1
+fi
+echo '{}' >"$fixture/ui/package.json"
+scripts/init-project.sh --existing-ui lovable "$fixture/ui" >/dev/null
+jq -e --arg head "$(git -C "$fixture/ui" rev-parse HEAD)" \
+  '.existingUi == {origin: "lovable", baseline: $head} and .defaultBranch == "main"' "$fixture/ui/agentic.config.json" \
+  >/dev/null || { echo "init-project.sh: existingUi not recorded"; exit 1; }
+again=$(scripts/init-project.sh --existing-ui other "$fixture/ui")
+[[ "$again" == *"kept: existingUi"* ]] && jq -e '.existingUi.origin == "lovable"' "$fixture/ui/agentic.config.json" \
+  >/dev/null || { echo "init-project.sh: overwrote existingUi"; exit 1; }
+scripts/init-project.sh "$fixture/plain" >/dev/null
+jq -e 'has("existingUi") | not' "$fixture/plain/agentic.config.json" >/dev/null \
+  || { echo "init-project.sh: existingUi without the option"; exit 1; }
+echo "init-project.sh: all cases pass"
+
 echo "== Linear relay"
 if command -v node >/dev/null; then
   node templates/supabase/functions/linear-to-factory/relay.test.ts

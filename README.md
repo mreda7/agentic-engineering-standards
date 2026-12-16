@@ -46,6 +46,10 @@ workflows of the factory, and `.claude/settings.json`, which pins the Claude Cod
 installs the plugin once: `claude plugin install agentic@agentic-engineering-standards --scope project`. Then follow
 [docs/factory.md](docs/factory.md) § Set up a project.
 
+A project that starts from a UI prototype (Lovable…) passes `--existing-ui <tool>`, on a clone of the prototype's
+repository: `init-project.sh` records it in `agentic.config.json` and scans the history for secrets
+([spec](docs/spec-existing-ui.md)).
+
 ## Repository layout
 
 | Path                  | What                                                                  | Edited by hand |
