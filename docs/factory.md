@@ -84,8 +84,11 @@ The jobs of a pipeline:
 
 **Following a run.** The list of jobs groups the jobs of each ticket under its name, "ABC-13 · title", in the order
 they run. In the graph, each ticket is one box, Ticket-1 to Ticket-6, with its jobs inside, from Writing tests and
-code to Merging into the story branch. The summary of the run ends with a table: one row per ticket, its steps round
-by round (✅ ❌ ⏳), each a link to the log of its job. GitHub shows it once the run ends.
+code to Merging into the story branch. The summary of the run ends with its report: the story with its totals
+(tickets merged, time, Claude sessions, tokens, cost in dollars), one row per ticket (result, time, rounds, tokens,
+cost), and under each ticket, folded, its steps round by round (✅ ❌ ⏳) with their time, tokens and cost, each a link
+to the log of its job. GitHub shows it once the run ends. The cost is what Claude Code counts at API prices: on a
+subscription, it measures use, not a bill.
 
 How GitHub draws a run decides the shape of `factory-story`: the list of jobs groups by the jobs at the top of the
 run, so the tickets are there; the graph draws the jobs of a matrix in a box and flattens the other calls, so each
@@ -266,7 +269,9 @@ rulesets, Linear, relay): only the workflows change.
 - The checks of a ticket run in its round: `factory-ci` fails on a red check, the round fixes it, the run ends green;
   the UI and UX reviewers get the screenshots; no CI or Agentic PR checks run appears for a ticket pull request.
 - The launcher deletes its earlier runs that started nothing, and keeps those with the job Pipelines started.
-- The table of the summary lists every ticket and its steps: `actions: read` lets the final job list them.
+- The report of the summary lists every ticket and its steps: `actions: read` lets the final job list them and
+  download the numbers of each Claude session (artifacts `usage-*`: the last message of its execution file, never
+  its transcript).
 - A ticket starts once the one before it has merged, or stopped: a stopped ticket stops only those that wait for it.
 - A status posted by the pipeline satisfies the required check `review`, and the job Merging into the story branch sees the auto-merge.
 - The agent of `fix` can run the project's checks, its local database included.

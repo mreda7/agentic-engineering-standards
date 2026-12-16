@@ -3,13 +3,16 @@ carries the story from its tickets to the merge of its final pull request."""
 import json
 import os
 import re
+from datetime import datetime, timezone
+from pathlib import Path
 
 from .config import settings
 from .github import api, as_app, auto_merge, label, output, ours, owner, pages, run
-from .pipeline import final_wait
 from .linear import STORIES, STORY, blockers_of, linear, truncated
+from .pipeline import final_wait
+from .report import report, usage_of
 from .review_rules import STOPPED, decode
-from .story_rules import (FINAL, MAX_TICKETS, classify, delivered, final_body, final_of, has_id, job_title, progress,
+from .story_rules import (FINAL, MAX_TICKETS, classify, delivered, final_body, final_of, has_id, job_title,
                           run_of, sequence, slug, work)
 
 PIPELINE = "factory-story.yml"
@@ -125,6 +128,19 @@ def run_jobs():
     return [job for page in json.loads(out) for job in page["jobs"]]
 
 
+def run_usage():
+    """The usage of the Claude sessions of this run: {check run id: usage}. Each session leaves the last message of its
+    execution file in $USAGE/<check run id>.json (.github/workflows/factory-ticket.yml)."""
+    folder = Path(os.environ.get("USAGE", "usage"))
+    found = {}
+    for path in folder.glob("*.json"):
+        try:
+            found[path.stem] = usage_of([json.loads(path.read_text())])
+        except ValueError:
+            continue
+    return found
+
+
 def summary(text):
     print(text)
     if "GITHUB_STEP_SUMMARY" in os.environ:
@@ -183,11 +199,10 @@ def story_final(identifier, planned):
             t["status"], t["reason"] = "stopped", "its pull request did not merge: see the jobs of this run"
     kind = final_of(story["tickets"])
     pr, line = open_final(story, kind, default) if kind else (None, "not yet")
-    where = f" #{pr['number']}" if pr else ""
-    summary(report_of(story, f"Final pull request{where}: {line}."))
-    table = progress(run_jobs())
-    if table:
-        summary(table)
+    pulls = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['GH_REPO']}/pull"
+    where = f" [#{pr['number']}]({pulls}/{pr['number']})" if pr else ""
+    final = f"Final pull request{where}: {line}."
+    summary(report(story, planned, run_jobs(), run_usage(), datetime.now(timezone.utc), pulls, final))
     if kind == "ready" and not pr["merged_at"]:
         final_wait(pr["number"])
 

@@ -1,6 +1,9 @@
-"""Stories and tickets: statuses, manual start, scheduling, final pull request."""
+"""Stories and tickets: statuses, manual start, scheduling, final pull request, report of a run."""
+from datetime import datetime, timezone
+
+from ..report import duration, report, tokens, usage_of
 from ..story_rules import (BLOCKING, FINAL, classify, delivered, final_body, final_of, final_state, has_id, job_title,
-                           progress, refusal, run_of, sequence, slug, step_of, ticket_body, work)
+                           refusal, run_of, sequence, slug, step_of, ticket_body, work)
 
 NAMES = {"todo": "Todo", "inProgress": "In Progress", "inReview": "In Review"}
 PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "conflict": False}
@@ -127,19 +130,43 @@ def cases(check):
           [("B-2 · Login", c, lb) for c, lb in (
               ("Implementation", "session"), ("Implementation", "retry"), ("Round 1", "checks"))] + [None] +
           [("B-2 · Login", c, lb) for c, lb in (
-              ("Round 2", "Code"), ("Round 2", "api checklist"), ("Round 1", "fix checks"),
+              ("Round 2", "Code review"), ("Round 2", "api checklist review"), ("Round 1", "fix checks"),
               ("Merge", "merged"))] + [None])
 
-    def job(name, conclusion="success", status="completed"):
-        return {"name": f"{t} / {name}", "status": status, "conclusion": conclusion, "html_url": "u"}
+    # The report of a run
+    check("usage", (usage_of([{"type": "assistant"}, {"type": "result", "total_cost_usd": 1.5, "usage": {
+        "input_tokens": 10, "output_tokens": 20, "cache_creation_input_tokens": 30, "cache_read_input_tokens": 40}}]),
+                    usage_of([{"type": "assistant"}])), ({"cost": 1.5, "tokens": 100}, None))
+    check("duration", [duration(s) for s in (42, 600, 7500)], ["42 s", "10 min", "2 h 05 min"])
+    check("tokens", [tokens(n) for n in (0, 999, 1234, 56789, 1_234_567)], ["—", "999", "1.2 k", "57 k", "1.2 M"])
 
-    table = progress([job("Merging into the story branch", status="in_progress", conclusion=None),
-                      job("Implementation / Writing tests and code"), job("Implementation / Opening the pull request",
-                                                                          "failure"),
-                      job("Round 2 / Running the checks"), job("Round 3 / Running the checks", "skipped"),
-                      job("Round 1 / Running the checks")])
-    check("progress", table.splitlines()[-3:], [
-        "| Ticket | Implementation | Round 1 | Round 2 | Merge |", "| --- | --- | --- | --- | --- |",
-        "| B-2 · Login | [❌ session](u) | [✅ checks](u) | [✅ checks](u) | [⏳ merged](u) |"])
-    check("progress, no ticket", progress([{"name": "Story B-1 / Planning the tickets", "status": "completed",
-                                            "conclusion": "success", "html_url": "u"}]), "")
+    def job(name, check_run, start, end, conclusion="success", status="completed"):
+        return {"name": f"{t} / {name}", "status": status, "conclusion": conclusion, "html_url": f"u{check_run}",
+                "check_run_url": f"https://api/check-runs/{check_run}", "started_at": f"2026-01-01T10:{start}:00Z",
+                "completed_at": end and f"2026-01-01T10:{end}:00Z"}
+
+    jobs = [{"name": "Story B-1 / Planning the tickets", "status": "completed", "conclusion": "success",
+             "html_url": "u0", "started_at": "2026-01-01T10:00:00Z", "completed_at": "2026-01-01T10:01:00Z"},
+            job("Implementation / Writing tests and code", 1, "01", "11"),
+            job("Implementation / Opening the pull request", 2, "11", "12", "failure"),
+            job("Round 1 / Running the checks", 3, "12", "15"), job("Round 1 / Reviews / Code review", 4, "15", "20"),
+            job("Round 2 / Running the checks", 5, "20", "20", "skipped"),
+            job("Merging into the story branch", 6, "20", None, status="in_progress", conclusion=None)]
+    story = {"id": "B-1", "title": "Login", "tickets": [
+        ticket("B-2", title="Login", status="done", pr={"number": 7}),
+        ticket("B-3", status="stopped", reason="its sessions failed")]}
+    usage = {"1": {"cost": 2.5, "tokens": 1_500_000}, "4": {"cost": 0.5, "tokens": 20_000}}
+    text = report(story, ["B-2", "B-3"], jobs, usage, datetime(2026, 1, 1, 10, 30, tzinfo=timezone.utc), "p",
+                  "Final pull request: not yet.")
+    kept = ("**", "| [", "| B-3 ·", "| **", "<details>")
+    check("report", [line for line in text.splitlines() if line.startswith(kept) or "›" in line], [
+        "**1 of 2 tickets merged** · 30 min · 2 Claude sessions · 1.5 M tokens · $3.00",
+        "| [B-2 · Login](p/7) | ✅ merged | 29 min | 1 | 1.5 M | 3.00 |",
+        "| B-3 · t | ⛔ stopped: its sessions failed | — | 0 | — | — |",
+        "| **Story** | **1 of 2 merged** | **30 min** | **1** | **1.5 M** | **3.00** |",
+        "<details><summary><b>B-2 · Login</b> · ✅ merged · 29 min · 1.5 M tokens · $3.00</summary>",
+        "| [Implementation › session](u2) | ❌ | 11 min | 1.5 M | 2.50 |",
+        "| [Round 1 › checks](u3) | ✅ | 3 min | — | — |",
+        "| [Round 1 › Code review](u4) | ✅ | 5 min | 20 k | 0.50 |",
+        "| [Merge › merged](u6) | ⏳ | 10 min | — | — |",
+        "<details><summary>Every ticket of the story</summary>"])
