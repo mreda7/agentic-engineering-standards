@@ -67,9 +67,9 @@ skipped when the code already meets it:
 
 1. **Checks:** the commands of `AGENTS.md` (typecheck, lint, format, unit tests) run and pass; strict
    types; the CI of the project.
-2. **Baseline end-to-end test:** visits every route and takes its screenshots. This test is locked:
-   the screenshots of the baseline are the reference images of the UI review, in place of
-   `docs/design/`.
+2. **Screen tour:** an end-to-end test that visits every route and takes its screenshots. It is
+   locked, so that every later ticket keeps it: the reviews take their reference images with it
+   (§ 4), in place of `docs/design/`.
 3. **Design tokens:** raw colors, fonts and radii move to the theme file; the screens use tokens.
 4. **Mock data behind adapters:** each literal or mock data source becomes an adapter with a
    simulated implementation, so that stories replace it without touching the screen.
@@ -77,7 +77,7 @@ skipped when the code already meets it:
 
 Tickets 3 and 4 change no pixel, and a pixel comparison proves it: ticket 2 also adds a
 **Foundation-only visual check**, outside the locked tests, that compares each screen with its
-baseline (Playwright `toHaveScreenshot`, with dates, random data and animations frozen, and a small
+image at the start of the milestone (Playwright `toHaveScreenshot`, with dates, random data and animations frozen, and a small
 tolerance for font rendering). Deterministic and free of tokens, it catches a shifted button or a
 changed color that a reviewer can miss. Ticket 5 removes it first, since accessibility fixes may
 change pixels on purpose (contrast, focus): from there on, as in the stories, screens change on
@@ -89,7 +89,18 @@ judge them from then on (§ 4).
 - `review/spec.md`: a ticket on an existing screen names its file, and its criteria say what
   changes on screen; without that, it is a finding.
 - UI and UX reviewers: when `existingUi` is set, they compare the screenshots of the pull request
-  with those of the baseline, and flag a change that the ticket does not ask for.
+  with those of **its base**, the screens as they are before this change, and flag a change that the
+  ticket does not ask for. Not with the screenshots of the import: once a story changes a screen,
+  those are out of date. A later ticket would be blamed for a change already merged, and a return to
+  the old screen would look right.
+- The reference images reach the reviewers through the workflow: they have no shell to fetch an
+  artifact, and `factory-review.yml` gives them only the screenshots of the head
+  (`screenshots-<head>`). The job Running the checks of `factory-round.yml` also runs the screen
+  tour on the base of the pull request (the merge base with its base branch, in a Git worktree, on
+  the local stack already started) and uploads `screenshots-base-<head>`. `factory-review.yml`
+  downloads it next to the others, and the prompt of the reviewers names both folders. No base
+  screenshot (a base without the screen tour, a run that failed): the reviewers judge without a
+  reference and say so; the round goes on.
 
 ## After the import
 
@@ -107,7 +118,10 @@ branch.
 
 ## Delivery
 
-Three pull requests, in this order: `init-project.sh` and the config key; `/plan-prd` with its
-reference file and the Foundation milestone in `planning.md`; the review checklists. A release
-after the third. Self-tests: `init-project.sh` on a fixture repository with and without
-`package.json`.
+Four pull requests, in this order: `init-project.sh` and the config key; `/plan-prd` with its
+reference file and the Foundation milestone in `planning.md`; the screenshots of the base in
+`factory-round.yml` and `factory-review.yml`, and their place in the prompt of the reviewers; the
+review checklists. A release after the fourth. Self-tests: `init-project.sh` on a fixture
+repository with and without `package.json`; the prompt of the reviewers with and without base
+screenshots. Cost to measure on the first project: the screen tour on the base adds a build and one
+test to each round.
