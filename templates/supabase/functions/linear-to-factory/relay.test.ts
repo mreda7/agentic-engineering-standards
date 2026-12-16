@@ -14,13 +14,19 @@ function delivery(event: object, secret = env.LINEAR_WEBHOOK_SECRET) {
   });
 }
 
-async function run(request: Request, at = now) {
+// `blocked`: the states of the issues that the moved issue blocks, as Linear returns them; null: Linear fails.
+async function run(request: Request, at = now, key = "", blocked: string[] | null = []) {
   const calls: { url: string; body: string }[] = [];
   const call = async (url: string | URL | Request, init?: RequestInit) => {
+    if (String(url).startsWith("https://api.linear.app/")) {
+      if (blocked === null) return new Response("down", { status: 500 });
+      const nodes = blocked.map((type) => ({ type: "blocks", relatedIssue: { state: { type } } }));
+      return Response.json({ data: { issue: { relations: { nodes } } } });
+    }
     calls.push({ url: String(url), body: String(init?.body) });
     return new Response(null, { status: 204 });
   };
-  const answer = await relay(request, env, at, call as typeof fetch);
+  const answer = await relay(request, key ? { ...env, LINEAR_API_KEY: key } : env, at, call as typeof fetch);
   return { status: answer.status, calls };
 }
 
@@ -36,6 +42,14 @@ for (const [type, name, calls] of [["unstarted", "Todo", 1], ["canceled", "Cance
   ["started", "In Review", 0], ["backlog", "Spec Review", 0]] as const) {
   result = await run(delivery(to(type, name)));
   assert.deepEqual([result.status, result.calls.length], [200, calls], `to ${name}`);
+}
+
+// With a Linear key, Done or Canceled starts the launcher only if it lifts a blocker.
+for (const [name, event, blocked, calls] of [["blocks nothing", moved, [], 0],
+  ["blocks a closed issue", moved, ["completed"], 0], ["blocks an open issue", moved, ["completed", "unstarted"], 1], ["Linear fails", moved, null, 1],
+  ["Todo", to("unstarted", "Todo"), [], 1]] as const) {
+  result = await run(delivery(event), now, "k", blocked === null ? null : [...blocked]);
+  assert.deepEqual([result.status, result.calls.length], [200, calls], `with a Linear key: ${name}`);
 }
 
 result = await run(delivery(moved, "other"));

@@ -92,6 +92,9 @@ jobs:
           # The launcher starts the pipeline as the App; a human can start it too.
           allowed_bots: ${{ inputs.bot }},github-actions
           prompt: Read `${{ runner.temp }}/ticket/prompt.md` in full and do what it says.
+          # Commands of the session see no job summary: a test runner (Vitest, …) would write a report there at
+          # each run. The summary of the run stays the report of the factory.
+          settings: '{"env":{"GITHUB_STEP_SUMMARY":""}}'
           claude_args: |
             --model opus
             --max-turns 300
