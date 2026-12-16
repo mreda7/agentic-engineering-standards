@@ -195,8 +195,9 @@ branch stops it too: resolve it on the branch of its pull request, then start th
 Linear cannot start a GitHub workflow: its webhook sends no token. A Supabase Edge Function receives it, checks its
 signature, and starts the launcher (`factory.yml`) when an issue moves to `Todo` (a go), or to `Done` or `Canceled`
 (a blocker lifted). It ignores the other moves, such as those of a running pipeline to `In Progress` or `In Review`.
-With a Linear key, a move to `Done` or `Canceled` starts the launcher only if the issue blocks an open issue: the
-tickets of a running story are followed by its pipeline, and the hourly launcher catches the rest.
+With a Linear key, a move to `Done` or `Canceled` starts the launcher only if it can start work: the issue blocks an
+open issue, or it is a ticket of an open story whose pipeline is not running (a stopped ticket merged by a human). A
+ticket of a running pipeline is followed by that pipeline.
 
 1. Copy [`linear-to-factory`](../templates/supabase/functions/linear-to-factory/) (without `relay.test.ts`) to
    `supabase/functions/`, and set `verify_jwt` to `false` for it in the Supabase config: Linear sends no Supabase key.

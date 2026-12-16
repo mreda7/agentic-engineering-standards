@@ -108,7 +108,7 @@ Less noise, checked on 2026-12-16: Vitest 5 writes its job summary to `GITHUB_ST
 variable is empty (its source); a setting `env` of Claude Code reaches the commands of its sessions (run of
 Claude Code with `--settings`); the input `settings` of `claude-code-action` v1.0.298 writes `~/.claude/settings.json`
 (its source); in Linear, `Issue.relations` lists the relations whose source is the issue, a `blocks` relation
-blocking its `relatedIssue` (public schema).
+blocking its `relatedIssue`, and `Issue.parent` its parent (public schema).
 
 Seen on GitHub on 2026-12-16, in the pilot and in throwaway runs: the API names the job of a called workflow
 "caller / called"; the graph draws the jobs of a matrix in one box and flattens the other calls of reusable workflows

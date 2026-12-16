@@ -7,7 +7,7 @@ export type Env = {
   GITHUB_TOKEN: string; // fine-grained token, this repository only, Actions: read and write
   GITHUB_REPO: string; // owner/name
   GITHUB_REF?: string; // branch that holds the workflow, main by default
-  // Linear key with Read: a move to Done or Canceled then starts the launcher only if it lifts a blocker.
+  // Linear key with Read: a move to Done or Canceled then starts the launcher only if it can start work (unblocks).
   LINEAR_API_KEY?: string;
 };
 
@@ -27,24 +27,52 @@ function sameText(a: string, b: string): boolean {
   return diff === 0;
 }
 
-// The issues that `id` blocks and that are still open: a move of `id` to Done or Canceled lifts their blocker.
-const BLOCKED = `query($id: String!) {
-  issue(id: $id) { relations(first: 50) { nodes { type relatedIssue { state { type } } } } }
+const OPEN = (type: string) => !["completed", "canceled"].includes(type);
+
+// What a move of an issue to Done or Canceled can unblock: the issues it blocks, and its story.
+const AROUND = `query($id: String!) {
+  issue(id: $id) {
+    parent { identifier state { type } }
+    relations(first: 50) { nodes { type relatedIssue { state { type } } } }
+  }
 }`;
 
-async function liftsBlocker(id: string, key: string, call: typeof fetch): Promise<boolean> {
+// Whether a move to Done or Canceled can start work: it lifts the blocker of an open issue, or it finishes a ticket of
+// an open story whose pipeline is not running (a ticket stopped then merged by a human: the story can end). A ticket
+// of a running pipeline is followed by that pipeline.
+async function unblocks(id: string, key: string, env: Env, call: typeof fetch): Promise<boolean> {
   try {
     const answer = await call("https://api.linear.app/graphql", {
       method: "POST",
       headers: { Authorization: key, "Content-Type": "application/json" },
-      body: JSON.stringify({ query: BLOCKED, variables: { id } }),
+      body: JSON.stringify({ query: AROUND, variables: { id } }),
     });
-    const nodes = (await answer.json()).data.issue.relations.nodes as
-      { type: string; relatedIssue: { state: { type: string } } }[];
-    return nodes.some((r) => r.type === "blocks" && !["completed", "canceled"].includes(r.relatedIssue.state.type));
+    const issue = (await answer.json()).data.issue as {
+      parent: { identifier: string; state: { type: string } } | null;
+      relations: { nodes: { type: string; relatedIssue: { state: { type: string } } }[] };
+    };
+    if (issue.relations.nodes.some((r) => r.type === "blocks" && OPEN(r.relatedIssue.state.type))) return true;
+    if (!issue.parent || !OPEN(issue.parent.state.type)) return false;
+    // The pipeline of a story is named "Software factory · ABC-12", then what it does (factory-story.yml).
+    const name = `Software factory · ${issue.parent.identifier}`;
+    const runs = await call(
+      `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/factory-story.yml/runs?per_page=30`,
+      { headers: github(env) },
+    );
+    const { workflow_runs } = await runs.json() as { workflow_runs: { name: string; status: string }[] };
+    const mine = (r: { name: string }) => r.name === name || r.name.startsWith(`${name} · `);
+    return !workflow_runs.some((r) => r.status !== "completed" && mine(r));
   } catch {
     return true; // unsure: start the launcher, which reads everything again
   }
+}
+
+function github(env: Env) {
+  return {
+    Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+  };
 }
 
 export async function relay(request: Request, env: Env, now = Date.now(), call = fetch): Promise<Response> {
@@ -64,11 +92,10 @@ export async function relay(request: Request, env: Env, now = Date.now(), call =
     !["unstarted", "completed", "canceled"].includes(state?.type)) {
     return new Response("ignored");
   }
-  // Done or Canceled starts nothing unless it lifts a blocker: a ticket of a running story is followed by its
-  // pipeline, and the hourly launcher catches the rest. Without a Linear key, every such move starts the launcher.
+  // Without a Linear key, every move to Done or Canceled starts the launcher.
   const key = env.LINEAR_API_KEY;
-  if (state.type !== "unstarted" && key && !(await liftsBlocker(event.data.id, key, call))) {
-    return new Response("ignored: blocks nothing open");
+  if (state.type !== "unstarted" && key && !(await unblocks(event.data.id, key, env, call))) {
+    return new Response("ignored: unblocks nothing");
   }
   // For the name of the run only: the factory reads everything again.
   const why = `${event.data.identifier ?? "an issue"} ${state.name ?? state.type}`.slice(0, 80);
@@ -76,11 +103,7 @@ export async function relay(request: Request, env: Env, now = Date.now(), call =
     `https://api.github.com/repos/${env.GITHUB_REPO}/actions/workflows/factory.yml/dispatches`,
     {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        Accept: "application/vnd.github+json",
-        "X-GitHub-Api-Version": "2022-11-28",
-      },
+      headers: github(env),
       body: JSON.stringify({ ref: env.GITHUB_REF || "main", inputs: { why } }),
     },
   );

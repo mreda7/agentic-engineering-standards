@@ -9,7 +9,8 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 - The commands of a Claude session no longer write to the job summary: a test runner such as Vitest added a report
   at each run, pages of them before the report of the factory.
 - With a Linear key (`LINEAR_API_KEY`, Read), the Linear relay starts the launcher on a move to `Done` or `Canceled`
-  only if the issue blocks an open issue: no more empty launcher run for each ticket merged.
+  only if it can start work: the issue blocks an open issue, or it is a ticket of an open story whose pipeline is
+  not running. No more empty launcher run for each ticket merged by a pipeline.
 - To upgrade: change the tag to `v0.11.3` in `factory-story.yml` (its 8 references), `factory.yml` and
   `.claude/settings.json`; copy `linear-to-factory` again, set its secret `LINEAR_API_KEY` and deploy it.
 
