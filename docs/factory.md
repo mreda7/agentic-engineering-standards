@@ -183,9 +183,11 @@ branch stops it too: resolve it on the branch of its pull request, then start th
 
 ## Set up a project
 
-1. Create a GitHub App for the factory, installed on the project only: Contents, Pull requests and Actions (read and
-   write), nothing else. It pushes and opens the pull requests, so that the CI of the final one runs (what `GITHUB_TOKEN` does
-   starts no workflow), starts the pipelines, and deletes the launcher runs that started nothing.
+1. Create a GitHub App for the factory, installed on the project only: Contents, Pull requests, Actions and Workflows
+   (read and write), nothing else. It pushes and opens the pull requests, so that the CI of the final one runs (what
+   `GITHUB_TOKEN` does starts no workflow), starts the pipelines, and deletes the launcher runs that started nothing.
+   Only the update of a story branch asks for Workflows: GitHub refuses an App the push of a merge that brings in
+   changed workflows of the default branch.
 2. Copy `factory.yml`, `factory-story.yml` and `agentic-pr-checks.yml` from
    [the templates](../templates/github/workflows/), and add the variables and secrets that `factory-story.yml` lists.
 3. Add `.github/actions/factory-setup/action.yml`, which installs the project and what its tests need.
@@ -226,7 +228,8 @@ A free Supabase project is paused after a week of inactivity: the hourly schedul
 ## Security
 
 - The default and story branches are protected, with required checks.
-- The agent acts through a GitHub App, without the Workflows permission.
+- The agent acts through a GitHub App. Its tokens leave out the Workflows permission, except the update of a story
+  branch, which pushes only if its workflows are those of the default branch.
 - A job that runs the code of a branch has no token that can push or merge: a separate job pushes.
 - Commands of the agent can read its Claude credentials (`CLAUDE_CODE_OAUTH_TOKEN`): hiding them needs the sandbox of
   Claude Code, which blocks Docker, so the local database of the project. Replace the token if a session may have
