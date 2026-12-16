@@ -4,6 +4,11 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- The spec review checks the locked tests of earlier stories (`review/spec.md`, item 11). When a story changes on
+  purpose a behavior that one of them asserts, the spec names the ticket that changes it, the locked file and the
+  assertions to update. That ticket updates them in its own commit (`delivery.md` § Locked tests); before, it stopped
+  on case 4 of `autonomy.md`, since both the old and the new locked tests could not pass.
+
 ## 0.12.3 - 2026-12-16
 
 - The update of a story branch from the default branch (job Updating from main) asks the factory App for the

@@ -92,8 +92,12 @@ each later turn. What is read before the first line of code is paid for during t
 Some tests are written and validated before the implementation, and judge it: a story's
 end-to-end acceptance test, and any reference cases the project declares in its `AGENTS.md`. An
 implementation ticket never modifies them. The only exception is the story's last ticket, which
-may enable a pending story test (remove its skip marker) and nothing else. A locked test that looks
-wrong is a blocking case (`autonomy.md`, case 4).
+may enable a pending story test (remove its skip marker) and nothing else. A second exception: a
+locked test of an earlier story that asserts a behavior the current story changes on purpose. The
+ticket that changes the behavior updates exactly the assertions its spec names
+(`review/spec.md`, item 11), in its own commit, `test(<scope>): update <test> for <story>`, which
+touches only that test and names the spec in its body. A locked test that looks wrong for any other
+reason is a blocking case (`autonomy.md`, case 4).
 
 ## One writer at a time
 
