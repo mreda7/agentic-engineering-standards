@@ -179,7 +179,7 @@ def job_title(ticket):
     return f"{ticket['id']} · " + (title if len(title) <= 50 else title[:49].rstrip() + "…")
 
 
-# The jobs of a run, in the table of its summary (progress). The names are those of .github/workflows/factory*.yml.
+# The jobs of a run, in the report of its summary (report.py). The names are those of .github/workflows/factory*.yml.
 TICKET_JOB = re.compile(r"^[A-Z][A-Z0-9]*-\d+ · ")
 STEP_LABELS = {"Running the checks": "checks", "Fixing the red checks": "fix checks",
                "Fixing the review findings": "fix findings", "Removing the refused code": "removal",
@@ -205,36 +205,9 @@ def step_of(name):
         return parts[i], "Implementation", "retry" if rest[0] != "Implementation" else "session"
     if rest[0].startswith("Round ") and len(rest) > 1:
         label = rest[2] if rest[1] == "Reviews" and len(rest) > 2 else rest[1]
-        label = STEP_LABELS.get(label, label.removesuffix(" review"))
+        label = STEP_LABELS.get(label, label)
         return (parts[i], rest[0], label) if label else None
     if rest[0].startswith("Merging"):
         return parts[i], "Merge", "merged"
     return None
 
-
-def progress(jobs):
-    """The table of the tickets of a run, one row per ticket, one link per step to the log of its job. The jobs of a
-    step (a session and its pull request, a fix and its push) show as one, with the worst result."""
-    rows, columns = {}, []
-    for job in jobs:
-        step, mark = step_of(job["name"]), icon(job)
-        if not step or not mark:
-            continue
-        ticket, column, label = step
-        if column not in columns:
-            columns.append(column)
-        found = rows.setdefault(ticket, {}).setdefault(column, {})
-        if label not in found or ICONS.index(mark) > ICONS.index(found[label][0]):
-            found[label] = (mark, job["html_url"])
-    if not rows:
-        return ""
-
-    def order(column):
-        return (0, 0) if column == "Implementation" else (2, 0) if column == "Merge" else (1, int(column.split()[1]))
-
-    columns.sort(key=order)
-    lines = [f"| {cell(t)} | " + " | ".join(" ".join(f"[{m} {lb}]({u})" for lb, (m, u) in steps.get(c, {}).items())
-                                         for c in columns) + " |" for t, steps in rows.items()]
-    legend = "✅ passed · ❌ failed · ⛔ canceled · ⏳ running."
-    return (f"### Tickets of this run\n\n{legend} Each link opens the log of its job.\n\n"
-            + table(["Ticket", *columns], lines))

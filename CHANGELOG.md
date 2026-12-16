@@ -4,6 +4,14 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.11.2 - 2026-12-16
+
+- The summary of a story run ends with a report: the story and its totals (tickets merged, time, Claude sessions,
+  tokens, cost in dollars), one row per ticket, and under each ticket, folded, its steps with their time, tokens and
+  cost. It replaces the table of 0.11.0. Each Claude session leaves its numbers in an artifact `usage-<job>`.
+- To upgrade: change the tag to `v0.11.2` in `factory-story.yml` (its 8 references), `factory.yml` and
+  `.claude/settings.json`.
+
 ## 0.11.1 - 2026-12-16
 
 - A run reads from top to bottom. The list of jobs groups the jobs of each ticket under its name ("BON-253 · Login

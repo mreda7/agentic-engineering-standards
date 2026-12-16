@@ -138,6 +138,24 @@ jobs:
             --setting-sources user
             --strict-mcp-config
             --json-schema '{"type":"object","additionalProperties":false,"required":["summary","answers"],"properties":{"summary":{"type":"string"},"answers":{"type":"array","items":{"type":"object","additionalProperties":false,"required":["id","action","reason"],"properties":{"id":{"type":"string"},"action":{"enum":["fixed","declined"]},"reason":{"type":"string"}}}}}}'
+      # Only the numbers of the session, for the report of the run (factory-final.yml): never its transcript.
+      - name: Count the tokens and the cost
+        if: ${{ !cancelled() && steps.claude.outcome != 'skipped' }}
+        env:
+          EXECUTION: ${{ runner.temp }}/claude-execution-output.json # written even when the session fails
+          CHECK: ${{ job.check_run_id }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/usage"
+          [[ -s "$EXECUTION" ]] || exit 0
+          jq -c 'map(select(.type == "result")) | last // empty | {type, total_cost_usd, usage}' "$EXECUTION" \
+            >"$RUNNER_TEMP/usage/$CHECK.json" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.claude.outcome != 'skipped' }}
+        with:
+          name: usage-${{ job.check_run_id }}
+          path: ${{ runner.temp }}/usage
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Keep the result
         if: ${{ !cancelled() }}
         env:

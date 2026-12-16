@@ -97,6 +97,13 @@ workflow of these standards cannot call the CI of a project; `branches-ignore` o
 branch; deleting a run needs write access. Unverified until the pilot: that the `check_run_url` of a job ends with
 its `check_run_id`.
 
+Report of a run, checked on 2026-12-16 (source code of `claude-code-action` v1.0.298, `action.yml` of
+`upload-artifact` v7.0.2 and `download-artifact` v8.0.2): the action writes every message of a session to
+`$RUNNER_TEMP/claude-execution-output.json`, also when the session fails; its last message, of type `result`, holds
+`total_cost_usd` and `usage` (input, output, cache creation and cache read tokens); `download-artifact` takes
+`pattern` and `merge-multiple`, `upload-artifact` takes `if-no-files-found`. Unverified until the next run: the
+report on a real story.
+
 Seen on GitHub on 2026-12-16, in the pilot and in throwaway runs: the API names the job of a called workflow
 "caller / called"; the graph draws the jobs of a matrix in one box and flattens the other calls of reusable workflows
 into the line of the run; a box is titled by the name of its job only when that name is fixed, else by its job id;
