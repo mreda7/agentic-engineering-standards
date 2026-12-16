@@ -139,6 +139,20 @@ def final_of(tickets):
     return "ready" if found <= {"done", "ignored"} else "draft"
 
 
+def final_state(pr):
+    """While the pipeline waits for its final pull request: "merged", "wait", or why it stops waiting."""
+    if pr["merged_at"]:
+        return "merged"
+    if pr["state"] != "open":
+        return "closed without a merge"
+    if pr["mergeable_state"] == "dirty":
+        return (f"conflicts with {pr['base']['ref']}: resolve it on the story branch; its auto-merge merges it once "
+                "its CI is green")
+    if not pr["auto_merge"]:
+        return f"has no auto-merge: is a check required on {pr['base']['ref']}? Merge it by hand"
+    return "wait"
+
+
 def final_body(story, findings, unreviewed=()):
     """The part of the final description that the factory writes.
     - findings: (pull request, finding) decided by the reviewers in the merged pull requests;

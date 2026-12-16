@@ -1,11 +1,12 @@
 """Stories: the launcher (command `start`) and the steps of a story pipeline (`story-plan`, `story-final`), which
-carries the story from its tickets to the auto-merge of its final pull request."""
+carries the story from its tickets to the merge of its final pull request."""
 import json
 import os
 import re
 
 from .config import settings
 from .github import api, as_app, auto_merge, label, output, ours, owner, pages, run
+from .pipeline import final_wait
 from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .review_rules import STOPPED, decode
 from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id, run_of,
@@ -159,8 +160,8 @@ def story_plan(identifier):
 
 
 def story_final(identifier, planned):
-    """After the waves: opens or refreshes the final pull request, with its auto-merge when every ticket is done.
-    `planned`: the tickets of this run; one that did not merge is stopped."""
+    """After the waves: opens or refreshes the final pull request, with its auto-merge when every ticket is done, then
+    waits for its merge. `planned`: the tickets of this run; one that did not merge is stopped."""
     planned = json.loads(planned or "[]")
     # A ticket of this run without a pull request: its sessions failed, or it was refused.
     story, why, _, _, default = load(identifier, failed=planned)
@@ -173,6 +174,8 @@ def story_final(identifier, planned):
     pr, line = open_final(story, kind, default) if kind else (None, "not yet")
     where = f" #{pr['number']}" if pr else ""
     summary(report_of(story, f"Final pull request{where}: {line}."))
+    if kind == "ready" and not pr["merged_at"]:
+        final_wait(pr["number"])
 
 
 def idle(story):

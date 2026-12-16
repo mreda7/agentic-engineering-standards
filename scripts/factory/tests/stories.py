@@ -1,6 +1,6 @@
 """Stories and tickets: statuses, manual start, scheduling, final pull request."""
-from ..story_rules import (BLOCKING, FINAL, area, classify, delivered, final_body, final_of, has_id, overlap, refusal,
-                           run_of, slug, ticket_body, waves, work)
+from ..story_rules import (BLOCKING, FINAL, area, classify, delivered, final_body, final_of, final_state, has_id,
+                           overlap, refusal, run_of, slug, ticket_body, waves, work)
 
 NAMES = {"todo": "Todo", "inProgress": "In Progress", "inReview": "In Review"}
 PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "conflict": False}
@@ -95,6 +95,15 @@ def cases(check):
                     final("human", "blocked")),
           ("ready", "ready", "draft", None, None))
     check("final, nothing merged", final_of([ticket("X", status="stopped")]), None)
+
+    def state(**more):
+        pr = {"merged_at": None, "state": "open", "mergeable_state": "blocked", "base": {"ref": "main"},
+              "auto_merge": {"merge_method": "squash"}, **more}
+        return final_state(pr).split(":")[0]
+
+    check("final state", (state(), state(merged_at="2026-12-16T00:00:00Z", state="closed"), state(state="closed"),
+                          state(mergeable_state="dirty"), state(auto_merge=None)),
+          ("wait", "merged", "closed without a merge", "conflicts with main", "has no auto-merge"))
     story = {"id": "S-1", "tickets": [ticket("D", status="done", pr=PULL), ticket("X", status="stopped", reason="why")]}
     kept = {"title": "t", "severity": "blocking", "status": "kept", "risk": "r", "file": "a", "line": 1}
     body = final_body(story, [(1, kept)])

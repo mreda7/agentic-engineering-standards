@@ -23,7 +23,7 @@ factory    the launcher starts the pipeline of the story: one run, "Software fac
 plan       sorts the ready tickets into waves
 wave       per ticket, in parallel: one session (tests, then code) → pull request to the story branch,
            then rounds of CI, review and fix → auto-merge into the story branch
-final      no ticket left → opens the final pull request, with its auto-merge
+final      no ticket left → opens the final pull request, with its auto-merge, and waits for its merge
 GitHub     merges it into the default branch once its CI passes, mails the developer
 ```
 
@@ -76,7 +76,7 @@ The jobs of a pipeline:
 | Wave n · ticket | Implement (one session), Implement again if it failed, then the rounds of its pull request |
 | Round n | CI (waits for the CI of the head), Review (the reviewers), Fix (one session, if something is red) |
 | Merge | waits for the auto-merge of the pull request into the story branch |
-| Final pull request | opens or refreshes it, the decisions in its description, and turns on its auto-merge |
+| Final pull request | opens or refreshes it, the decisions in its description, turns on its auto-merge, and waits for its merge |
 
 **Waves.** A ticket runs after the tickets that block it, and never in the same wave as a ticket of the same area
 (`**Area:**` in its spec; without it, the ticket is alone in its wave). At most `factory.maxTickets` tickets run at
@@ -134,6 +134,9 @@ branch stops it too: resolve it on the branch of its pull request, then start th
   the default branch decide. A kept blocking finding or a destructive migration is listed, and stops nothing. The
   pipeline first assigns the pull request to the GitHub logins of `notify` in `agentic.config.json`, so GitHub mails
   them the merge.
+- The run of the story ends when the final pull request merges: green, the story is in the default branch. It fails
+  if the pull request is closed, conflicts with the default branch, loses its auto-merge, or has not merged after
+  20 minutes (a red check, seen only then). A conflict: resolve it on the story branch, and the auto-merge merges it.
 - No external reviewer on it for now: each ticket was reviewed by the reviewers of the factory. A review of the whole
   story (Claude's code review, or a reviewer of the factory) is to try next.
 
@@ -236,5 +239,6 @@ rulesets, Linear, relay): only the workflows change.
 - The agent of `fix` can run the project's checks, its local database included.
 - A story moved to `Todo` in Linear starts the launcher through the relay, which starts the pipeline; the hourly
   launcher starts nothing while it runs, and nothing after it failed.
-- The final pull request merges once its CI passes, and GitHub mails its assignees the merge.
+- The final pull request merges once its CI passes, GitHub mails its assignees the merge, and the run of the story
+  ends then, green.
 - Installing the project is fast enough on a GitHub runner. If not, consider Cursor cloud agents for `ticket`.

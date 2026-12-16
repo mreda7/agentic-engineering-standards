@@ -1,5 +1,5 @@
 # The pipeline of one story (docs/factory.md): its tickets in waves, each one implemented, checked, reviewed and
-# merged into the story branch; then the final pull request, with its auto-merge. One run per story, started by the
+# merged into the story branch; then the final pull request, until it merges. One run per story, started by the
 # launcher (factory.yml) or by hand. scripts/factory.py decides; agents judge.
 name: Software factory
 
@@ -212,7 +212,7 @@ jobs:
     needs: [plan, wave-1, wave-2, wave-3, wave-4, wave-5]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: read
@@ -238,7 +238,7 @@ jobs:
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
-      - name: Open or refresh the final pull request, and turn on its auto-merge
+      - name: Open or refresh the final pull request, turn on its auto-merge, and wait for its merge
         working-directory: repo
         env:
           GH_TOKEN: ${{ github.token }}
