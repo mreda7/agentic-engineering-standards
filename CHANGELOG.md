@@ -6,9 +6,12 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## 0.11.0 - 2026-12-16
 
-- The jobs of a story pipeline say what they do: "Planning the tickets", "BON-209 · Login form (wave 1)",
+- The jobs of a story pipeline say what they do: "Planning the tickets", "BON-209 · Login form",
   "Implementation", "Round 1 / Running the checks", "Security review", "Fixing the red checks", "Merging into the story
   branch". A ticket is one node of the graph, with its title; a level of nesting is gone (`factory-pr.yml`).
+- The tickets of a story run one after the other, 6 at most per run, instead of in waves: one node per ticket in the
+  graph, and no conflicts between tickets, at the cost of time. The factory no longer reads `**Area:**` nor
+  `factory.maxTickets`.
 - The summary of the run ends with a table: one row per ticket, its steps round by round, each linked to its log.
 - One run per story in the list of runs. The checks of a ticket pull request run in the run of its story (job Running
   the checks, through the action `factory-ci` of the project), not in a CI run of their own; the CI and the Agentic

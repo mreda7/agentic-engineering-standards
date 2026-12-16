@@ -3,8 +3,8 @@
 > **Status: in construction.** The pipeline of a story (v0.8.0) is built, and not tried on GitHub yet. See
 > [Build order](#build-order).
 
-The factory turns specified stories into pull requests ready for a human, in the cloud, with many tickets in
-parallel. A developer acts at the start (validate the spec) and at the end (review the final pull request).
+The factory turns specified stories into pull requests ready for a human, in the cloud, one ticket after the
+other. A developer acts at the start (validate the spec) and at the end (review the final pull request).
 
 ## Principles
 
@@ -20,9 +20,9 @@ parallel. A developer acts at the start (validate the spec) and at the end (revi
 ```
 Developer  runs /spec on the story, reads the assumptions, moves the story to Todo
 factory    the launcher starts the pipeline of the story: one run, "Software factory · ABC-12 · build 3 tickets"
-plan       sorts the ready tickets into waves
-wave       per ticket, in parallel: one session (tests, then code) → pull request to the story branch,
-           then rounds of CI, review and fix → auto-merge into the story branch
+plan       puts the ready tickets in order, 6 at most
+ticket     one after the other: one session (tests, then code) → pull request to the story branch,
+           then rounds of checks, review and fix → auto-merge into the story branch
 final      no ticket left → opens the final pull request, with its auto-merge, and waits for its merge
 GitHub     merges it into the default branch once its CI passes, mails the developer
 ```
@@ -72,8 +72,8 @@ The jobs of a pipeline:
 
 | Job | Does |
 | --- | --- |
-| Planning the tickets | reads Linear, creates the story branch, sorts the tickets into waves (5 at most) |
-| ABC-13 · title (wave n) | one ticket: the jobs below |
+| Planning the tickets | reads Linear, creates the story branch, puts the tickets in order (6 at most) |
+| ABC-13 · title | one ticket, after the one before it: the jobs below |
 | Implementation | one session writes the tests, then the code, and opens the pull request |
 | Implementation, second attempt | only if the first failed: continues from its branch |
 | Round n | Running the checks, then Reviews (Code review, Security review…, Review verdict), then a fix if something is red: Fixing the red checks, Fixing the review findings or Removing the refused code |
@@ -88,10 +88,11 @@ to the log of its job. GitHub shows it once the run ends.
 deletes its earlier runs that started nothing: the list of runs of the project shows the pipelines, the runs that
 started them, and the CI of the final pull requests and of the humans.
 
-**Waves.** A ticket runs after the tickets that block it, and never in the same wave as a ticket of the same area
-(`**Area:**` in its spec; without it, the ticket is alone in its wave). At most `factory.maxTickets` tickets run at
-once (`agentic.config.json`, 3 by default), per story. A ticket that waits for something outside the pipeline (a
-human ticket, another story) is left out: the launcher starts a new pipeline once it is free.
+**One ticket at a time.** The tickets run one after the other, each after the tickets that block it, 6 at most per
+run: the graph reads from left to right, one node per ticket, and each ticket starts from a story branch that already
+has the tickets before it, so tickets do not conflict with each other. The price is time: a run lasts the sum of its
+tickets. A ticket that waits for something outside the pipeline (a human ticket, another story), or the seventh, is
+left out: the launcher starts a new pipeline once it is free.
 
 **The checks run in the pipeline.** The job Running the checks of a round runs the action `factory-ci` of the
 project on the head of the pull request, after `factory-setup`, with no secret. A red check leaves the job green, with
@@ -104,7 +105,7 @@ running, and it has a ticket to carry or a final pull request to open or to fini
 never on its own: a human looks, then re-runs its failed jobs or starts it again. The summary of each run says why.
 
 **A ticket is ready when** it is `Todo`, its story is `Todo` or `In Progress`, and everything that blocks it is done
-or planned in an earlier wave.
+or planned before it in the run.
 
 ## Reviewers
 
@@ -250,14 +251,14 @@ rulesets, Linear, relay): only the workflows change.
 ## To test in the pilot
 
 - `$/.github/workflows/…` calls the reusable workflows of these standards at the same commit, at every level.
-- The graph of a run shows one node per ticket, named by its identifier and title, and its rounds inside; a matrix of
-  reusable workflows works with `max-parallel` from an output.
+- The graph of a run shows one node per ticket, in order, named by its identifier and title, with its jobs inside;
+  an unused slot shows as a skipped job, Ticket n.
 - The checks of a ticket run in its round: `factory-ci` fails on a red check, the round fixes it, the run ends green;
   the UI and UX reviewers get the screenshots; no CI or Agentic PR checks run appears for a ticket pull request.
 - The launcher deletes its earlier runs that started nothing, and keeps those with the job Pipelines started.
 - The table of the summary lists every ticket and its steps: the API names the job of a called workflow
   "caller / called", as `step_of` in `story_rules.py` expects, and `actions: read` lets the final job list them.
-- The jobs of a ticket in a later wave wait for the merge of the tickets it waits for.
+- A ticket starts once the one before it has merged, or stopped: a stopped ticket stops only those that wait for it.
 - A status posted by the pipeline satisfies the required check `review`, and the job Merging into the story branch sees the auto-merge.
 - The agent of `fix` can run the project's checks, its local database included.
 - A story moved to `Todo` in Linear starts the launcher through the relay, which starts the pipeline; the hourly

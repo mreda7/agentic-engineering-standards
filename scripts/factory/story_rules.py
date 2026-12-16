@@ -5,7 +5,7 @@ import unicodedata
 from .linear import blockers_of, truncated
 from .text import cell, clean, table
 
-MAX_WAVES = 5  # waves of a story pipeline: the jobs of a run are fixed in advance
+MAX_TICKETS = 6  # tickets of a story pipeline, one after the other: the jobs of a run are fixed in advance
 RUN = "Software factory · "  # run-name of a story pipeline (templates/github/workflows/factory-story.yml)
 BLOCKING = "<!-- factory: blocking decision -->"  # a decision that the developer should read first
 # The part of the final description that the factory writes.
@@ -19,17 +19,6 @@ def slug(text):
 
 def has_id(branch, identifier, prefix=""):
     return re.match(rf"{re.escape(prefix + identifier.lower())}(-|$)", branch) is not None
-
-
-def area(description):
-    """`**Area:** `src/billing/*`, `src/a.ts`` in the spec -> the fixed start of each path."""
-    m = re.search(r"^\**Area:?\**:?(.*)$", description or "", re.M)
-    return [g.split("*")[0] for g in re.findall(r"`([^`]+)`", m[1])] if m else []
-
-
-def overlap(a, b):
-    """Without a declared area, a ticket may touch everything."""
-    return not a or not b or any(x.startswith(y) or y.startswith(x) for x in a for y in b)
 
 
 def classify(t, done, statuses):
@@ -100,34 +89,27 @@ def run_of(title, story):
 
 def work(planned):
     """What a pipeline does, for the name of its run: build its tickets, or the final pull request only."""
-    n = sum(len(w) for w in planned)
+    n = len(planned)
     return f"build {n} ticket{'s' if n > 1 else ''}" if n else "final pull request"
 
 
-def waves(tickets):
-    """The waves of a story pipeline: lists of tickets, MAX_WAVES at most. A ticket runs after the tickets it waits
-    for, and never in the same wave as one of its area. Sets the status `planned` of each ticket placed."""
-    out, wave_of = [[] for _ in range(MAX_WAVES)], {}
-    candidates = [t for t in tickets if plannable(t) or t["status"] == "blocked"]
-    placed = True
-    while placed:
-        placed = False
-        for t in (t for t in candidates if t["id"] not in wave_of):
-            if not all(b in wave_of for b in t["waiting"]):
-                continue
-            n = max((wave_of[b] + 1 for b in t["waiting"]), default=0)
-            while n < MAX_WAVES and any(overlap(t["area"], o["area"]) for o in out[n]):
-                n += 1
-            if n < MAX_WAVES:
-                out[n].append(t)
-                wave_of[t["id"]], placed = n, True
-    for n, wave in enumerate(out):
-        for t in wave:
-            t["status"], t["reason"] = "planned", f"wave {n + 1}"
+def sequence(tickets):
+    """The tickets of a story pipeline, one after the other, MAX_TICKETS at most: each after the tickets it waits
+    for. Sets the status `planned` of each ticket placed."""
+    candidates, out = [t for t in tickets if plannable(t) or t["status"] == "blocked"], []
+    while len(out) < MAX_TICKETS:
+        placed = {t["id"] for t in out}
+        ready = next((t for t in candidates if t["id"] not in placed and all(b in placed for b in t["waiting"])), None)
+        if not ready:
+            break
+        out.append(ready)
+    for n, t in enumerate(out):
+        t["status"], t["reason"] = "planned", f"ticket {n + 1} of the run"
+    placed = {t["id"] for t in out}
     for t in candidates:
-        if t["id"] not in wave_of and plannable(t):
-            t["status"], t["reason"] = "waiting", f"after wave {MAX_WAVES}: the next pipeline"
-    return [[t["id"] for t in wave] for wave in out]
+        if t["id"] not in placed and plannable(t):
+            t["status"], t["reason"] = "waiting", f"after ticket {MAX_TICKETS}: the next pipeline"
+    return [t["id"] for t in out]
 
 
 def final_of(tickets):
@@ -212,7 +194,7 @@ def icon(job):
 
 
 def step_of(name):
-    """A job of a run, by its name "… / BON-2 · title (wave 1) / Round 1 / Reviews / Code review" -> (ticket, column,
+    """A job of a run, by its name "… / BON-2 · title / Round 1 / Reviews / Code review" -> (ticket, column,
     label), or None for a job of no ticket or one left out."""
     parts = name.split(" / ")
     i = next((i for i, p in enumerate(parts) if TICKET_JOB.match(p)), None)

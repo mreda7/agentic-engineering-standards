@@ -5,8 +5,8 @@ Claude. Design and setup: [docs/factory.md](docs/factory.md).
 
 ## What it gives a project
 
-- **The factory:** one GitHub Actions run per story, whose graph a human follows: it implements the ready tickets in
-  parallel, reviews them with separate reviewers, fixes what is red, merges them into the story branch, opens the
+- **The factory:** one GitHub Actions run per story, whose graph a human follows: it implements the ready tickets one
+  after the other, reviews them with separate reviewers, fixes what is red, merges them into the story branch, opens the
   final pull request and merges it once its CI passes.
 - **Skills for the developer** (Claude Code plugin): `/spec` makes a story ready, `/discovery` and `/plan-prd` plan
   stories in Linear.
@@ -86,8 +86,8 @@ to ten levels of workflows and 50 unique reusable workflows per run; a job with 
 workflow, whose outputs then come from one entry only; `$/.github/workflows/{filename}` calls a reusable workflow of
 the repository of the file that writes it, at its commit; `uses` takes no expression; 6 hours per job, 35 days per
 run, 256 jobs per matrix, 20 concurrent jobs on GitHub Free; standard runners free in public repositories, Linux
-$0.006 a minute otherwise. Unverified until the pilot: the graph of a run, nested calls through `$/` at every level,
-and `max-parallel` from the output of a job.
+$0.006 a minute otherwise. Unverified until the pilot: the graph of a run, and nested calls through `$/` at every
+level.
 
 Names, checks and summary of a run, checked on 2026-12-16 (GitHub documentation: contexts, variables, workflow
 commands, reusing workflows, events, REST API workflow jobs and runs): the name of a job may use `needs` and

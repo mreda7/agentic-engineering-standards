@@ -9,8 +9,8 @@ from .github import api, as_app, auto_merge, label, output, ours, owner, pages, 
 from .pipeline import final_wait
 from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .review_rules import STOPPED, decode
-from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id, job_title,
-                          progress, run_of, slug, waves, work)
+from .story_rules import (FINAL, MAX_TICKETS, classify, delivered, final_body, final_of, has_id, job_title, progress,
+                          run_of, sequence, slug, work)
 
 PIPELINE = "factory-story.yml"
 LAUNCHER = "factory.yml"
@@ -48,7 +48,7 @@ def read_story(node, statuses, prefix, failed=()):
         finished |= {b for b, kind in blockers.items() if kind in ("completed", "canceled")}
         t = {"id": c["identifier"], "title": c["title"], "state": c["state"]["name"], "type": c["state"]["type"],
              "labels": [lb["name"].lower() for lb in c["labels"]["nodes"]], "blockers": list(blockers),
-             "area": area(c["description"]), "pr": pull_of(c["identifier"], pulls), "failed": c["identifier"] in failed}
+             "pr": pull_of(c["identifier"], pulls), "failed": c["identifier"] in failed}
         if delivered(t):
             finished.add(t["id"])
         tickets.append(t)
@@ -155,23 +155,23 @@ def load(identifier, failed=()):
 
 
 def story_plan(identifier):
-    """First job of a pipeline: the waves of tickets. Creates the story branch. Prints GitHub outputs."""
-    story, why, config, _, default = load(identifier)
-    planned = waves(story["tickets"]) if story else [[] for _ in range(MAX_WAVES)]
-    if story and any(planned) and not story["branch"]:
+    """First job of a pipeline: its tickets, in order. Creates the story branch. Prints GitHub outputs."""
+    story, why, _, _, default = load(identifier)
+    planned = sequence(story["tickets"]) if story else []
+    if planned and not story["branch"]:
         story["branch"] = f"{settings()[3]}{story['id'].lower()}-{slug(story['title'])}"
         sha = api(f"git/ref/heads/{default}")["object"]["sha"]
         api("git/refs", "POST", ref=f"refs/heads/{story['branch']}", sha=sha)
     titles = {t["id"]: job_title(t) for t in story["tickets"]} if story else {}
-    # Each ticket with the name of its job, for the graph of the run.
-    output(**{f"wave{n + 1}": json.dumps([{"id": i, "job": titles[i]} for i in w]) for n, w in enumerate(planned)},
-           planned=json.dumps([i for w in planned for i in w]),
-           parallel=config.get("factory", {}).get("maxTickets", 3))
+    # Each ticket and the name of its job, for the graph of the run; "" for a job without a ticket.
+    slots = planned + [""] * (MAX_TICKETS - len(planned))
+    output(**{f"ticket{n + 1}": i for n, i in enumerate(slots)},
+           **{f"name{n + 1}": titles.get(i, "") for n, i in enumerate(slots)}, planned=json.dumps(planned))
     summary(report_of(story) if story else f"### {identifier}\n\n{why} Nothing to do.")
 
 
 def story_final(identifier, planned):
-    """After the waves: opens or refreshes the final pull request, with its auto-merge when every ticket is done, then
+    """After the tickets: opens or refreshes the final pull request, with its auto-merge when every ticket is done, then
     waits for its merge. `planned`: the tickets of this run; one that did not merge is stopped."""
     planned = json.loads(planned or "[]")
     # A ticket of this run without a pull request: its sessions failed, or it was refused.
@@ -202,8 +202,8 @@ def idle(story):
 def to_do(story, default):
     """What a pipeline of the story would do (`work`), or "": tickets to carry, or a final pull request to open or to
     finish."""
-    planned = waves([dict(t) for t in story["tickets"]])
-    if any(planned):
+    planned = sequence([dict(t) for t in story["tickets"]])
+    if planned:
         return work(planned)
     kind = final_of(story["tickets"])
     current = final_pull(story, default) if kind else None

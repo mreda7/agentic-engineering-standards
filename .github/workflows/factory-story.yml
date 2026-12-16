@@ -1,4 +1,4 @@
-# The pipeline of one story (docs/factory.md): its tickets in waves, each one implemented, checked, reviewed and
+# The pipeline of one story (docs/factory.md): its tickets one after the other, each implemented, checked, reviewed and
 # merged into the story branch; then the final pull request, until it merges. One run per story, started by the
 # launcher (factory.yml) or by hand. scripts/factory.py decides; agents judge.
 name: Software factory
@@ -41,13 +41,19 @@ jobs:
       contents: read
       pull-requests: read
     outputs:
-      wave1: ${{ steps.plan.outputs.wave1 }}
-      wave2: ${{ steps.plan.outputs.wave2 }}
-      wave3: ${{ steps.plan.outputs.wave3 }}
-      wave4: ${{ steps.plan.outputs.wave4 }}
-      wave5: ${{ steps.plan.outputs.wave5 }}
+      ticket1: ${{ steps.plan.outputs.ticket1 }}
+      name1: ${{ steps.plan.outputs.name1 }}
+      ticket2: ${{ steps.plan.outputs.ticket2 }}
+      name2: ${{ steps.plan.outputs.name2 }}
+      ticket3: ${{ steps.plan.outputs.ticket3 }}
+      name3: ${{ steps.plan.outputs.name3 }}
+      ticket4: ${{ steps.plan.outputs.ticket4 }}
+      name4: ${{ steps.plan.outputs.name4 }}
+      ticket5: ${{ steps.plan.outputs.ticket5 }}
+      name5: ${{ steps.plan.outputs.name5 }}
+      ticket6: ${{ steps.plan.outputs.ticket6 }}
+      name6: ${{ steps.plan.outputs.name6 }}
       planned: ${{ steps.plan.outputs.planned }}
-      parallel: ${{ steps.plan.outputs.parallel }}
     steps:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -69,7 +75,7 @@ jobs:
           client-id: ${{ inputs.client-id }}
           private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
           permission-contents: write
-      - name: Sort the tickets into waves
+      - name: Put the tickets in order
         id: plan
         working-directory: repo
         env:
@@ -78,15 +84,11 @@ jobs:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: ../standards/scripts/factory.py story-plan "$STORY"
 
-  wave-1:
-    name: ${{ matrix.ticket.job }} (wave 1)
+  # The tickets one after the other, each a node of the graph named after it: at most 6 per run.
+  ticket-1:
+    name: ${{ needs.plan.outputs.name1 || 'Ticket 1' }}
     needs: plan
-    if: needs.plan.outputs.wave1 != '[]'
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
-      matrix:
-        ticket: ${{ fromJSON(needs.plan.outputs.wave1) }}
+    if: needs.plan.outputs.ticket1 != ''
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -94,7 +96,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket.id }}
+      ticket: ${{ needs.plan.outputs.ticket1 }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -102,15 +104,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  wave-2:
-    name: ${{ matrix.ticket.job }} (wave 2)
-    needs: [plan, wave-1]
-    if: ${{ !cancelled() && needs.plan.outputs.wave2 != '[]' }}
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
-      matrix:
-        ticket: ${{ fromJSON(needs.plan.outputs.wave2) }}
+  ticket-2:
+    name: ${{ needs.plan.outputs.name2 || 'Ticket 2' }}
+    needs: [plan, ticket-1]
+    if: ${{ !cancelled() && needs.plan.outputs.ticket2 != '' }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -118,7 +115,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket.id }}
+      ticket: ${{ needs.plan.outputs.ticket2 }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -126,15 +123,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  wave-3:
-    name: ${{ matrix.ticket.job }} (wave 3)
-    needs: [plan, wave-2]
-    if: ${{ !cancelled() && needs.plan.outputs.wave3 != '[]' }}
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
-      matrix:
-        ticket: ${{ fromJSON(needs.plan.outputs.wave3) }}
+  ticket-3:
+    name: ${{ needs.plan.outputs.name3 || 'Ticket 3' }}
+    needs: [plan, ticket-2]
+    if: ${{ !cancelled() && needs.plan.outputs.ticket3 != '' }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -142,7 +134,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket.id }}
+      ticket: ${{ needs.plan.outputs.ticket3 }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -150,15 +142,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  wave-4:
-    name: ${{ matrix.ticket.job }} (wave 4)
-    needs: [plan, wave-3]
-    if: ${{ !cancelled() && needs.plan.outputs.wave4 != '[]' }}
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
-      matrix:
-        ticket: ${{ fromJSON(needs.plan.outputs.wave4) }}
+  ticket-4:
+    name: ${{ needs.plan.outputs.name4 || 'Ticket 4' }}
+    needs: [plan, ticket-3]
+    if: ${{ !cancelled() && needs.plan.outputs.ticket4 != '' }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -166,7 +153,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket.id }}
+      ticket: ${{ needs.plan.outputs.ticket4 }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -174,15 +161,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  wave-5:
-    name: ${{ matrix.ticket.job }} (wave 5)
-    needs: [plan, wave-4]
-    if: ${{ !cancelled() && needs.plan.outputs.wave5 != '[]' }}
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(needs.plan.outputs.parallel) }}
-      matrix:
-        ticket: ${{ fromJSON(needs.plan.outputs.wave5) }}
+  ticket-5:
+    name: ${{ needs.plan.outputs.name5 || 'Ticket 5' }}
+    needs: [plan, ticket-4]
+    if: ${{ !cancelled() && needs.plan.outputs.ticket5 != '' }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -190,7 +172,26 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ matrix.ticket.id }}
+      ticket: ${{ needs.plan.outputs.ticket5 }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  ticket-6:
+    name: ${{ needs.plan.outputs.name6 || 'Ticket 6' }}
+    needs: [plan, ticket-5]
+    if: ${{ !cancelled() && needs.plan.outputs.ticket6 != '' }}
+    uses: $/.github/workflows/factory-story-ticket.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      ticket: ${{ needs.plan.outputs.ticket6 }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -200,7 +201,7 @@ jobs:
 
   final:
     name: Final pull request
-    needs: [plan, wave-1, wave-2, wave-3, wave-4, wave-5]
+    needs: [plan, ticket-1, ticket-2, ticket-3, ticket-4, ticket-5, ticket-6]
     if: ${{ !cancelled() && needs.plan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
