@@ -94,8 +94,13 @@ commands, reusing workflows, events, REST API workflow jobs and runs): the name 
 `matrix`; a step may use `job.check_run_id`; `GITHUB_RUN_ID` is set on the runner; the jobs of a run are listed 100 per page, those of its latest attempt by default; a job summary shows
 only once its job ends; `./` and `$/` in `uses` name the repository of the file that writes them, so a reusable
 workflow of these standards cannot call the CI of a project; `branches-ignore` of `pull_request` filters on the base
-branch; deleting a run needs write access. Unverified until the pilot: that the API names the job of a called workflow
-"caller / called", which the table needs; that the `check_run_url` of a job ends with its `check_run_id`.
+branch; deleting a run needs write access. Unverified until the pilot: that the `check_run_url` of a job ends with
+its `check_run_id`.
+
+Seen on GitHub on 2026-12-16, in the pilot and in throwaway runs: the API names the job of a called workflow
+"caller / called"; the graph draws the jobs of a matrix in one box and flattens the other calls of reusable workflows
+into the line of the run; a box is titled by the name of its job only when that name is fixed, else by its job id;
+a box lists its jobs by job id; the list of jobs groups by the jobs at the top of the run, with their names.
 
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge

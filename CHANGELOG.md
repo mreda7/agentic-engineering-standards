@@ -4,6 +4,16 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.11.1 - 2026-12-16
+
+- A run reads from top to bottom. The list of jobs groups the jobs of each ticket under its name ("BON-253 · Login
+  form"), and the graph draws each ticket as one box, Ticket-1 to Ticket-6, with its jobs in the order they run. In
+  0.11.0 the graph was one long line of every job, and the list one group, Story. The jobs of the pipeline move to
+  the `factory-story.yml` of the project, which calls `factory-plan.yml`, `factory-story-ticket.yml` and
+  `factory-final.yml`; the `factory-story.yml` of these standards is gone.
+- To upgrade: copy `factory-story.yml` again, and pin its 8 references to the same version; change the tag to
+  `v0.11.1` in `factory.yml` and `.claude/settings.json`.
+
 ## 0.11.0 - 2026-12-16
 
 - The jobs of a story pipeline say what they do: "Planning the tickets", "BON-209 · Login form",

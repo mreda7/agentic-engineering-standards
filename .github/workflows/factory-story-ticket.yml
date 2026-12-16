@@ -1,6 +1,7 @@
 # One ticket in the pipeline of its story (docs/factory.md): its session, a second one if the first fails, then the
-# rounds of CI, review and fix of its pull request, then its merge into the story branch. 7 rounds at most: 3 fixes of
-# red checks, 2 of findings and 1 removal (docs/factory.md § Limits). Called by factory-story.yml.
+# rounds of checks, review and fix of its pull request, then its merge into the story branch. 7 rounds at most: 3
+# fixes of red checks, 2 of findings and 1 removal (docs/factory.md § Limits). Called by the factory-story.yml of the
+# project, once per ticket.
 name: Software factory ticket
 
 on:
@@ -28,8 +29,10 @@ on:
 
 permissions: {}
 
+# The job ids are numbered in the order the jobs run: the graph lists the jobs of a box by their id.
+
 jobs:
-  implement:
+  s01-implement:
     name: Implementation
     uses: $/.github/workflows/factory-ticket.yml
     permissions:
@@ -46,10 +49,10 @@ jobs:
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
   # A session that does not finish pushes its commits: the second continues from them.
-  implement-again:
+  s02-implement-again:
     name: Implementation, second attempt
-    needs: implement
-    if: ${{ !cancelled() && needs.implement.result == 'failure' }}
+    needs: s01-implement
+    if: ${{ !cancelled() && needs.s01-implement.result == 'failure' }}
     uses: $/.github/workflows/factory-ticket.yml
     permissions:
       contents: read
@@ -64,10 +67,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  round-1:
+  s03-round-1:
     name: Round 1
-    needs: [implement, implement-again]
-    if: ${{ !cancelled() && (needs.implement-again.outputs.pr || needs.implement.outputs.pr) != '' }}
+    needs: [s01-implement, s02-implement-again]
+    if: ${{ !cancelled() && (needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr) != '' }}
     uses: $/.github/workflows/factory-round.yml
     permissions:
       contents: read
@@ -75,7 +78,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      pr: ${{ needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -83,10 +86,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  round-2:
+  s04-round-2:
     name: Round 2
-    needs: [implement, implement-again, round-1]
-    if: ${{ !cancelled() && needs.round-1.outputs.next == 'continue' }}
+    needs: [s01-implement, s02-implement-again, s03-round-1]
+    if: ${{ !cancelled() && needs.s03-round-1.outputs.next == 'continue' }}
     uses: $/.github/workflows/factory-round.yml
     permissions:
       contents: read
@@ -94,7 +97,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      pr: ${{ needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -102,10 +105,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  round-3:
+  s05-round-3:
     name: Round 3
-    needs: [implement, implement-again, round-2]
-    if: ${{ !cancelled() && needs.round-2.outputs.next == 'continue' }}
+    needs: [s01-implement, s02-implement-again, s04-round-2]
+    if: ${{ !cancelled() && needs.s04-round-2.outputs.next == 'continue' }}
     uses: $/.github/workflows/factory-round.yml
     permissions:
       contents: read
@@ -113,7 +116,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      pr: ${{ needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -121,10 +124,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  round-4:
+  s06-round-4:
     name: Round 4
-    needs: [implement, implement-again, round-3]
-    if: ${{ !cancelled() && needs.round-3.outputs.next == 'continue' }}
+    needs: [s01-implement, s02-implement-again, s05-round-3]
+    if: ${{ !cancelled() && needs.s05-round-3.outputs.next == 'continue' }}
     uses: $/.github/workflows/factory-round.yml
     permissions:
       contents: read
@@ -132,7 +135,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      pr: ${{ needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -140,10 +143,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  round-5:
+  s07-round-5:
     name: Round 5
-    needs: [implement, implement-again, round-4]
-    if: ${{ !cancelled() && needs.round-4.outputs.next == 'continue' }}
+    needs: [s01-implement, s02-implement-again, s06-round-4]
+    if: ${{ !cancelled() && needs.s06-round-4.outputs.next == 'continue' }}
     uses: $/.github/workflows/factory-round.yml
     permissions:
       contents: read
@@ -151,7 +154,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      pr: ${{ needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -159,10 +162,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  round-6:
+  s08-round-6:
     name: Round 6
-    needs: [implement, implement-again, round-5]
-    if: ${{ !cancelled() && needs.round-5.outputs.next == 'continue' }}
+    needs: [s01-implement, s02-implement-again, s07-round-5]
+    if: ${{ !cancelled() && needs.s07-round-5.outputs.next == 'continue' }}
     uses: $/.github/workflows/factory-round.yml
     permissions:
       contents: read
@@ -170,7 +173,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      pr: ${{ needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -178,10 +181,10 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  round-7:
+  s09-round-7:
     name: Round 7
-    needs: [implement, implement-again, round-6]
-    if: ${{ !cancelled() && needs.round-6.outputs.next == 'continue' }}
+    needs: [s01-implement, s02-implement-again, s08-round-6]
+    if: ${{ !cancelled() && needs.s08-round-6.outputs.next == 'continue' }}
     uses: $/.github/workflows/factory-round.yml
     permissions:
       contents: read
@@ -189,7 +192,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      pr: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+      pr: ${{ needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -197,10 +200,11 @@ jobs:
       FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  merge:
+  s10-merge:
     name: Merging into the story branch
-    needs: [implement, implement-again, round-1, round-2, round-3, round-4, round-5, round-6, round-7]
-    if: ${{ !cancelled() && (needs.implement-again.outputs.pr || needs.implement.outputs.pr) != '' }}
+    needs: [s01-implement, s02-implement-again, s03-round-1, s04-round-2, s05-round-3, s06-round-4, s07-round-5,
+            s08-round-6, s09-round-7]
+    if: ${{ !cancelled() && (needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr) != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -219,5 +223,5 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ needs.implement-again.outputs.pr || needs.implement.outputs.pr }}
+          PR: ${{ needs.s02-implement-again.outputs.pr || needs.s01-implement.outputs.pr }}
         run: standards/scripts/factory.py merge-wait "$PR"

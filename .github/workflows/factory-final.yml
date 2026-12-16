@@ -1,0 +1,71 @@
+# The last job of the pipeline of a story (docs/factory.md): opens or refreshes its final pull request, turns on its
+# auto-merge, writes the table of the run in its summary, and waits for its merge. Called by the factory-story.yml of
+# the project.
+name: Software factory final pull request
+
+on:
+  workflow_call:
+    inputs:
+      story:
+        description: Linear identifier of the story
+        type: string
+        required: true
+      planned:
+        description: JSON list of the tickets of the run, from factory-plan.yml
+        type: string
+        required: true
+      client-id:
+        description: Client ID of the GitHub App of the factory
+        type: string
+        required: true
+    secrets:
+      FACTORY_APP_PRIVATE_KEY:
+        required: true
+      LINEAR_API_KEY:
+        required: true
+
+permissions: {}
+
+env:
+  GH_REPO: ${{ github.repository }}
+  STORY: ${{ inputs.story }}
+
+jobs:
+  final:
+    name: Opening it and waiting for its merge
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: read # the jobs of this run, for the table of its summary
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: repo
+          persist-credentials: false
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Get the token of the factory
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ inputs.client-id }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Open or refresh the final pull request, turn on its auto-merge, and wait for its merge
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+          PLANNED: ${{ inputs.planned }}
+        run: ../standards/scripts/factory.py story-final "$STORY" "$PLANNED"

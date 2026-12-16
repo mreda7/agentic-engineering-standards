@@ -1,0 +1,118 @@
+# The first job of the pipeline of a story (docs/factory.md): reads Linear, creates the story branch, and puts the
+# ready tickets in order, 6 at most. Called by the factory-story.yml of the project.
+name: Software factory plan
+
+on:
+  workflow_call:
+    inputs:
+      story:
+        description: Linear identifier of the story
+        type: string
+        required: true
+      client-id:
+        description: Client ID of the GitHub App of the factory
+        type: string
+        required: true
+    secrets:
+      FACTORY_APP_PRIVATE_KEY:
+        required: true
+      LINEAR_API_KEY:
+        required: true
+    outputs:
+      ticket1:
+        description: Identifier of ticket 1 of the run, or empty
+        value: ${{ jobs.plan.outputs.ticket1 }}
+      name1:
+        description: Name of the job of ticket 1, its identifier and title
+        value: ${{ jobs.plan.outputs.name1 }}
+      ticket2:
+        description: Identifier of ticket 2 of the run, or empty
+        value: ${{ jobs.plan.outputs.ticket2 }}
+      name2:
+        description: Name of the job of ticket 2, its identifier and title
+        value: ${{ jobs.plan.outputs.name2 }}
+      ticket3:
+        description: Identifier of ticket 3 of the run, or empty
+        value: ${{ jobs.plan.outputs.ticket3 }}
+      name3:
+        description: Name of the job of ticket 3, its identifier and title
+        value: ${{ jobs.plan.outputs.name3 }}
+      ticket4:
+        description: Identifier of ticket 4 of the run, or empty
+        value: ${{ jobs.plan.outputs.ticket4 }}
+      name4:
+        description: Name of the job of ticket 4, its identifier and title
+        value: ${{ jobs.plan.outputs.name4 }}
+      ticket5:
+        description: Identifier of ticket 5 of the run, or empty
+        value: ${{ jobs.plan.outputs.ticket5 }}
+      name5:
+        description: Name of the job of ticket 5, its identifier and title
+        value: ${{ jobs.plan.outputs.name5 }}
+      ticket6:
+        description: Identifier of ticket 6 of the run, or empty
+        value: ${{ jobs.plan.outputs.ticket6 }}
+      name6:
+        description: Name of the job of ticket 6, its identifier and title
+        value: ${{ jobs.plan.outputs.name6 }}
+      planned:
+        description: JSON list of the tickets of the run
+        value: ${{ jobs.plan.outputs.planned }}
+
+permissions: {}
+
+env:
+  GH_REPO: ${{ github.repository }}
+  STORY: ${{ inputs.story }}
+
+jobs:
+  plan:
+    name: Reading Linear and ordering the tickets
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      ticket1: ${{ steps.plan.outputs.ticket1 }}
+      name1: ${{ steps.plan.outputs.name1 }}
+      ticket2: ${{ steps.plan.outputs.ticket2 }}
+      name2: ${{ steps.plan.outputs.name2 }}
+      ticket3: ${{ steps.plan.outputs.ticket3 }}
+      name3: ${{ steps.plan.outputs.name3 }}
+      ticket4: ${{ steps.plan.outputs.ticket4 }}
+      name4: ${{ steps.plan.outputs.name4 }}
+      ticket5: ${{ steps.plan.outputs.ticket5 }}
+      name5: ${{ steps.plan.outputs.name5 }}
+      ticket6: ${{ steps.plan.outputs.ticket6 }}
+      name6: ${{ steps.plan.outputs.name6 }}
+      planned: ${{ steps.plan.outputs.planned }}
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          path: repo
+          persist-credentials: false
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Get the token of the factory
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ inputs.client-id }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+      - name: Put the tickets in order
+        id: plan
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: ../standards/scripts/factory.py story-plan "$STORY"
