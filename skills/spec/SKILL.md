@@ -68,9 +68,8 @@ Merge the reviewers' outputs into one completed specification per ticket:
   implementation needs does not block. Create a ticket labelled `human` with the steps, the exact names of the secrets
   and where to put them (never in Linear). If the code or its tests need it, put it in the story: it blocks only the
   tickets that need it. If only the hosted environments or the launch need it (hosted secrets, production settings,
-  checks on preview, production or real devices), give it no parent and no relation, on the milestone
-  `factory.launchMilestone` of `agentic.config.json` (else the milestone of the story): an open `human` ticket in a
-  story keeps the story from ending. If other stories need it too, create it once, outside the story, on the
+  checks on preview, production or real devices), give it no parent and no relation, on the launch milestone
+  (`planning.md` § PRD; create it if it is missing): an open `human` ticket in a story keeps the story from ending. If other stories need it too, create it once, outside the story, on the
   milestone.
 - A blocking case reported by a reviewer and confirmed by you: block (`autonomy.md` § How to block),
   listing the tickets that could not be completed. Tickets unaffected by the block are still

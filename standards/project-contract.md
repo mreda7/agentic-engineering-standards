@@ -53,8 +53,7 @@ Machine-readable settings, read by `scripts/factory.py` and the skills:
   supported in this version.
   With the software factory (`docs/factory.md`), `specReview` names the status where `/spec` leaves a story.
 - `factory`: optional settings of the software factory: `screens` (globs of the files that wake the UI and UX
-  reviewers); `launchMilestone` (the milestone where `/spec` puts the `human` tickets that only the hosted
-  environments or the launch need, without a parent story).
+  reviewers); `launchMilestone` (name of the launch milestone, `Public launch` by default: `planning.md` § PRD).
 - `notify`: optional GitHub logins that the factory assigns to the final pull request of a story, so that GitHub
   mails them its merge.
 - `reviewChecklists`: optional directory of project checklists (`review-*.md`), added to the

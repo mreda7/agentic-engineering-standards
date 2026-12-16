@@ -60,8 +60,8 @@ creates a ticket labelled `human`: steps, exact secret names, where to put them 
 tickets that need it. A need shared by several stories gets one ticket, on the milestone. When it is done, the
 tickets it blocks start; if the access still fails, their session fails and says so. A task that only the hosted
 environments or the launch need (hosted secrets, production settings, checks on real devices) gets no parent and no
-relation, on the milestone `factory.launchMilestone`: an open `human` ticket in a story keeps its final pull request
-from opening, and the stories it blocks wait.
+relation, on the launch milestone (`planning.md` § PRD), which `/plan-prd` and `/discovery` plan last: an open
+`human` ticket in a story keeps its final pull request from opening, and the stories it blocks wait.
 
 ## Workflows
 

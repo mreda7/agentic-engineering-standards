@@ -31,6 +31,14 @@ human).
    journey. Mark dependencies between tickets. Separate deterministic logic from any AI component,
    and give AI components their evaluation tests. End with `## Assumptions` (table of
    `autonomy.md`).
+
+   What only the hosted environments or the launch need goes to the **launch milestone**, the last
+   one: accounts with a provider, hosted secrets, domain and email sending, production settings,
+   live payments, checks on preview, production or real devices. Its name is
+   `factory.launchMilestone` of `agentic.config.json`, else `Public launch`. These are `human`
+   tickets outside any story, and no ticket of another milestone waits for them: the code calls
+   external services through an adapter with a simulated provider, locally and in CI, and its
+   tickets say so. Development never waits for a human; the launch waits for this milestone.
 4. Before the first commit, switch to the PRD branch:
    - look first for an open pull request among all the branches of this PRD: `docs/prd-<slug>` and
      its numbered variants (`docs/prd-<slug>-2`…). One is open: check out its branch, up to date
@@ -68,7 +76,8 @@ the user's checkout, with no branch, commit or pull request, and never force-add
    update those not `done`; create only what is missing (no duplicates).
 2. Create milestones, then stories, then tickets (with `parentId`, milestone, criteria, expected
    tests, one label), all in the `backlog` status; then "blocked by" relations, blocking tickets
-   first, using only identifiers Linear returned, never creating a cycle.
+   first, using only identifiers Linear returned, never creating a cycle. A ticket of the launch
+   milestone (§ PRD) has no `parentId`, and only other tickets of that milestone wait for it.
 3. Write each Linear identifier in the PRD file as soon as Linear returns it, before creating the
    next item: an interrupted run then leaves no item the PRD does not know. Commit them together on
    the same pull request at the end, or before stopping if the creation is interrupted; a local PRD
