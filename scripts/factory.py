@@ -14,6 +14,9 @@ Called by the workflows .github/workflows/factory*.yml, from the checkout of the
   factory.py fix-inputs <reason> <dir>        write the inputs and the prompt of a fix (ci|review|remove)
   factory.py fix-message <reason> <file>      print the commit message of a fix
   factory.py merge-wait <pr>                  wait for the merge of a pull request into its story branch
+  factory.py update-inputs <story> <dir>      merge the default branch into the story, on update/<story>; GitHub outputs
+  factory.py update-finish                    end that merge, and version the migrations of the story after the others
+  factory.py update-pr <story>                open the pull request of the update into the story branch
   factory.py --self-test                      offline cases
 
 Linear is only read: it says what to do, and GitHub what is done.
@@ -29,6 +32,7 @@ from factory.review_rules import message
 from factory.stories import start, story_final, story_plan
 from factory.tests import self_test
 from factory.tickets import ticket_inputs, ticket_pr
+from factory.update import update_finish, update_inputs, update_pr
 
 
 def fix_message(reason, path):
@@ -49,6 +53,9 @@ COMMANDS = {
     "fix-inputs": fix_inputs,
     "fix-message": fix_message,
     "merge-wait": merge_wait,
+    "update-inputs": update_inputs,
+    "update-finish": update_finish,
+    "update-pr": update_pr,
     "--self-test": self_test,
 }
 

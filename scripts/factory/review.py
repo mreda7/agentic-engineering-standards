@@ -13,6 +13,7 @@ from .linear import fetch_ticket
 from .review_rules import (LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, pending_fix, render, select,
                            title_of)
 from .text import prompt
+from .update_rules import UPDATE
 
 LOCKFILES = [":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml",
              ":(exclude,glob)**/*.lock", ":(exclude,glob)**/go.sum"]
@@ -101,7 +102,9 @@ def plan():
                                          for s in pages(f"commits/{ctx.head}/statuses?per_page=100"))
     action, fix = decide(conclusion, ctx.counts, reviewed, ctx.head, posted, pending_fix(ctx.state["findings"]))
     reviewers = []
-    if action == "review":
+    if action == "review" and ctx.pr["head"]["ref"].startswith(UPDATE):
+        print("An update from the default branch: no reviewer, the checks judge the merge.")
+    elif action == "review":
         lists = checklists_of(ctx.base, ctx.config)
         screens = ctx.config.get("factory", {}).get("screens", SCREENS)
         since_files = ctx.files(ctx.since) if ctx.since else None

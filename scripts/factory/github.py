@@ -79,9 +79,9 @@ def label(number, name):
     api(f"issues/{number}/labels", "POST", labels=[name])
 
 
-def auto_merge(pr, base, title, needs="review"):
+def auto_merge(pr, base, title, needs="review", method="squash"):
     """Auto-merge, only when `base` requires the check `needs` (any check when None): otherwise it would not wait
-    for the reviewers, or for the CI."""
+    for the reviewers, or for the CI. `method`: squash, or merge to keep the history of the branch."""
     rules = api(f"rules/branches/{base.replace('/', '%2F')}")
     required = [c["context"] for r in rules if r["type"] == "required_status_checks"
                 for c in r["parameters"]["required_status_checks"]]
@@ -91,5 +91,5 @@ def auto_merge(pr, base, title, needs="review"):
         return False
     subject = f"{title} (#{pr['number']})"
     as_app(lambda: run("gh", "pr", "merge", str(pr["number"]), "-R", repo(),
-                       "--auto", "--squash", "--subject", subject, "--body", ""))
+                       "--auto", f"--{method}", "--subject", subject, "--body", ""))
     return True
