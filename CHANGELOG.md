@@ -4,6 +4,15 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-16
+
+- The jobs of a story pipeline say what they do: "Planning the tickets", "BON-209 · Login form (wave 1)",
+  "Implementation", "Round 1 / Waiting for CI", "Security review", "Fixing the red checks", "Merging into the story
+  branch". A ticket is one node of the graph, with its title; a level of nesting is gone (`factory-pr.yml`).
+- The summary of the run ends with a table: one row per ticket, its steps round by round, each linked to its log.
+- To upgrade: copy `factory-story.yml` again (its job is now named after the story), and change the tag to `v0.11.0`
+  in `factory.yml` and `.claude/settings.json`.
+
 ## 0.10.1 - 2026-12-16
 
 - A fix of red checks first merges the story branch, as it is, into the branch of the pull request, unless they
