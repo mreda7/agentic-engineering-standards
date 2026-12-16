@@ -84,7 +84,7 @@ The jobs of a pipeline:
 | Implementation | one session writes the tests, then the code, and opens the pull request |
 | Implementation, second attempt | only if the first failed: continues from its branch |
 | Round n | Running the checks, then Reviews (Code review, Security review…, Review verdict), then a fix if something is red: Fixing the red checks, Fixing the review findings or Removing the refused code |
-| Merging into the story branch | waits for the auto-merge of the pull request |
+| Merging into the story branch | waits for the auto-merge of the pull request; merges it if the auto-merge has not started 2 minutes after the pull request is ready |
 | Updating from main | once every ticket is merged, if the default branch moved: Merging the default branch (a script; an agent for the conflicts), Opening the pull request, rounds without reviewers (the checks judge), Merging into the story branch |
 | Final pull request | opens or refreshes it, the decisions in its description, turns on its auto-merge, and waits for its merge |
 

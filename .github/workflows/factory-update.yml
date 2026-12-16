@@ -274,6 +274,14 @@ jobs:
       pull-requests: read
       statuses: read
     steps:
+      - name: Get the token of the factory
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ inputs.client-id }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - name: Check out the standards
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -284,5 +292,6 @@ jobs:
       - name: Wait for the merge into the story branch
         env:
           GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}  # merges it if its auto-merge does not start
           PR: ${{ needs.s02-push.outputs.pr || needs.s01-merge.outputs.pr }}
         run: standards/scripts/factory.py merge-wait "$PR"
