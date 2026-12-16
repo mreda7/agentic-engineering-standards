@@ -120,6 +120,13 @@ jobs:
         with:
           name: screenshots-${{ inputs.head }} # uploaded by the job Running the checks of this run
           path: inputs/screenshots
+      - name: Get the screenshots of the base
+        if: matrix.reviewer.name == 'ui' || matrix.reviewer.name == 'ux'
+        continue-on-error: true  # only a project that starts from an existing UI has them
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: screenshots-base-${{ inputs.head }}
+          path: inputs/screenshots-base
       # Read-only: no shell, no network tool, no settings of the repository. It starts above the checkout, so
       # the branch cannot configure it.
       - name: Review

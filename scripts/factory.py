@@ -19,6 +19,7 @@ Called by the workflows .github/workflows/factory*.yml, from the checkout of the
   factory.py update-merge                     merge the default branch again, after the setup, for the agent
   factory.py update-finish                    end that merge, and version the migrations of the story after the others
   factory.py update-pr <story>                open the pull request of the update into the story branch
+  factory.py base-tour <base branch> <dir>    the screen tour of the base of a pull request, for the reviewers
   factory.py --self-test                      offline cases
 
 Linear is only read: it says what to do, and GitHub what is done.
@@ -35,6 +36,7 @@ from factory.review_rules import message
 from factory.stories import start, story_final, story_plan
 from factory.tests import self_test
 from factory.tickets import ticket_inputs, ticket_pr
+from factory.tour import base_tour
 from factory.update import update_finish, update_inputs, update_merge, update_pr
 
 
@@ -60,6 +62,7 @@ COMMANDS = {
     "update-merge": update_merge,
     "update-finish": update_finish,
     "update-pr": update_pr,
+    "base-tour": base_tour,
     "--self-test": self_test,
 }
 

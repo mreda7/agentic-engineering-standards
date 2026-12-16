@@ -13,6 +13,7 @@ from .linear import fetch_ticket
 from .review_rules import (LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, pending_fix, render, select,
                            title_of)
 from .text import prompt
+from .tour import base_screens
 from .update_rules import UPDATE
 
 LOCKFILES = [":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml",
@@ -148,6 +149,8 @@ def inputs(reviewer, folder):
     elif reviewer in ("ui", "ux"):
         lines.append(f"- Screenshots taken by the end-to-end tests: `{d}/screenshots/`. "
                      "Missing or empty: no screenshot.")
+        if ctx.config.get("existingUi"):
+            lines.append(base_screens(d))
     elif reviewer != "security":
         folder = ctx.config.get("reviewChecklists", "docs/agents")
         (d / "checklist.md").write_text(show(ctx.base, f"{folder}/review-{reviewer}.md"))

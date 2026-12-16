@@ -85,6 +85,23 @@ jobs:
         uses: ./.github/actions/factory-ci
         with:
           screenshots: screenshots-${{ steps.head.outputs.head }}
+      # A project that starts from an existing UI: the screens before the change, for the UI and UX reviewers
+      # (docs/spec-existing-ui.md). Without it, they judge without a reference: never a red round.
+      - name: Take the screenshots of the base
+        id: base
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        continue-on-error: true
+        env:
+          BASE: ${{ steps.head.outputs.base }}
+        run: '"$RUNNER_TEMP/standards/scripts/factory.py" base-tour "$BASE" "$RUNNER_TEMP/base"'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.base.outcome != 'skipped' }}
+        continue-on-error: true
+        with:
+          name: screenshots-base-${{ steps.head.outputs.head }}
+          path: ${{ runner.temp }}/base/test-results/screenshots/
+          if-no-files-found: ignore
+          overwrite: true
       - name: Result
         id: result
         if: ${{ !cancelled() && steps.head.outputs.head != '' }}

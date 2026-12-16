@@ -138,7 +138,9 @@ Each has a fresh, read-only session. Changed files select them, not an agent.
 | UX                 | a screen changes                               |
 | Project checklists | a file matches their `paths` (front matter); without `paths`, always |
 
-UI and UX judge screenshots taken by the end-to-end tests. After a fix, a reviewer checks its earlier findings and
+UI and UX judge screenshots taken by the end-to-end tests. In a project that starts from an existing UI
+(`existingUi`), they also get the screenshots of the base of the pull request, taken by its `screen-tour`
+command, and compare the two. After a fix, a reviewer checks its earlier findings and
 the new commits only. The required check is `review`, which waits for all of them. Findings and decisions are in one
 comment of the pull request.
 
