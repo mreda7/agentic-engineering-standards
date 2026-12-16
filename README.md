@@ -110,6 +110,11 @@ Claude Code with `--settings`); the input `settings` of `claude-code-action` v1.
 (its source); in Linear, `Issue.relations` lists the relations whose source is the issue, a `blocks` relation
 blocking its `relatedIssue`, and `Issue.parent` its parent (public schema).
 
+Update from main, checked on 2026-12-16 on a local repository: the merge of the default branch into a story branch,
+the commit of a resolved conflict, the refusal of a conflict marker left, and the renaming of a migration of the story
+after the last one of the default branch (`git ls-tree` takes no `:(glob)` pathspec, `git diff` does). Unverified
+until the next run of two stories in parallel: the job Updating from main on GitHub.
+
 Seen on GitHub on 2026-12-16, in the pilot and in throwaway runs: the API names the job of a called workflow
 "caller / called"; the graph draws the jobs of a matrix in one box and flattens the other calls of reusable workflows
 into the line of the run; a box is titled by the name of its job only when that name is fixed, else by its job id;

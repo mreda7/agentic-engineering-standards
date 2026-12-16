@@ -1,0 +1,288 @@
+# The update of a story branch from the default branch, before its final pull request (docs/factory.md): another
+# story may have merged since this one started. A script merges the default branch on update/<story>-<head>, an
+# agent resolves the conflicts if any, and the migrations of the story get a version after those of the default
+# branch. Its pull request into the story branch then has the rounds of a ticket, without reviewers: the checks
+# judge the merge. Called by the factory-story.yml of the project. Nothing to do: every job is skipped.
+name: Software factory update
+
+on:
+  workflow_call:
+    inputs:
+      story:
+        description: Linear identifier of the story
+        type: string
+        required: true
+      bot:
+        description: Slug of the GitHub App of the factory
+        type: string
+        required: true
+      client-id:
+        description: Client ID of the GitHub App of the factory
+        type: string
+        required: true
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      FACTORY_APP_PRIVATE_KEY:
+        required: true
+      LINEAR_API_KEY:
+        required: true
+
+permissions: {}
+
+env:
+  GH_REPO: ${{ github.repository }}
+  STORY: ${{ inputs.story }}
+
+jobs:
+  # Runs the code of the branch, with a token that cannot write; s02-push writes, and runs nothing of the branch.
+  s01-merge:
+    name: Merging the default branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      start: ${{ steps.inputs.outputs.start }}
+      branch: ${{ steps.inputs.outputs.branch }}
+      base: ${{ steps.inputs.outputs.base }}
+      pr: ${{ steps.inputs.outputs.pr }}
+    steps:
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .factory
+          persist-credentials: false
+      - name: Merge the default branch
+        id: inputs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+        run: |
+          # Out of the project: its own tools must not see these files.
+          mv .factory "$RUNNER_TEMP/standards"
+          "$RUNNER_TEMP/standards/scripts/factory.py" update-inputs "$STORY" "$RUNNER_TEMP/update"
+      - name: Set up the project
+        if: steps.inputs.outputs.conflicts != ''
+        uses: ./.github/actions/factory-setup
+      - name: Resolve the conflicts
+        if: steps.inputs.outputs.conflicts != ''
+        id: claude
+        timeout-minutes: 120
+        uses: anthropics/claude-code-action@bbf0250c9672175517039bce8e01e0ec1dfc7b23 # v1.0.298
+        env:
+          # Off: with it, Claude Code runs every command in a sandbox, which blocks Docker (so the local database
+          # of the project) and writes outside the repository. Commands of the branch can then read the
+          # credentials of the session: docs/factory.md, Security.
+          CLAUDE_CODE_SUBPROCESS_ENV_SCRUB: 0
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ github.token }}
+          # The launcher starts the pipeline as the App; a human can start it too.
+          allowed_bots: ${{ inputs.bot }},github-actions
+          prompt: Read `${{ runner.temp }}/update/prompt.md` in full and do what it says.
+          # Commands of the session see no job summary: a test runner (Vitest, …) would write a report there at
+          # each run. The summary of the run stays the report of the factory.
+          settings: '{"env":{"GITHUB_STEP_SUMMARY":""}}'
+          claude_args: |
+            --model opus
+            --max-turns 150
+            --permission-mode acceptEdits
+            --allowedTools "Bash,Read,Edit,Write,Grep,Glob"
+            --add-dir ${{ runner.temp }}/update
+            --add-dir ${{ runner.temp }}/standards
+            --setting-sources user
+            --strict-mcp-config
+            --json-schema '{"type":"object","additionalProperties":false,"required":["summary"],"properties":{"summary":{"type":"string"}}}'
+      # Only the numbers of the session, for the report of the run (factory-final.yml): never its transcript.
+      - name: Count the tokens and the cost
+        if: ${{ !cancelled() && steps.claude.outcome != 'skipped' }}
+        env:
+          EXECUTION: ${{ runner.temp }}/claude-execution-output.json # written even when the session fails
+          CHECK: ${{ job.check_run_id }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/usage"
+          [[ -s "$EXECUTION" ]] || exit 0
+          jq -c 'map(select(.type == "result")) | last // empty | {type, total_cost_usd, usage}' "$EXECUTION" \
+            >"$RUNNER_TEMP/usage/$CHECK.json" || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() && steps.claude.outcome != 'skipped' }}
+        with:
+          name: usage-${{ job.check_run_id }}
+          path: ${{ runner.temp }}/usage
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: End the merge and version the migrations
+        if: steps.inputs.outputs.start != ''
+        env:
+          START: ${{ steps.inputs.outputs.start }}
+        run: |
+          "$RUNNER_TEMP/standards/scripts/factory.py" update-finish
+          mkdir "$RUNNER_TEMP/out"
+          git bundle create "$RUNNER_TEMP/out/update.bundle" HEAD "^$START"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.inputs.outputs.start != ''
+        with:
+          name: update-${{ inputs.story }}
+          path: ${{ runner.temp }}/out
+          overwrite: true
+          retention-days: 7
+
+  s02-push:
+    name: Opening the pull request
+    needs: s01-merge
+    if: needs.s01-merge.outputs.start != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      pr: ${{ steps.push.outputs.pr }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update-${{ inputs.story }}
+          path: out
+      - name: Get the token of the factory
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ inputs.client-id }}
+          private-key: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Check out the project
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.s01-merge.outputs.start }}
+          fetch-depth: 0
+          token: ${{ steps.app.outputs.token }}
+          path: repo
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Push the branch and open the pull request
+        id: push
+        working-directory: repo
+        env:
+          GH_TOKEN: ${{ github.token }}
+          APP_TOKEN: ${{ steps.app.outputs.token }}
+          BRANCH: ${{ needs.s01-merge.outputs.branch }}
+          BASE: ${{ needs.s01-merge.outputs.base }}
+        run: |
+          git fetch --quiet ../out/update.bundle HEAD
+          git push --quiet origin "FETCH_HEAD:refs/heads/$BRANCH"
+          ../standards/scripts/factory.py update-pr "$STORY"
+
+  s03-round-1:
+    name: Round 1
+    needs: [s01-merge, s02-push]
+    if: ${{ !cancelled() && (needs.s02-push.outputs.pr || needs.s01-merge.outputs.pr) != '' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.s02-push.outputs.pr || needs.s01-merge.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  s04-round-2:
+    name: Round 2
+    needs: [s01-merge, s02-push, s03-round-1]
+    if: ${{ !cancelled() && needs.s03-round-1.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.s02-push.outputs.pr || needs.s01-merge.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  s05-round-3:
+    name: Round 3
+    needs: [s01-merge, s02-push, s04-round-2]
+    if: ${{ !cancelled() && needs.s04-round-2.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.s02-push.outputs.pr || needs.s01-merge.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  s06-round-4:
+    name: Round 4
+    needs: [s01-merge, s02-push, s05-round-3]
+    if: ${{ !cancelled() && needs.s05-round-3.outputs.next == 'continue' }}
+    uses: $/.github/workflows/factory-round.yml
+    permissions:
+      contents: read
+      pull-requests: write
+      statuses: write
+      actions: read
+    with:
+      pr: ${{ needs.s02-push.outputs.pr || needs.s01-merge.outputs.pr }}
+      bot: ${{ inputs.bot }}
+      client-id: ${{ inputs.client-id }}
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+      FACTORY_APP_PRIVATE_KEY: ${{ secrets.FACTORY_APP_PRIVATE_KEY }}
+      LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
+
+  s07-merge:
+    name: Merging into the story branch
+    needs: [s01-merge, s02-push, s03-round-1, s04-round-2, s05-round-3, s06-round-4]
+    if: ${{ !cancelled() && (needs.s02-push.outputs.pr || needs.s01-merge.outputs.pr) != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+      statuses: read
+    steps:
+      - name: Check out the standards
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: standards
+          persist-credentials: false
+      - name: Wait for the merge into the story branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ needs.s02-push.outputs.pr || needs.s01-merge.outputs.pr }}
+        run: standards/scripts/factory.py merge-wait "$PR"

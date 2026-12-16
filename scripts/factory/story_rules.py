@@ -181,6 +181,7 @@ def job_title(ticket):
 
 # The jobs of a run, in the report of its summary (report.py). The names are those of .github/workflows/factory*.yml.
 TICKET_JOB = re.compile(r"^[A-Z][A-Z0-9]*-\d+ · ")
+UPDATE_JOB = "Updating from main"  # the job of templates/github/workflows/factory-story.yml that calls factory-update
 STEP_LABELS = {"Running the checks": "checks", "Fixing the red checks": "fix checks",
                "Fixing the review findings": "fix findings", "Removing the refused code": "removal",
                "Choosing the reviewers": None, "Review verdict": "verdict"}
@@ -197,12 +198,14 @@ def step_of(name):
     """A job of a run, by its name "… / BON-2 · title / Round 1 / Reviews / Code review" -> (ticket, column,
     label), or None for a job of no ticket or one left out."""
     parts = name.split(" / ")
-    i = next((i for i, p in enumerate(parts) if TICKET_JOB.match(p)), None)
+    i = next((i for i, p in enumerate(parts) if TICKET_JOB.match(p) or p.startswith(UPDATE_JOB)), None)
     rest = parts[i + 1:] if i is not None else []
     if not rest:
         return None
     if rest[0].startswith("Implementation"):
         return parts[i], "Implementation", "retry" if rest[0] != "Implementation" else "session"
+    if rest[0] in ("Merging the default branch", "Opening the pull request"):  # the update from main
+        return parts[i], "Implementation", "merge" if rest[0].startswith("Merging") else "pull request"
     if rest[0].startswith("Round ") and len(rest) > 1:
         label = rest[2] if rest[1] == "Reviews" and len(rest) > 2 else rest[1]
         label = STEP_LABELS.get(label, label)

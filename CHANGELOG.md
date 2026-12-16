@@ -4,6 +4,16 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-16
+
+- Stories in parallel: before its final pull request, a story takes in the default branch (job Updating from main).
+  A script merges it; an agent resolves the conflicts; the migrations of the story that would run before the last
+  one of the default branch get a later version. Its pull request into the story branch has the rounds of a ticket
+  without reviewers, the checks judge, and merges with a merge commit. Before, the final pull request of the second
+  story was checked against an old default branch, and its migrations could arrive out of order.
+- To upgrade: copy `factory-story.yml` again (new job Update), and pin its 9 references to the same version; change
+  the tag to `v0.12.0` in `factory.yml` and `.claude/settings.json`. The story ruleset must allow merge commits.
+
 ## 0.11.3 - 2026-12-16
 
 - The commands of a Claude session no longer write to the job summary: a test runner such as Vitest added a report

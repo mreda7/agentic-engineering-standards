@@ -23,6 +23,8 @@ factory    the launcher starts the pipeline of the story: one run, "Software fac
 plan       puts the ready tickets in order, 6 at most
 ticket     one after the other: one session (tests, then code) → pull request to the story branch,
            then rounds of checks, review and fix → auto-merge into the story branch
+update     the default branch moved (another story merged) → merges it into the story branch: an agent resolves
+           the conflicts, the migrations of the story get a later version, the checks run on both, fixes if red
 final      no ticket left → opens the final pull request, with its auto-merge, and waits for its merge
 GitHub     merges it into the default branch once its CI passes, mails the developer
 ```
@@ -62,7 +64,7 @@ tickets it blocks start; if the access still fails, their session fails and says
 
 A project has three: `factory` (the launcher), `factory-story` (the pipeline) and `agentic-pr-checks`. The jobs of
 the pipeline are in its `factory-story`, at the top of the run: each calls a reusable workflow of these standards, at
-a pinned version (`factory-plan`, `factory-story-ticket` for each ticket, `factory-final`). `factory.py` makes the
+a pinned version (`factory-plan`, `factory-story-ticket` for each ticket, `factory-update`, `factory-final`). `factory.py` makes the
 decisions.
 
 | Workflow  | Started by                                             | Does                                        | Agent |
@@ -80,6 +82,7 @@ The jobs of a pipeline:
 | Implementation, second attempt | only if the first failed: continues from its branch |
 | Round n | Running the checks, then Reviews (Code review, Security review…, Review verdict), then a fix if something is red: Fixing the red checks, Fixing the review findings or Removing the refused code |
 | Merging into the story branch | waits for the auto-merge of the pull request |
+| Updating from main | once every ticket is merged, if the default branch moved: Merging the default branch (a script; an agent for the conflicts), Opening the pull request, rounds without reviewers (the checks judge), Merging into the story branch |
 | Final pull request | opens or refreshes it, the decisions in its description, turns on its auto-merge, and waits for its merge |
 
 **Following a run.** The list of jobs groups the jobs of each ticket under its name, "ABC-13 · title", in the order
@@ -162,9 +165,16 @@ branch stops it too: resolve it on the branch of its pull request, then start th
   the default branch decide. A kept blocking finding or a destructive migration is listed, and stops nothing. The
   pipeline first assigns the pull request to the GitHub logins of `notify` in `agentic.config.json`, so GitHub mails
   them the merge.
+- Before it, the story branch takes in the default branch (job Updating from main): stories run in parallel, and
+  another one may have merged meanwhile. A script merges it on `update/<story>-<head>`; an agent resolves the
+  conflicts, keeping both intentions; the migrations of the story that would run before the last one of the default
+  branch get a later version, so they apply in order. Its pull request into the story branch has the rounds of a
+  ticket, up to 4, without reviewers: the code of the default branch is already reviewed, and the checks judge the
+  merge. It merges with a merge commit, not a squash, so that the default branch stays an ancestor of the story.
 - The run of the story ends when the final pull request merges: green, the story is in the default branch. It fails
   if the pull request is closed, conflicts with the default branch, loses its auto-merge, or has not merged after
-  20 minutes (a red check, seen only then). A conflict: resolve it on the story branch, and the auto-merge merges it.
+  20 minutes (a red check, seen only then). A story that merged between the update and the final merge is not taken
+  in: the CI of the final pull request then decides, and a conflict ends the run; the next run updates again.
 - No external reviewer on it for now: each ticket was reviewed by the reviewers of the factory. A review of the whole
   story (Claude's code review, or a reviewer of the factory) is to try next.
 

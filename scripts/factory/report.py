@@ -2,7 +2,7 @@
 Pure: the jobs come from the GitHub API, the usage from the Claude sessions of the run (usage_of)."""
 from datetime import datetime
 
-from .story_rules import ICONS, icon, step_of
+from .story_rules import ICONS, UPDATE_JOB, icon, step_of
 from .text import cell, table
 
 RESULTS = {"done": "✅ merged", "stopped": "⛔ stopped", "running": "⏳ not merged"}
@@ -86,13 +86,17 @@ def report(story, planned, jobs, usage, now, pulls_url, final_line):
     for job in jobs:
         step, mark = step_of(job["name"]), icon(job)
         if step and mark:
-            by_ticket.setdefault(step[0].split(" · ")[0], []).append((job, step, mark))
+            key = UPDATE_JOB if step[0].startswith(UPDATE_JOB) else step[0].split(" · ")[0]
+            by_ticket.setdefault(key, []).append((job, step, mark))
     tickets = {t["id"]: t for t in story["tickets"]}
     rows, details, total_tokens, total_cost, total_rounds = [], [], 0, 0, 0
-    for identifier in planned:
+    for identifier in planned + ([UPDATE_JOB] if UPDATE_JOB in by_ticket else []):
         t = tickets.get(identifier, {"id": identifier, "title": "", "status": "", "reason": "", "pr": None})
         mine = by_ticket.get(identifier, [])
         steps = ticket_steps(mine, usage, now)
+        if identifier == UPDATE_JOB:  # its result: that of its merge into the story branch
+            merge = steps.get(("Merge", "merged"), {}).get("mark")
+            t["status"] = {"✅": "done", "⏳": "running"}.get(merge, "stopped")
         seconds = span([job for job, _, _ in mine], now)
         rounds = len({column for column, _ in steps if column.startswith("Round ")})
         spent = sum(s["tokens"] for s in steps.values())
