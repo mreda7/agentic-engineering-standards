@@ -3,7 +3,13 @@ import posixpath
 import re
 from datetime import datetime, timedelta
 
-UPDATE = "update/"  # branch of the update of a story: update/<story>, into the story branch
+UPDATE = "update/"  # branch of the update of a story, into the story branch: update/<head>
+
+
+def update_branch(head):
+    """The branch of an update, named by the head of the story branch: one per head, never pushed over another. Never
+    the story identifier: Linear links a branch or a title that names an issue, and moves it to Done at the merge."""
+    return UPDATE + head[:7]
 
 
 def version(path):

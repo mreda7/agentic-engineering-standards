@@ -1,5 +1,5 @@
 # The update of a story branch from the default branch, before its final pull request (docs/factory.md): another
-# story may have merged since this one started. A script merges the default branch on update/<story>-<head>, an
+# story may have merged since this one started. A script merges the default branch on update/<head>, an
 # agent resolves the conflicts if any, and the migrations of the story get a version after those of the default
 # branch. Its pull request into the story branch then has the rounds of a ticket, without reviewers: the checks
 # judge the merge. Called by the factory-story.yml of the project. Nothing to do: every job is skipped.

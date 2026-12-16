@@ -169,7 +169,8 @@ branch stops it too: resolve it on the branch of its pull request, then start th
   pipeline first assigns the pull request to the GitHub logins of `notify` in `agentic.config.json`, so GitHub mails
   them the merge.
 - Before it, the story branch takes in the default branch (job Updating from main): stories run in parallel, and
-  another one may have merged meanwhile. A script merges it on `update/<story>-<head>`; an agent resolves the
+  another one may have merged meanwhile. A script merges it on `update/<head>` (never the story identifier: Linear would
+  move the story to Done at its merge); an agent resolves the
   conflicts, keeping both intentions; the migrations of the story that would run before the last one of the default
   branch get a later version, so they apply in order. Its pull request into the story branch has the rounds of a
   ticket, up to 4, without reviewers: the code of the default branch is already reviewed, and the checks judge the

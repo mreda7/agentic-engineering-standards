@@ -14,7 +14,7 @@ Called by the workflows .github/workflows/factory*.yml, from the checkout of the
   factory.py fix-inputs <reason> <dir>        write the inputs and the prompt of a fix (ci|review|remove)
   factory.py fix-message <reason> <file>      print the commit message of a fix
   factory.py merge-wait <pr>                  wait for the merge of a pull request into its story branch
-  factory.py update-inputs <story> <dir>      merge the default branch into the story, on update/<story>; GitHub outputs
+  factory.py update-inputs <story> <dir>      merge the default branch into the story, on update/<head>; GitHub outputs
   factory.py update-finish                    end that merge, and version the migrations of the story after the others
   factory.py update-pr <story>                open the pull request of the update into the story branch
   factory.py --self-test                      offline cases

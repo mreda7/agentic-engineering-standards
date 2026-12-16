@@ -3,10 +3,11 @@ from datetime import datetime, timezone
 
 from ..report import report
 from ..story_rules import step_of
-from ..update_rules import after, migration_renames
+from ..update_rules import after, migration_renames, update_branch
 
 
 def cases(check):
+    check("update branch: the head, no identifier", update_branch("9f448e9c0a1b2c3d"), "update/9f448e9")
     m = "supabase/migrations/"
     check("after", [after("20261217120000"), after("20261231235900"), after("0099")],
           ["20261217120100", "20270101000000", "0100"])

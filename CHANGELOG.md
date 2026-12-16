@@ -4,6 +4,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- The update of a story branch (job Updating from main) is on `update/<head>`, and its pull request title no longer
+  names the story. With the identifier in either, Linear's GitHub integration linked the pull request to the story
+  and moved the story to Done at its merge; the final pull request then stopped on a story in Done.
+
 - Why the factory stopped is shown without opening the logs. Each stop of `factory.py` (an agent blocked, a ticket
   that waits, a refused pull request) is an error annotation at the top of the run and a line of its job summary. The
   launcher adds, under a story whose last pipeline failed, the messages that pipeline stopped on, with their ticket.
