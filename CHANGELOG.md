@@ -2,13 +2,21 @@
 
 Versions follow semantic versioning. Projects pin a tag and upgrade when they choose.
 
-## Unreleased
+## 0.13.1 - 2026-12-16
 
+- Ticket splitting rules (`delivery.md` § Splitting), applied by `/plan-prd` when it creates the tickets and by
+  `/spec` when it reviews them (`review/spec.md`, item 6): one layer and one behavior per ticket, contract first;
+  tickets that change the same file ordered by a relation; a dependency on another story's code is a relation
+  between the stories, and that code reaches the default branch first; earlier locked tests named; human tasks in
+  the launch milestone; tests inside each ticket.
 - The update of a story branch with conflicts sets the project up on the story head, then merges again for the
   agent. Before, the setup ran on files with conflict markers, and failed on a configuration file before the agent
   could start (`factory.py update-merge`).
 - The job Final pull request fails when the story is no longer to finish (in Done, for example) while its branch is
   not merged into the default branch. Before, it ended in success without opening the final pull request.
+
+Upgrade: point the `uses:` lines of `factory.yml` and `factory-story.yml` at the commit of `v0.13.1`, and `ref` in
+`.claude/settings.json` at `v0.13.1`. No other change in the project.
 
 ## 0.13.0 - 2026-12-16
 

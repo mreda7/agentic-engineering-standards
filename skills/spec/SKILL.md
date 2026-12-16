@@ -60,7 +60,7 @@ Merge the reviewers' outputs into one completed specification per ticket:
   criteria or assumptions, and drop duplicates.
 - Check each assumption is idiomatic (`autonomy.md` § Default rule) against the code and rules;
   replace it if a more conventional option exists.
-- Apply the split item of `review/spec.md`: tickets to create, split, reorder, and "blocked by"
+- Apply the split item of `review/spec.md` and `delivery.md` § Splitting: tickets to create, split, reorder, and "blocked by"
   relations. A story with a user journey and no end-to-end acceptance test ticket gets one, first.
 - Give each ticket its **area**: the paths it will change, as narrow as you can. Tickets of one story with
   separate areas run in parallel.

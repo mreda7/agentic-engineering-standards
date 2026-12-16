@@ -146,7 +146,7 @@ with the same report.
    secret, real personal data or a contradiction that prevents planning, make no change in Linear,
    and stop as in Step 3 with the precise point to correct.
 3. Set its status to `validated` (`planning.md` § Local PRD).
-4. Create the plan in Linear: `planning.md` § Linear. The images are only on this machine: the
+4. Create the plan in Linear: `planning.md` § Linear, tickets cut by `delivery.md` § Splitting. The images are only on this machine: the
    description of a ticket that builds a screen includes the inventory entry of the screen, plus the
    path of its image unless it is withheld. Then set the status to `planned`.
 

@@ -26,7 +26,7 @@ human).
    run.
 3. Content: problem, users, scope and non-goals, milestones, stories with measurable
    acceptance criteria, and for each story its tickets: one ticket = one pull request within the
-   size rule (`delivery.md` § Size), with testable criteria and expected tests (never a separate
+   size rule and cut by the splitting rules (`delivery.md` § Size, § Splitting), with testable criteria and expected tests (never a separate
    "tests" ticket), plus one end-to-end acceptance test ticket first for each story with a user
    journey. Mark dependencies between tickets. Separate deterministic logic from any AI component,
    and give AI components their evaluation tests. End with `## Assumptions` (table of

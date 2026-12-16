@@ -8,7 +8,7 @@ its own. Finding format: `format.md` § Spec review.
 
 - The story and all its tickets (or the standalone ticket), with their relations and statuses.
 - The root `AGENTS.md` and the `AGENTS.md` of the directories the tickets will touch.
-- `delivery.md` (units of work, size, tests first, locked tests) and `autonomy.md`.
+- `delivery.md` (units of work, size, splitting, tests first, locked tests) and `autonomy.md`.
 - The code the tickets will change or extend: the closest existing feature is the reference.
 - The locked tests already in the repository (`delivery.md` § Locked tests), and the specs of the
   stories that wrote them.
@@ -26,7 +26,8 @@ its own. Finding format: `format.md` § Spec review.
 5. **Expected tests:** each ticket lists its expected tests (unit, integration, end-to-end), aligned
    with its criteria. A story with a user journey has one end-to-end acceptance test ticket, first,
    which the other tickets do not modify (`delivery.md` § Locked tests).
-6. **Split:** each ticket fits the size rule; tickets that share files or depend on each other have
+6. **Split:** each ticket fits the size rule and the splitting rules (`delivery.md` § Size,
+   § Splitting); tickets that share files or depend on each other have
    explicit "blocked by" relations; contract and migration tickets come before their consumers; no
    gap (a criterion no ticket delivers) and no overlap (two tickets changing the same behavior).
    A dependency on another story is a relation between the two stories, not between their tickets:

@@ -34,6 +34,29 @@ Keep a pull request atomic and readable: about 400 changed lines of code at most
 lockfiles and generated files. Above that, split the ticket, or justify the size in the pull
 request description. `/spec` splits tickets that would exceed it.
 
+## Splitting
+
+How planning (`/plan-prd`) and `/spec` cut a story into tickets. Each review round of a ticket costs
+an agent run; each conflict between parallel tickets, a merge by hand.
+
+1. **One layer per ticket** when a change crosses layers: the migration and its policies, then the
+   server contract (Edge Function, auth flow), then each screen. Contract tickets come first and
+   block their consumers.
+2. **One behavior per ticket**, visible in its criteria; a ticket whose criteria cover several
+   screens or journeys is two tickets.
+3. **Separate areas**: tickets that change the same file (a shared test fake, a config file, a
+   documentation page listed by step) do not run in parallel: a "blocked by" relation orders them,
+   or one ticket owns the shared change and the others wait for it.
+4. **Dependencies between stories**: a story that needs another story's code waits for it, through a
+   relation between the stories; that code reaches the default branch first. Never a ticket of one
+   story blocked by a ticket of another.
+5. **Earlier locked tests**: a ticket that changes a behavior a locked test of an earlier story
+   asserts names that test, and says how it changes (`review/spec.md` item 11).
+6. **Humans outside the story**: accounts, hosted secrets and production settings are `human`
+   tickets of the launch milestone (`planning.md` § PRD); the code uses a simulated provider.
+7. **Tests with the code**: the expected tests are part of each ticket, never a separate ticket;
+   only the end-to-end acceptance test of the story is its own ticket, first.
+
 ## Commits
 
 Conventional Commits, in English, with the tracker identifier as a footer:
