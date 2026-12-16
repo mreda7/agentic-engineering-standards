@@ -1,10 +1,12 @@
-"""Jobs of a round of the pipeline that wait for GitHub: commands `ci-wait` and `merge-wait`."""
+"""Steps of the pipelines that wait for GitHub: commands `ci-wait` and `merge-wait`, and the wait for the final
+pull request."""
 import os
 import sys
 import time
 
 from .github import api, output, pages
 from .review_rules import STOPPED
+from .story_rules import final_state
 
 POLL = 20  # seconds between two reads
 
@@ -57,3 +59,17 @@ def merge_wait(number):
             sys.exit(f"factory.py: #{number} has no auto-merge: is the check `review` required on its base?")
         time.sleep(POLL)
     sys.exit(f"factory.py: #{number} did not merge in 15 minutes: see its checks")
+
+
+def final_wait(number, minutes=20):
+    """The end of a story pipeline: waits for the auto-merge of its final pull request into the default branch. A red
+    check is seen only at the deadline: reading the checks would need a permission that the projects do not give."""
+    deadline = time.monotonic() + minutes * 60
+    while time.monotonic() < deadline:
+        state = final_state(api(f"pulls/{number}"))
+        if state == "merged":
+            return print(f"#{number} merged.")
+        if state != "wait":
+            sys.exit(f"factory.py: the final pull request #{number} {state}")
+        time.sleep(POLL)
+    sys.exit(f"factory.py: the final pull request #{number} did not merge in {minutes} minutes: see its checks")

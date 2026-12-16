@@ -4,6 +4,13 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-16
+
+- The pipeline of a story ends when its final pull request merges into the default branch, not when it opens: a
+  green run means the story is delivered. The run fails if the pull request is closed, conflicts, loses its
+  auto-merge, or has not merged after 20 minutes. To upgrade: change the tag to `v0.10.0` in `factory.yml`,
+  `factory-story.yml` and `.claude/settings.json`.
+
 ## 0.9.0 - 2026-12-15
 
 - A run name says what it does: "Software factory · ABC-12 · build 3 tickets" or "· final pull request", and

@@ -4,7 +4,7 @@
 Called by the workflows .github/workflows/factory*.yml, from the checkout of the project:
   factory.py start                            the launcher: start the pipeline of each story with work to do
   factory.py story-plan <story>               the waves of tickets of a pipeline; prints GitHub outputs
-  factory.py story-final <story> <planned>    open or refresh the final pull request, with auto-merge
+  factory.py story-final <story> <planned>    open or refresh the final pull request, with auto-merge; wait for it
   factory.py ticket-inputs <ticket> <dir>     write the inputs and the prompt of one ticket; prints GitHub outputs
   factory.py ticket-pr <ticket> <result>      open the pull request of a ticket, with auto-merge
   factory.py ci-wait <pr>                     wait for the CI of the head of a pull request; prints GitHub outputs
