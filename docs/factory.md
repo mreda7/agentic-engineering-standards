@@ -170,7 +170,8 @@ branch stops it too: resolve it on the branch of its pull request, then start th
   them the merge.
 - Before it, the story branch takes in the default branch (job Updating from main): stories run in parallel, and
   another one may have merged meanwhile. A script merges it on `update/<head>` (never the story identifier: Linear would
-  move the story to Done at its merge); an agent resolves the
+  move the story to Done at its merge). With conflicts, the project is set up on the story head first, then the
+  merge is done again and an agent resolves the
   conflicts, keeping both intentions; the migrations of the story that would run before the last one of the default
   branch get a later version, so they apply in order. Its pull request into the story branch has the rounds of a
   ticket, up to 4, without reviewers: the code of the default branch is already reviewed, and the checks judge the

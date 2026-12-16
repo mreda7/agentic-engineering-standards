@@ -70,9 +70,14 @@ jobs:
           # Out of the project: its own tools must not see these files.
           mv .factory "$RUNNER_TEMP/standards"
           "$RUNNER_TEMP/standards/scripts/factory.py" update-inputs "$STORY" "$RUNNER_TEMP/update"
+      # On the story head: the merge with conflicts waits until the project is set up, since a file with conflict
+      # markers (a configuration) would make the setup fail.
       - name: Set up the project
         if: steps.inputs.outputs.conflicts != ''
         uses: ./.github/actions/factory-setup
+      - name: Merge again, for the agent
+        if: steps.inputs.outputs.conflicts != ''
+        run: '"$RUNNER_TEMP/standards/scripts/factory.py" update-merge'
       - name: Resolve the conflicts
         if: steps.inputs.outputs.conflicts != ''
         id: claude

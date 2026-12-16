@@ -95,6 +95,14 @@ def reasons(failed, most=3, width=500):
     return [f"{who}: {text if len(text) <= width else text[:width - 1] + '…'}" for who, text in found[:most]]
 
 
+def final_stop(why, branch, merged):
+    """The job Final pull request found no story to finish (`why`): -> why it must fail, or "" when the story is
+    delivered (its branch deleted after its merge, or merged)."""
+    if not branch or merged:
+        return ""
+    return f"factory.py: no final pull request: {why} Its branch {branch} is not merged."
+
+
 def run_of(title, story):
     """Is this GitHub Actions run, by its name, a pipeline of the story? The name may end with what it does."""
     return title == RUN + story or title.startswith(RUN + story + " · ")
