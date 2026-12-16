@@ -4,6 +4,12 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+- Why the factory stopped is shown without opening the logs. Each stop of `factory.py` (an agent blocked, a ticket
+  that waits, a refused pull request) is an error annotation at the top of the run and a line of its job summary. The
+  launcher adds, under a story whose last pipeline failed, the messages that pipeline stopped on, with their ticket.
+  It reads them from the logs of the failed jobs, with the permission `actions: read` it already has; Linear stays
+  read only.
+
 - The spec review checks the locked tests of earlier stories (`review/spec.md`, item 11). When a story changes on
   purpose a behavior that one of them asserts, the spec names the ticket that changes it, the locked file and the
   assertions to update. That ticket updates them in its own commit (`delivery.md` § Locked tests); before, it stopped

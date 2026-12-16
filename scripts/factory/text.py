@@ -11,6 +11,12 @@ def clean(text):
     return re.sub(r"@(?=[A-Za-z])", "@\u200b", text)
 
 
+def annotation(message):
+    """A GitHub Actions error annotation, shown at the top of the run: escaped, so model text stays on one command."""
+    escaped = message.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+    return f"::error title=Software factory::{escaped}"
+
+
 def cell(text):
     """Model text in a cell of a Markdown table."""
     return clean(text).replace("|", "\\|").replace("\n", " ")

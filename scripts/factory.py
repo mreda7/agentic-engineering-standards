@@ -26,6 +26,7 @@ import json
 import sys
 from pathlib import Path
 
+from factory.github import stopped
 from factory.pipeline import merge_wait, pr_head
 from factory.review import conclude, fix_inputs, inputs, plan
 from factory.review_rules import message
@@ -62,4 +63,9 @@ COMMANDS = {
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
         sys.exit(__doc__)
-    COMMANDS[sys.argv[1]](*sys.argv[2:])
+    try:
+        COMMANDS[sys.argv[1]](*sys.argv[2:])
+    except SystemExit as e:
+        if isinstance(e.code, str) and e.code.startswith("factory.py: "):
+            stopped(e.code)
+        raise

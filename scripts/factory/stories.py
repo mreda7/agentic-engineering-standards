@@ -7,13 +7,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .config import settings
-from .github import api, as_app, auto_merge, label, output, ours, owner, pages, run
+from .github import api, as_app, auto_merge, failed_logs, label, output, ours, owner, pages, run
 from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .pipeline import final_wait
 from .report import report, usage_of
 from .review_rules import STOPPED, decode
 from .story_rules import (FINAL, MAX_TICKETS, classify, delivered, final_body, final_of, has_id, job_title,
-                          run_of, sequence, slug, work)
+                          reasons, run_of, sequence, slug, work)
 
 PIPELINE = "factory-story.yml"
 LAUNCHER = "factory.yml"
@@ -246,6 +246,7 @@ def start():
         if mine and mine[0]["conclusion"] != "success":  # never again on its own: a human looks first
             report.append(f"- {s['identifier']}: its last pipeline ended in {mine[0]['conclusion']}: re-run its "
                           f"failed jobs, or start it again ({mine[0]['html_url']}).")
+            report += [f"  - {r}" for r in reasons(failed_logs(mine[0]["id"]))]
             continue
         story, why, *_ = load(s["identifier"])
         what = to_do(story, default) if story else ""
