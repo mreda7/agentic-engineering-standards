@@ -82,6 +82,19 @@ def plannable(t):
     return t["status"] == "ready" or (t["status"] == "running" and bool(t["pr"]) and t["type"] != "canceled")
 
 
+def reasons(failed, most=3, width=500):
+    """[(job name, log)] of a failed run -> why it stopped: the `factory.py:` messages, each once, with the ticket."""
+    found = []
+    for name, log in failed:
+        who = name.split(" / ")[0].split(" · ")[0]
+        for line in log.splitlines():
+            m = re.search(r"factory\.py: (.+)", line)
+            text = m and " ".join(m.group(1).split())
+            if text and (who, text) not in found:
+                found.append((who, text))
+    return [f"{who}: {text if len(text) <= width else text[:width - 1] + '…'}" for who, text in found[:most]]
+
+
 def run_of(title, story):
     """Is this GitHub Actions run, by its name, a pipeline of the story? The name may end with what it does."""
     return title == RUN + story or title.startswith(RUN + story + " · ")

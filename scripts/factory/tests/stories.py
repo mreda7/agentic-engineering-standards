@@ -1,9 +1,10 @@
 """Stories and tickets: statuses, manual start, scheduling, final pull request, report of a run."""
 from datetime import datetime, timezone
 
+from ..text import annotation
 from ..report import duration, report, tokens, usage_of
 from ..story_rules import (BLOCKING, FINAL, classify, delivered, final_body, final_of, final_state, has_id, job_title,
-                           refusal, run_of, sequence, slug, step_of, ticket_body, work)
+                           reasons, refusal, run_of, sequence, slug, step_of, ticket_body, work)
 
 NAMES = {"todo": "Todo", "inProgress": "In Progress", "inReview": "In Review"}
 PULL = {"number": 1, "merged": False, "closed": False, "stopped": False, "conflict": False}
@@ -32,6 +33,7 @@ def planned(*tickets):
 
 
 def cases(check):
+    stop_cases(check)
     check("slug", slug("M1-US2 : Créer un véhicule, l'éditer et le supprimer"),
           "m1-us2-creer-un-vehicule-l-editer-et-le")
     check("identifier", [has_id(b, "AB-1") for b in ("ab-1-x", "ab-1", "ab-12-x")], [True, True, False])
@@ -170,3 +172,20 @@ def cases(check):
         "| [Round 1 › Code review](u4) | ✅ | 5 min | 20 k | 0.50 |",
         "| [Merge › merged](u6) | ⏳ | 10 min | — | — |",
         "<details><summary>Every ticket of the story</summary>"])
+
+
+def stop_cases(check):
+    blocked = ("2026-12-16T16:13:49.27Z factory.py: the agent is blocked: two locked tests\n"
+               "2026-12-16T16:13:49.28Z ##[error]Process completed with exit code 1.\n")
+    failed = [("B-4 · [M1-US2-T4] Card / Implementation / Opening the pull request", blocked),
+              ("B-4 · [M1-US2-T4] Card / Implementation, second attempt / Opening the pull request",
+               blocked + "2026-12-16T16:13:50Z ##[error]factory.py: the agent is blocked: two locked tests\n"),
+              ("B-5 · [M1-US2-T5] Delete / Implementation / Writing tests and code",
+               "x ^[[36;1m../standards/scripts/factory.py ticket-inputs\nx factory.py: B-5 does not start: it waits\n"),
+              ("Planning the tickets", "")]
+    check("reasons: each once, with the ticket", reasons(failed),
+          ["B-4: the agent is blocked: two locked tests", "B-5: B-5 does not start: it waits"])
+    check("reasons: at most", reasons(failed, most=1), ["B-4: the agent is blocked: two locked tests"])
+    check("reasons: cut", reasons([("B-6 · t / x", "factory.py: " + "a" * 20)], width=10), ["B-6: aaaaaaaaa…"])
+    check("annotation: one command", annotation("a\n::warning::b 100%"),
+          "::error title=Software factory::a%0A::warning::b 100%25")

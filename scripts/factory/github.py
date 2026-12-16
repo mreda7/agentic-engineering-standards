@@ -4,6 +4,8 @@ import os
 import subprocess
 import sys
 
+from .text import annotation
+
 BOT = "github-actions[bot]"  # the account that writes the review comments
 
 
@@ -66,6 +68,33 @@ def pages(path):
     """Every item of a paginated list."""
     out = run("gh", "api", "--paginate", "--slurp", f"repos/{repo()}/{path}")
     return [item for page in json.loads(out) for item in page]
+
+
+def stopped(message):
+    """Why a command stopped, where a human sees it without opening the logs: an annotation and the job summary."""
+    print(annotation(message), flush=True)
+    if "GITHUB_STEP_SUMMARY" in os.environ:
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+            f.write(f"**Stopped.** {message}\n")
+
+
+def failed_logs(run_id):
+    """[(job name, log)] of the failed jobs of a run. A log that GitHub no longer serves is empty."""
+    out = run("gh", "api", "--paginate", "--slurp",
+              f"repos/{repo()}/actions/runs/{run_id}/jobs?filter=latest&per_page=100")
+    jobs = [j for page in json.loads(out) for j in page["jobs"] if j["conclusion"] == "failure"]
+    return [(j["name"], log_of(j["id"])) for j in jobs]
+
+
+def log_of(job_id):
+    """The log of a job, or "". It holds terminal colors: a recent gh prints them only with --allow-escape-sequences,
+    which an older one does not know."""
+    for flag in (["--allow-escape-sequences"], []):
+        p = subprocess.run(["gh", "api", *flag, f"repos/{repo()}/actions/jobs/{job_id}/logs"],
+                           capture_output=True, text=True)
+        if p.returncode == 0:
+            return p.stdout
+    return ""
 
 
 def output(**values):
