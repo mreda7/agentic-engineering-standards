@@ -216,6 +216,9 @@ def fix_inputs(reason, folder):
         problem = (f"## Problem\n\nThe checks are red. The end of the logs of the failed jobs is in `{d}/ci.log`. "
                    "Reproduce the failure before you fix it. If it does not come from the code (network, runner), "
                    "change nothing and say so: the checks then run again.")
+        if os.environ.get("MERGED"):
+            problem += ("\n\nThe story branch was merged into this branch first: a ticket merged since may have "
+                        "repaired the failure already. Then change nothing and say so.")
         item = "failed check, with its name as `id`"
     else:
         wanted = "removing" if reason == "remove" else "open"
