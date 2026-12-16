@@ -24,6 +24,8 @@ Finding format: `format.md`. The visual rules are in the design system file name
    focus, status never carried by color alone; the automated accessibility check passes.
 6. **Consistency:** the screen looks like the project's reference screens; a new pattern is added
    to the design system in the same pull request.
+7. **Existing UI** (`existingUi`): each screen of the head matches its screenshot at the base of the
+   pull request, except for what the ticket asks; any other visual change is a finding.
 
 ## Out of this checklist
 

@@ -45,6 +45,10 @@ its own. Finding format: `format.md` § Spec review.
     file, the assertions to update and their new expectation. Only that ticket may update them, in
     its own commit (`delivery.md` § Locked tests). A change left unnamed blocks the ticket at
     implementation (`autonomy.md`, case 4): it is a gap.
+12. **Existing UI** (`existingUi` in `agentic.config.json`): a ticket on an existing screen names its
+    file, and its criteria say what changes on screen; no ticket builds an existing screen again. A
+    criterion that names a test **planned for removal** is allowed only for the Foundation visual
+    check (`/plan-prd`, reference `existing-ui.md`); on any other test, it is a blocking finding.
 
 ## Out of this checklist
 

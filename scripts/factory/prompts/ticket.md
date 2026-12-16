@@ -20,7 +20,8 @@ You implement one ticket of a story. The current directory is the repository, on
 ## Rules
 
 - Do this ticket only. Record each choice that the spec leaves open as an assumption, and continue. Never ask.
-- Never weaken, skip or delete a test, and never change a locked test or a workflow file.
+- Never weaken, skip or delete a test, and never change a locked test or a workflow file. One exception: a test that
+  the criteria of the ticket name as **planned for removal** is deleted, and only that one.
 - Documentation: only what a human needs in normal use. No rare case.
 - The repository is public or may be: no secret, no personal data, and nothing from the ticket that is not needed to
   understand the change.

@@ -16,6 +16,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   `screen-tour` command of its `AGENTS.md`, in a worktree of the merge base) and uploads `screenshots-base-<head>`.
   The UI and UX reviewers get those screenshots next to those of the head, and report a change the ticket does not
   ask for. Without them, they judge without a reference; the round never fails for it (`factory.py base-tour`).
+- Reviews of an existing UI: the spec review checks that a ticket on an existing screen names its file and what
+  changes, and allows a test **planned for removal** only for the Foundation visual check (`review/spec.md`, item 12);
+  UI and UX check the screens against those of the base (`review/ui.md` item 7, `review/ux.md` item 7). The ticket
+  prompt deletes a test its criteria name as planned for removal, and no other.
 
 ## 0.14.0 - 2026-12-16
 
