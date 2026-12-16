@@ -9,10 +9,12 @@ from .github import api, as_app, auto_merge, label, output, ours, owner, pages, 
 from .pipeline import final_wait
 from .linear import STORIES, STORY, blockers_of, linear, truncated
 from .review_rules import STOPPED, decode
-from .story_rules import (FINAL, MAX_WAVES, area, classify, delivered, final_body, final_of, has_id, run_of,
-                          slug, waves, work)
+from .story_rules import (FINAL, MAX_TICKETS, classify, delivered, final_body, final_of, has_id, job_title, progress,
+                          run_of, sequence, slug, work)
 
 PIPELINE = "factory-story.yml"
+LAUNCHER = "factory.yml"
+STARTED = "Pipelines started"  # the job of a launcher run that started a pipeline (.github/workflows/factory.yml)
 
 
 def find_branch(prefix, identifier):
@@ -46,7 +48,7 @@ def read_story(node, statuses, prefix, failed=()):
         finished |= {b for b, kind in blockers.items() if kind in ("completed", "canceled")}
         t = {"id": c["identifier"], "title": c["title"], "state": c["state"]["name"], "type": c["state"]["type"],
              "labels": [lb["name"].lower() for lb in c["labels"]["nodes"]], "blockers": list(blockers),
-             "area": area(c["description"]), "pr": pull_of(c["identifier"], pulls), "failed": c["identifier"] in failed}
+             "pr": pull_of(c["identifier"], pulls), "failed": c["identifier"] in failed}
         if delivered(t):
             finished.add(t["id"])
         tickets.append(t)
@@ -116,6 +118,13 @@ def report_of(story, line=""):
             + "\n\n| Ticket | Status | Reason |\n| --- | --- | --- |\n" + rows)
 
 
+def run_jobs():
+    """The jobs of this run, of its latest attempt."""
+    out = run("gh", "api", "--paginate", "--slurp",
+              f"repos/{os.environ['GH_REPO']}/actions/runs/{os.environ['GITHUB_RUN_ID']}/jobs?per_page=100")
+    return [job for page in json.loads(out) for job in page["jobs"]]
+
+
 def summary(text):
     print(text)
     if "GITHUB_STEP_SUMMARY" in os.environ:
@@ -146,21 +155,23 @@ def load(identifier, failed=()):
 
 
 def story_plan(identifier):
-    """First job of a pipeline: the waves of tickets. Creates the story branch. Prints GitHub outputs."""
-    story, why, config, _, default = load(identifier)
-    planned = waves(story["tickets"]) if story else [[] for _ in range(MAX_WAVES)]
-    if story and any(planned) and not story["branch"]:
+    """First job of a pipeline: its tickets, in order. Creates the story branch. Prints GitHub outputs."""
+    story, why, _, _, default = load(identifier)
+    planned = sequence(story["tickets"]) if story else []
+    if planned and not story["branch"]:
         story["branch"] = f"{settings()[3]}{story['id'].lower()}-{slug(story['title'])}"
         sha = api(f"git/ref/heads/{default}")["object"]["sha"]
         api("git/refs", "POST", ref=f"refs/heads/{story['branch']}", sha=sha)
-    output(**{f"wave{n + 1}": json.dumps(w) for n, w in enumerate(planned)},
-           planned=json.dumps([i for w in planned for i in w]),
-           parallel=config.get("factory", {}).get("maxTickets", 3))
+    titles = {t["id"]: job_title(t) for t in story["tickets"]} if story else {}
+    # Each ticket and the name of its job, for the graph of the run; "" for a job without a ticket.
+    slots = planned + [""] * (MAX_TICKETS - len(planned))
+    output(**{f"ticket{n + 1}": i for n, i in enumerate(slots)},
+           **{f"name{n + 1}": titles.get(i, "") for n, i in enumerate(slots)}, planned=json.dumps(planned))
     summary(report_of(story) if story else f"### {identifier}\n\n{why} Nothing to do.")
 
 
 def story_final(identifier, planned):
-    """After the waves: opens or refreshes the final pull request, with its auto-merge when every ticket is done, then
+    """After the tickets: opens or refreshes the final pull request, with its auto-merge when every ticket is done, then
     waits for its merge. `planned`: the tickets of this run; one that did not merge is stopped."""
     planned = json.loads(planned or "[]")
     # A ticket of this run without a pull request: its sessions failed, or it was refused.
@@ -174,6 +185,9 @@ def story_final(identifier, planned):
     pr, line = open_final(story, kind, default) if kind else (None, "not yet")
     where = f" #{pr['number']}" if pr else ""
     summary(report_of(story, f"Final pull request{where}: {line}."))
+    table = progress(run_jobs())
+    if table:
+        summary(table)
     if kind == "ready" and not pr["merged_at"]:
         final_wait(pr["number"])
 
@@ -188,8 +202,8 @@ def idle(story):
 def to_do(story, default):
     """What a pipeline of the story would do (`work`), or "": tickets to carry, or a final pull request to open or to
     finish."""
-    planned = waves([dict(t) for t in story["tickets"]])
-    if any(planned):
+    planned = sequence([dict(t) for t in story["tickets"]])
+    if planned:
         return work(planned)
     kind = final_of(story["tickets"])
     current = final_pull(story, default) if kind else None
@@ -208,7 +222,7 @@ def start():
     if truncated(listed):
         report.append(f"More than {len(found)} stories: the others wait for a later run.")
     runs = api(f"actions/workflows/{PIPELINE}/runs?per_page=100")["workflow_runs"]
-    default = config.get("defaultBranch", "main")
+    default, started = config.get("defaultBranch", "main"), 0
     for s in sorted(found, key=lambda s: int(s["identifier"].split("-")[1])):
         mine = [r for r in runs if run_of(r["display_title"], s["identifier"])]  # the newest first
         if any(r["status"] != "completed" for r in mine):
@@ -226,4 +240,17 @@ def start():
         api(f"actions/workflows/{PIPELINE}/dispatches", "POST", ref=default,
             inputs={"story": s["identifier"], "what": what})
         report.append(f"- {s['identifier']}: pipeline started ({what}).")
+        started += 1
     summary("\n".join(report) or f"No story in {statuses['todo']} or {statuses['inProgress']}.")
+    output(started=started)
+    tidy()
+
+
+def tidy():
+    """Deletes the earlier runs of the launcher that ended well and started nothing: only those that started a
+    pipeline stay in the list of runs. A failed run stays, for a human."""
+    current = os.environ.get("GITHUB_RUN_ID", "")
+    for r in api(f"actions/workflows/{LAUNCHER}/runs?status=success&per_page=30")["workflow_runs"]:
+        jobs = [] if str(r["id"]) == current else api(f"actions/runs/{r['id']}/jobs?per_page=100")["jobs"]
+        if jobs and not any(j["name"].endswith(STARTED) and j["conclusion"] == "success" for j in jobs):
+            api(f"actions/runs/{r['id']}", "DELETE")

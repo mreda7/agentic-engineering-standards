@@ -3,12 +3,12 @@
 
 Called by the workflows .github/workflows/factory*.yml, from the checkout of the project:
   factory.py start                            the launcher: start the pipeline of each story with work to do
-  factory.py story-plan <story>               the waves of tickets of a pipeline; prints GitHub outputs
+  factory.py story-plan <story>               the tickets of a pipeline, in order; prints GitHub outputs
   factory.py story-final <story> <planned>    open or refresh the final pull request, with auto-merge; wait for it
   factory.py ticket-inputs <ticket> <dir>     write the inputs and the prompt of one ticket; prints GitHub outputs
   factory.py ticket-pr <ticket> <result>      open the pull request of a ticket, with auto-merge
-  factory.py ci-wait <pr>                     wait for the CI of the head of a pull request; prints GitHub outputs
-  factory.py plan                             what to do after the CI of a head; prints GitHub outputs
+  factory.py pr-head <pr>                     the head of an open pull request, for its checks; prints GitHub outputs
+  factory.py plan                             what to do after the checks of a head; prints GitHub outputs
   factory.py inputs <reviewer> <dir>          write the inputs and the prompt of one reviewer
   factory.py conclude <results dir>           merge the results, post the comment and the `review` status
   factory.py fix-inputs <reason> <dir>        write the inputs and the prompt of a fix (ci|review|remove)
@@ -23,7 +23,7 @@ import json
 import sys
 from pathlib import Path
 
-from factory.pipeline import ci_wait, merge_wait
+from factory.pipeline import merge_wait, pr_head
 from factory.review import conclude, fix_inputs, inputs, plan
 from factory.review_rules import message
 from factory.stories import start, story_final, story_plan
@@ -42,7 +42,7 @@ COMMANDS = {
     "story-final": story_final,
     "ticket-inputs": ticket_inputs,
     "ticket-pr": ticket_pr,
-    "ci-wait": ci_wait,
+    "pr-head": pr_head,
     "plan": plan,
     "inputs": inputs,
     "conclude": conclude,

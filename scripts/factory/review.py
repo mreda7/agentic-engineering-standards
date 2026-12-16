@@ -10,7 +10,8 @@ from pathlib import Path
 from .config import PLUGIN
 from .github import BOT, api, git, label, ours, output, pages, show
 from .linear import fetch_ticket
-from .review_rules import LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, pending_fix, render, select
+from .review_rules import (LIMITS, OPEN, SCREENS, STOPPED, decide, decode, merge, pending_fix, render, select,
+                           title_of)
 from .text import prompt
 
 LOCKFILES = [":(exclude,glob)**/package-lock.json", ":(exclude,glob)**/pnpm-lock.yaml",
@@ -79,7 +80,7 @@ class Context:
 
 
 def plan():
-    """After the CI of a head: fix, review, stop or nothing. HEAD and CONCLUSION come from the job `ci` of the
+    """After the checks of a head: fix, review, stop or nothing. HEAD and CONCLUSION come from the job `ci` of the
     round. Prints GitHub outputs."""
     sha, conclusion = os.environ["HEAD"], os.environ["CONCLUSION"]
 
@@ -105,7 +106,7 @@ def plan():
         screens = ctx.config.get("factory", {}).get("screens", SCREENS)
         since_files = ctx.files(ctx.since) if ctx.since else None
         names = select(ctx.files(ctx.base), since_files, ctx.state, screens, lists)
-        reviewers = [{"name": n, "model": model_of(n)} for n in names]
+        reviewers = [{"name": n, "model": model_of(n), "title": title_of(n)} for n in names]
     print(f"CI {conclusion}, fixes {ctx.counts}: {action} {fix} {[r['name'] for r in reviewers]}")
     output(action=action, fix=fix, pr=ctx.number, reviewers=json.dumps(reviewers))
 
@@ -136,7 +137,7 @@ def inputs(reviewer, folder):
         f"- Ticket: `{d}/ticket.md`.",
         f"- Diff of the pull request, without lockfiles: `{d}/diff.patch`.",
         f"- Rule files changed by the branch, as they apply (base version): `{d}/base-rules/`. Empty: none changed.",
-        "- Project commands: the CI of this commit is green. Do not report their results as unverified points.",
+        "- Project commands: the checks of this commit are green. Do not report their results as unverified points.",
         f"- Earlier findings still open: `{d}/open.json`. Answers of the author: `{d}/answers.md`."]
     if reviewer == "code":
         lines.append(f"- Tests committed first, and what happened to them since: `{d}/tests-first.txt`. "

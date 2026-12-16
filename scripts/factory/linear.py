@@ -72,3 +72,4 @@ def fetch_ticket(branch, team):
     if not m:
         return "This pull request has no ticket. Items that need one are unverified points."
     return ticket_text(fetch_issue(m[0].upper(), team))
+

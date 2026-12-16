@@ -5,8 +5,8 @@ Claude. Design and setup: [docs/factory.md](docs/factory.md).
 
 ## What it gives a project
 
-- **The factory:** one GitHub Actions run per story, whose graph a human follows: it implements the ready tickets in
-  parallel, reviews them with separate reviewers, fixes what is red, merges them into the story branch, opens the
+- **The factory:** one GitHub Actions run per story, whose graph a human follows: it implements the ready tickets one
+  after the other, reviews them with separate reviewers, fixes what is red, merges them into the story branch, opens the
   final pull request and merges it once its CI passes.
 - **Skills for the developer** (Claude Code plugin): `/spec` makes a story ready, `/discovery` and `/plan-prd` plan
   stories in Linear.
@@ -86,8 +86,16 @@ to ten levels of workflows and 50 unique reusable workflows per run; a job with 
 workflow, whose outputs then come from one entry only; `$/.github/workflows/{filename}` calls a reusable workflow of
 the repository of the file that writes it, at its commit; `uses` takes no expression; 6 hours per job, 35 days per
 run, 256 jobs per matrix, 20 concurrent jobs on GitHub Free; standard runners free in public repositories, Linux
-$0.006 a minute otherwise. Unverified until the pilot: the graph of a run, nested calls through `$/` at every level,
-and `max-parallel` from the output of a job.
+$0.006 a minute otherwise. Unverified until the pilot: the graph of a run, and nested calls through `$/` at every
+level.
+
+Names, checks and summary of a run, checked on 2026-12-16 (GitHub documentation: contexts, variables, workflow
+commands, reusing workflows, events, REST API workflow jobs and runs): the name of a job may use `needs` and
+`matrix`; a step may use `job.check_run_id`; `GITHUB_RUN_ID` is set on the runner; the jobs of a run are listed 100 per page, those of its latest attempt by default; a job summary shows
+only once its job ends; `./` and `$/` in `uses` name the repository of the file that writes them, so a reusable
+workflow of these standards cannot call the CI of a project; `branches-ignore` of `pull_request` filters on the base
+branch; deleting a run needs write access. Unverified until the pilot: that the API names the job of a called workflow
+"caller / called", which the table needs; that the `check_run_url` of a job ends with its `check_run_id`.
 
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge

@@ -9,22 +9,14 @@ on:
         description: Commit to review, the head of the pull request
         type: string
         required: true
-      ci-run:
-        description: Run of the CI of that commit
-        type: string
-        required: true
       conclusion:
-        description: Conclusion of that run
+        description: Result of the checks of that commit, success or failure
         type: string
         required: true
       bot:
         description: Slug of the GitHub App of the factory, the only bot that may start a reviewer
         type: string
         required: true
-      screenshots:
-        description: Artifact of the CI run with the screenshots of the end-to-end tests
-        type: string
-        default: screenshots
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
@@ -48,7 +40,7 @@ env:
 
 jobs:
   plan:
-    name: Plan
+    name: Choosing the reviewers
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -91,7 +83,7 @@ jobs:
       fail-fast: false
       matrix:
         reviewer: ${{ fromJSON(needs.plan.outputs.reviewers) }}
-    name: ${{ matrix.reviewer.name }}
+    name: ${{ matrix.reviewer.title }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
@@ -126,10 +118,8 @@ jobs:
         continue-on-error: true
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ${{ inputs.screenshots }}
+          name: screenshots-${{ inputs.head }} # uploaded by the job Running the checks of this run
           path: inputs/screenshots
-          run-id: ${{ inputs.ci-run }}
-          github-token: ${{ github.token }}
       # Read-only: no shell, no network tool, no settings of the repository. It starts above the checkout, so
       # the branch cannot configure it.
       - name: Review
@@ -164,7 +154,7 @@ jobs:
           retention-days: 7
 
   conclude:
-    name: Verdict
+    name: Review verdict
     needs: [plan, reviewer]
     if: ${{ !cancelled() && (needs.plan.outputs.action == 'review' || needs.plan.outputs.action == 'stop') }}
     runs-on: ubuntu-latest

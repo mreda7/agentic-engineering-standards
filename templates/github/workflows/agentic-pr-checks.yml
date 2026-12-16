@@ -9,6 +9,9 @@ name: Agentic PR checks
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+    # The pull requests of the tickets of a story: the pipeline of the story checks them, in its own run. Keep in step
+    # with storyBranchPrefix in agentic.config.json.
+    branches-ignore: ['story/**']
 
 permissions:
   contents: read

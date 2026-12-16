@@ -5,7 +5,7 @@ import unicodedata
 from .linear import blockers_of, truncated
 from .text import cell, clean, table
 
-MAX_WAVES = 5  # waves of a story pipeline: the jobs of a run are fixed in advance
+MAX_TICKETS = 6  # tickets of a story pipeline, one after the other: the jobs of a run are fixed in advance
 RUN = "Software factory · "  # run-name of a story pipeline (templates/github/workflows/factory-story.yml)
 BLOCKING = "<!-- factory: blocking decision -->"  # a decision that the developer should read first
 # The part of the final description that the factory writes.
@@ -19,17 +19,6 @@ def slug(text):
 
 def has_id(branch, identifier, prefix=""):
     return re.match(rf"{re.escape(prefix + identifier.lower())}(-|$)", branch) is not None
-
-
-def area(description):
-    """`**Area:** `src/billing/*`, `src/a.ts`` in the spec -> the fixed start of each path."""
-    m = re.search(r"^\**Area:?\**:?(.*)$", description or "", re.M)
-    return [g.split("*")[0] for g in re.findall(r"`([^`]+)`", m[1])] if m else []
-
-
-def overlap(a, b):
-    """Without a declared area, a ticket may touch everything."""
-    return not a or not b or any(x.startswith(y) or y.startswith(x) for x in a for y in b)
 
 
 def classify(t, done, statuses):
@@ -100,34 +89,27 @@ def run_of(title, story):
 
 def work(planned):
     """What a pipeline does, for the name of its run: build its tickets, or the final pull request only."""
-    n = sum(len(w) for w in planned)
+    n = len(planned)
     return f"build {n} ticket{'s' if n > 1 else ''}" if n else "final pull request"
 
 
-def waves(tickets):
-    """The waves of a story pipeline: lists of tickets, MAX_WAVES at most. A ticket runs after the tickets it waits
-    for, and never in the same wave as one of its area. Sets the status `planned` of each ticket placed."""
-    out, wave_of = [[] for _ in range(MAX_WAVES)], {}
-    candidates = [t for t in tickets if plannable(t) or t["status"] == "blocked"]
-    placed = True
-    while placed:
-        placed = False
-        for t in (t for t in candidates if t["id"] not in wave_of):
-            if not all(b in wave_of for b in t["waiting"]):
-                continue
-            n = max((wave_of[b] + 1 for b in t["waiting"]), default=0)
-            while n < MAX_WAVES and any(overlap(t["area"], o["area"]) for o in out[n]):
-                n += 1
-            if n < MAX_WAVES:
-                out[n].append(t)
-                wave_of[t["id"]], placed = n, True
-    for n, wave in enumerate(out):
-        for t in wave:
-            t["status"], t["reason"] = "planned", f"wave {n + 1}"
+def sequence(tickets):
+    """The tickets of a story pipeline, one after the other, MAX_TICKETS at most: each after the tickets it waits
+    for. Sets the status `planned` of each ticket placed."""
+    candidates, out = [t for t in tickets if plannable(t) or t["status"] == "blocked"], []
+    while len(out) < MAX_TICKETS:
+        placed = {t["id"] for t in out}
+        ready = next((t for t in candidates if t["id"] not in placed and all(b in placed for b in t["waiting"])), None)
+        if not ready:
+            break
+        out.append(ready)
+    for n, t in enumerate(out):
+        t["status"], t["reason"] = "planned", f"ticket {n + 1} of the run"
+    placed = {t["id"] for t in out}
     for t in candidates:
-        if t["id"] not in wave_of and plannable(t):
-            t["status"], t["reason"] = "waiting", f"after wave {MAX_WAVES}: the next pipeline"
-    return [[t["id"] for t in wave] for wave in out]
+        if t["id"] not in placed and plannable(t):
+            t["status"], t["reason"] = "waiting", f"after ticket {MAX_TICKETS}: the next pipeline"
+    return [t["id"] for t in out]
 
 
 def final_of(tickets):
@@ -189,3 +171,70 @@ def ticket_body(identifier, result):
     return "\n\n".join([f"Closes {identifier}", "## Summary", clean(result["summary"]), "## Tests",
                         clean(result["tests"]), "## Review", "See the check `review` and its comment.",
                         "## Assumptions", assumptions]) + "\n"
+
+
+def job_title(ticket):
+    """The name of the job of a ticket in the graph of a run: its identifier and its title, short."""
+    title = " ".join(ticket["title"].split())
+    return f"{ticket['id']} · " + (title if len(title) <= 50 else title[:49].rstrip() + "…")
+
+
+# The jobs of a run, in the table of its summary (progress). The names are those of .github/workflows/factory*.yml.
+TICKET_JOB = re.compile(r"^[A-Z][A-Z0-9]*-\d+ · ")
+STEP_LABELS = {"Running the checks": "checks", "Fixing the red checks": "fix checks",
+               "Fixing the review findings": "fix findings", "Removing the refused code": "removal",
+               "Choosing the reviewers": None, "Review verdict": "verdict"}
+ICONS = ("✅", "⏳", "⛔", "❌")  # from the best to the worst
+
+
+def icon(job):
+    if job["status"] != "completed":
+        return "⏳"
+    return {"success": "✅", "skipped": None, "cancelled": "⛔"}.get(job["conclusion"], "❌")
+
+
+def step_of(name):
+    """A job of a run, by its name "… / BON-2 · title / Round 1 / Reviews / Code review" -> (ticket, column,
+    label), or None for a job of no ticket or one left out."""
+    parts = name.split(" / ")
+    i = next((i for i, p in enumerate(parts) if TICKET_JOB.match(p)), None)
+    rest = parts[i + 1:] if i is not None else []
+    if not rest:
+        return None
+    if rest[0].startswith("Implementation"):
+        return parts[i], "Implementation", "retry" if rest[0] != "Implementation" else "session"
+    if rest[0].startswith("Round ") and len(rest) > 1:
+        label = rest[2] if rest[1] == "Reviews" and len(rest) > 2 else rest[1]
+        label = STEP_LABELS.get(label, label.removesuffix(" review"))
+        return (parts[i], rest[0], label) if label else None
+    if rest[0].startswith("Merging"):
+        return parts[i], "Merge", "merged"
+    return None
+
+
+def progress(jobs):
+    """The table of the tickets of a run, one row per ticket, one link per step to the log of its job. The jobs of a
+    step (a session and its pull request, a fix and its push) show as one, with the worst result."""
+    rows, columns = {}, []
+    for job in jobs:
+        step, mark = step_of(job["name"]), icon(job)
+        if not step or not mark:
+            continue
+        ticket, column, label = step
+        if column not in columns:
+            columns.append(column)
+        found = rows.setdefault(ticket, {}).setdefault(column, {})
+        if label not in found or ICONS.index(mark) > ICONS.index(found[label][0]):
+            found[label] = (mark, job["html_url"])
+    if not rows:
+        return ""
+
+    def order(column):
+        return (0, 0) if column == "Implementation" else (2, 0) if column == "Merge" else (1, int(column.split()[1]))
+
+    columns.sort(key=order)
+    lines = [f"| {cell(t)} | " + " | ".join(" ".join(f"[{m} {lb}]({u})" for lb, (m, u) in steps.get(c, {}).items())
+                                         for c in columns) + " |" for t, steps in rows.items()]
+    legend = "✅ passed · ❌ failed · ⛔ canceled · ⏳ running."
+    return (f"### Tickets of this run\n\n{legend} Each link opens the log of its job.\n\n"
+            + table(["Ticket", *columns], lines))

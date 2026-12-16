@@ -1,7 +1,8 @@
 """Review of a ticket pull request: what to do after CI, which reviewers, how their results merge."""
 from ..github import BOT, run
 from ..review import model_of, role_of
-from ..review_rules import SCREENS, decide, decode, empty_state, merge, message, pending_fix, render, select
+from ..review_rules import (SCREENS, decide, decode, empty_state, merge, message, pending_fix, render, select,
+                           title_of)
 
 
 def count(ci=0, review=0, remove=0):
@@ -22,6 +23,8 @@ def statuses(merged):
 
 
 def cases(check):
+    check("reviewer titles", [title_of(n) for n in ("code", "ui", "api")], ["Code review", "UI review",
+                                                                          "api checklist review"])
     # After CI
     check("red CI", decide("failure", count(ci=2), "", "h"), ("fix", "ci"))
     check("red CI, limit", decide("failure", count(ci=3), "", "h"), ("stop", ""))

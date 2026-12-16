@@ -1,5 +1,5 @@
-# One round of a pull request to a story branch (docs/factory.md): the CI of its head, then the reviewers, then a fix
-# if something is red. The output `next` is `continue` when a fix was pushed. Called by factory-pr.yml.
+# One round of a pull request to a story branch (docs/factory.md): the checks of its head, then the reviewers, then a fix
+# if something is red. The output `next` is `continue` when a fix was pushed. Called by factory-story-ticket.yml.
 name: Software factory round
 
 on:
@@ -17,10 +17,6 @@ on:
         description: Client ID of the GitHub App of the factory
         type: string
         required: true
-      ci:
-        description: Name of the workflow of the CI, which runs on pull requests
-        type: string
-        default: CI
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
@@ -36,39 +32,77 @@ on:
 permissions: {}
 
 jobs:
+  # The checks of the project run here, in the run of the story, not in a CI run of their own per pull request: its CI
+  # ignores the pull requests into story branches (docs/factory.md § Set up a project).
   ci:
-    name: CI
+    name: Running the checks
     runs-on: ubuntu-latest
     timeout-minutes: 130
+    # Runs the code of the branch: it gets no secret and no token that can write.
     permissions:
       contents: read
       pull-requests: read
-      actions: read
     outputs:
-      head: ${{ steps.ci.outputs.head }}
-      conclusion: ${{ steps.ci.outputs.conclusion }}
-      run: ${{ steps.ci.outputs.run }}
+      head: ${{ steps.head.outputs.head }}
+      conclusion: ${{ steps.result.outputs.conclusion }}
+      check: ${{ steps.result.outputs.check }}
     steps:
       - name: Check out the standards
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
-          path: standards
+          path: .factory
           persist-credentials: false
-      - name: Wait for the CI of the head
-        id: ci
+      - name: Read the head of the pull request
+        id: head
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr }}
-          CI: ${{ inputs.ci }}
-        run: standards/scripts/factory.py ci-wait "$PR"
+        run: |
+          # Out of the project: its own tools must not see these files.
+          mv .factory "$RUNNER_TEMP/standards"
+          "$RUNNER_TEMP/standards/scripts/factory.py" pr-head "$PR"
+      - name: Check out the project
+        if: steps.head.outputs.head != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.head.outputs.head }}
+          fetch-depth: 0
+          persist-credentials: false
+      # A red check leaves this job green: the round goes on to its fix, and the run ends green once it is fixed. The
+      # annotation and the job of the fix that follows say it.
+      - name: Set up the project
+        id: setup
+        if: steps.head.outputs.head != ''
+        continue-on-error: true
+        uses: ./.github/actions/factory-setup
+      - name: Run the checks of the project
+        id: checks
+        if: steps.setup.outcome == 'success'
+        continue-on-error: true
+        uses: ./.github/actions/factory-ci
+        with:
+          screenshots: screenshots-${{ steps.head.outputs.head }}
+      - name: Result
+        id: result
+        if: ${{ !cancelled() && steps.head.outputs.head != '' }}
+        env:
+          OUTCOME: ${{ steps.setup.outcome == 'success' && steps.checks.outcome || 'failure' }}
+          CHECK: ${{ job.check_run_id }}
+          HEAD: ${{ steps.head.outputs.head }}
+        run: |
+          if [[ "$OUTCOME" == failure ]]; then
+            echo "::error title=Checks failed::The checks of ${HEAD:0:7} failed: see the steps above. A fix follows."
+          fi
+          echo "Checks of ${HEAD:0:7}: $OUTCOME"
+          { echo "conclusion=$OUTCOME"; echo "check=$CHECK"; } >>"$GITHUB_OUTPUT"
 
   review:
-    name: Review
+    name: Reviews
     needs: ci
-    if: needs.ci.outputs.head != ''
+    if: ${{ !cancelled() && needs.ci.outputs.head != '' }}
     uses: $/.github/workflows/factory-review.yml
     permissions:
       contents: read
@@ -77,7 +111,6 @@ jobs:
       statuses: write
     with:
       head: ${{ needs.ci.outputs.head }}
-      ci-run: ${{ needs.ci.outputs.run }}
       conclusion: ${{ needs.ci.outputs.conclusion }}
       bot: ${{ inputs.bot }}
     secrets:
@@ -85,7 +118,11 @@ jobs:
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
   fix:
-    name: Fix
+    # The names are those of scripts/factory/story_rules.py (STEP_LABELS), for the table of the summary.
+    name: >-
+      ${{ needs.review.outputs.fix == 'ci' && 'Fixing the red checks'
+      || needs.review.outputs.fix == 'remove' && 'Removing the refused code'
+      || needs.review.outputs.fix == 'review' && 'Fixing the review findings' || 'Fix' }}
     needs: [ci, review]
     if: needs.review.outputs.fix != ''
     uses: $/.github/workflows/factory-fix.yml
@@ -97,7 +134,7 @@ jobs:
       reason: ${{ needs.review.outputs.fix }}
       pr: ${{ needs.review.outputs.pr }}
       head: ${{ needs.ci.outputs.head }}
-      ci-run: ${{ needs.ci.outputs.run }}
+      check: ${{ needs.ci.outputs.check }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:

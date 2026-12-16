@@ -39,7 +39,7 @@ env:
 
 jobs:
   agent:
-    name: Session
+    name: Writing tests and code
     runs-on: ubuntu-latest
     timeout-minutes: 150
     permissions:
@@ -128,7 +128,7 @@ jobs:
           retention-days: 7
 
   push:
-    name: Pull request
+    name: Opening the pull request
     needs: agent
     # An unfinished session leaves a red job, and its work is still pushed: the next one continues from it.
     if: ${{ !cancelled() && needs.agent.outputs.start != '' }}

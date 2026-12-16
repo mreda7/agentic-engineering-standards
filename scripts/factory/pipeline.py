@@ -1,6 +1,5 @@
-"""Steps of the pipelines that wait for GitHub: commands `ci-wait` and `merge-wait`, and the wait for the final
-pull request."""
-import os
+"""Steps of the pipelines that read or wait for GitHub: commands `pr-head` and `merge-wait`, and the wait for the
+final pull request."""
 import sys
 import time
 
@@ -11,29 +10,15 @@ from .story_rules import final_state
 POLL = 20  # seconds between two reads
 
 
-def ci_wait(number):
-    """Waits for the CI of the head of a pull request (its workflow is named in CI). A newer head replaces it.
-    Prints the outputs head, conclusion and run, all empty when the pull request is no longer open."""
-    name, deadline, seen = os.environ["CI"], time.monotonic() + 120 * 60, time.monotonic()
-    while time.monotonic() < deadline:
-        pr = api(f"pulls/{number}")
-        if pr["state"] != "open":
-            print(f"#{number} is {'merged' if pr['merged_at'] else 'closed'}: no round.")
-            return output(head="", conclusion="", run="")
-        head = pr["head"]["sha"]
-        runs = [r for r in api(f"actions/runs?head_sha={head}&event=pull_request&per_page=50")["workflow_runs"]
-                if r["name"] == name]
-        last = max(runs, key=lambda r: r["id"], default=None)
-        if last and last["status"] == "completed" and api(f"pulls/{number}")["head"]["sha"] == head:
-            print(f"CI of {head[:7]}: {last['conclusion']} ({last['html_url']})")
-            return output(head=head, conclusion=last["conclusion"], run=last["id"])
-        if last:
-            seen = time.monotonic()
-        elif time.monotonic() - seen > 15 * 60:
-            sys.exit(f"factory.py: no run of the workflow {name} for {head[:7]} in 15 minutes: is it the name of the "
-                     "CI, and does it run on pull requests?")
-        time.sleep(POLL)
-    sys.exit("factory.py: the CI did not end in 2 hours")
+def pr_head(number):
+    """The first step of a round: the head of a pull request, whose checks run next in the same job. Prints the output
+    head, empty when the pull request is no longer open."""
+    pr = api(f"pulls/{number}")
+    if pr["state"] != "open":
+        print(f"#{number} is {'merged' if pr['merged_at'] else 'closed'}: no round.")
+        return output(head="")
+    print(f"Head of #{number}: {pr['head']['sha'][:7]}")
+    output(head=pr["head"]["sha"])
 
 
 def merge_wait(number):
