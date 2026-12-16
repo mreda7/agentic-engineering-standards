@@ -12,6 +12,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   plans a first milestone, `Foundation`: checks, a locked screen tour with a temporary visual check, design tokens,
   mock data behind adapters, the end of the visual check, accessibility (`skills/plan-prd/references/existing-ui.md`,
   `planning.md` § PRD). Stories then change the existing screens instead of building them.
+- With `existingUi`, the job Running the checks also runs the screen tour of the base of the pull request (the
+  `screen-tour` command of its `AGENTS.md`, in a worktree of the merge base) and uploads `screenshots-base-<head>`.
+  The UI and UX reviewers get those screenshots next to those of the head, and report a change the ticket does not
+  ask for. Without them, they judge without a reference; the round never fails for it (`factory.py base-tour`).
 
 ## 0.14.0 - 2026-12-16
 

@@ -11,14 +11,14 @@ POLL = 20  # seconds between two reads
 
 
 def pr_head(number):
-    """The first step of a round: the head of a pull request, whose checks run next in the same job. Prints the output
-    head, empty when the pull request is no longer open."""
+    """The first step of a round: the head of a pull request, whose checks run next in the same job. Prints the outputs
+    head, empty when the pull request is no longer open, and base, its base branch."""
     pr = api(f"pulls/{number}")
     if pr["state"] != "open":
         print(f"#{number} is {'merged' if pr['merged_at'] else 'closed'}: no round.")
-        return output(head="")
+        return output(head="", base="")
     print(f"Head of #{number}: {pr['head']['sha'][:7]}")
-    output(head=pr["head"]["sha"])
+    output(head=pr["head"]["sha"], base=pr["base"]["ref"])
 
 
 STUCK = 120  # seconds: an auto-merge that has not started by then will not start

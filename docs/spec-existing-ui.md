@@ -109,8 +109,8 @@ for this check, and the spec review (`review/spec.md`) flags it on any other tes
   (`screenshots-<head>`). The job Running the checks of `factory-round.yml` also runs the screen
   tour on the base of the pull request (the merge base with its base branch, in a Git worktree) and
   uploads `screenshots-base-<head>`. The tour must see the base UI: the base worktree builds its
-  own app and serves it on another port, after the server of the head has stopped, so that no
-  test of the base reaches the head. The local stack, already started, keeps the migrations of the
+  own app and serves it once the server of the head has stopped with the end-to-end tests of the
+  head, so that no test of the base reaches the head. The local stack, already started, keeps the migrations of the
   head: the base code works with them, by the same rule as a deployment (a migration works with the
   version of the app already deployed). `factory-review.yml`
   downloads it next to the others, and the prompt of the reviewers names both folders. No base
