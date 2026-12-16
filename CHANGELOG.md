@@ -4,20 +4,22 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-16
+
 - The update of a story branch (job Updating from main) is on `update/<head>`, and its pull request title no longer
   names the story. With the identifier in either, Linear's GitHub integration linked the pull request to the story
   and moved the story to Done at its merge; the final pull request then stopped on a story in Done.
-
 - Why the factory stopped is shown without opening the logs. Each stop of `factory.py` (an agent blocked, a ticket
   that waits, a refused pull request) is an error annotation at the top of the run and a line of its job summary. The
   launcher adds, under a story whose last pipeline failed, the messages that pipeline stopped on, with their ticket.
   It reads them from the logs of the failed jobs, with the permission `actions: read` it already has; Linear stays
   read only.
-
 - The spec review checks the locked tests of earlier stories (`review/spec.md`, item 11). When a story changes on
   purpose a behavior that one of them asserts, the spec names the ticket that changes it, the locked file and the
   assertions to update. That ticket updates them in its own commit (`delivery.md` § Locked tests); before, it stopped
   on case 4 of `autonomy.md`, since both the old and the new locked tests could not pass.
+- To upgrade: change the tag to `v0.13.0` in `factory-story.yml` (its 9 references), `factory.yml` and
+  `.claude/settings.json`. No new permission or secret.
 
 ## 0.12.3 - 2026-12-16
 
