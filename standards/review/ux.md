@@ -24,6 +24,8 @@ describe.
 5. **Trust:** the user knows what was saved and what remains to do (feedback after each action).
 6. **Navigation:** the screen is reachable from the planned entry point, and going back does not
    lose input without warning.
+7. **Existing UI** (`existingUi`): the journey and the texts of each screen stay as at the base of
+   the pull request, except for what the ticket asks.
 
 ## Out of this checklist
 
