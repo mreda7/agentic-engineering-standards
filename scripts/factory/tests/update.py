@@ -3,10 +3,15 @@ from datetime import datetime, timezone
 
 from ..report import report
 from ..story_rules import step_of
-from ..update_rules import after, migration_renames, update_branch
+from ..update_rules import after, migration_renames, no_update, update_branch
 
 
 def cases(check):
+    check("update at the start: a story branch is enough", no_update("start", "story/abc-1-x", "tickets left"), None)
+    check("update at the start: no branch yet", no_update("start", "", "tickets left") is not None, True)
+    check("update at the end: tickets left", no_update("end", "story/abc-1-x", "tickets left") is not None, True)
+    check("update at the end: ready", no_update("end", "story/abc-1-x", "ready"), None)
+    check("update: unknown moment", no_update("middle", "story/abc-1-x", "ready") is not None, True)
     check("update branch: the head, no identifier", update_branch("9f448e9c0a1b2c3d"), "update/9f448e9")
     m = "supabase/migrations/"
     check("after", [after("20261217120000"), after("20261231235900"), after("0099")],
@@ -31,8 +36,9 @@ def cases(check):
               ("Implementation", "merge"), ("Implementation", "pull request"), ("Round 1", "checks"),
               ("Round 1", "fix checks"), ("Merge", "merged"))])
 
-    def job(name, check_run, start, end):
-        return {"name": f"{u} / {name}", "status": "completed", "conclusion": "success", "html_url": f"u{check_run}",
+    def job(name, check_run, start, end, prefix=u):
+        return {"name": f"{prefix} / {name}", "status": "completed", "conclusion": "success",
+                "html_url": f"u{check_run}",
                 "check_run_url": f"x/{check_run}", "started_at": f"2026-01-01T10:{start}:00Z",
                 "completed_at": f"2026-01-01T10:{end}:00Z"}
 
@@ -42,3 +48,12 @@ def cases(check):
                   {"1": {"cost": 0.5, "tokens": 2000}}, datetime(2026, 1, 1, 10, 20, tzinfo=timezone.utc), "p", "")
     check("report of the update", [line for line in text.splitlines() if line.startswith("| Updating")],
           ["| Updating from main | ✅ merged | 11 min | 0 | 2.0 k | 0.50 |"])
+    first = "Story B-1 / Updating from main, first (main)"
+    text = report(story, [], [job("Merging the default branch", 3, "00", "02", first),
+                              job("Merging into the story branch", 4, "03", "04", first),
+                              job("Merging the default branch", 1, "10", "11"),
+                              job("Merging into the story branch", 2, "12", "13")],
+                  {}, datetime(2026, 1, 1, 10, 20, tzinfo=timezone.utc), "p", "")
+    check("report of both updates, the first one first", [line.split(" |")[0] for line in text.splitlines()
+                                                          if line.startswith("| Updating")],
+          ["| Updating from main, first", "| Updating from main"])

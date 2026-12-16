@@ -1,5 +1,5 @@
-# The update of a story branch from the default branch, before its final pull request (docs/factory.md): another
-# story may have merged since this one started. A script merges the default branch on update/<head>, an
+# The update of a story branch from the default branch, before the first ticket of a pipeline and before its final
+# pull request (docs/factory.md): another story may have merged since this one started. A script merges the default branch on update/<head>, an
 # agent resolves the conflicts if any, and the migrations of the story get a version after those of the default
 # branch. Its pull request into the story branch then has the rounds of a ticket, without reviewers: the checks
 # judge the merge. Called by the factory-story.yml of the project. Nothing to do: every job is skipped.
@@ -12,6 +12,10 @@ on:
         description: Linear identifier of the story
         type: string
         required: true
+      when:
+        description: start, before the first ticket of the pipeline, or end, before the final pull request
+        type: string
+        default: end
       bot:
         description: Slug of the GitHub App of the factory
         type: string
@@ -33,6 +37,7 @@ permissions: {}
 env:
   GH_REPO: ${{ github.repository }}
   STORY: ${{ inputs.story }}
+  WHEN: ${{ inputs.when }}
 
 jobs:
   # Runs the code of the branch, with a token that cannot write; s02-push writes, and runs nothing of the branch.
@@ -69,7 +74,7 @@ jobs:
         run: |
           # Out of the project: its own tools must not see these files.
           mv .factory "$RUNNER_TEMP/standards"
-          "$RUNNER_TEMP/standards/scripts/factory.py" update-inputs "$STORY" "$RUNNER_TEMP/update"
+          "$RUNNER_TEMP/standards/scripts/factory.py" update-inputs "$STORY" "$RUNNER_TEMP/update" "$WHEN"
       # On the story head: the merge with conflicts waits until the project is set up, since a file with conflict
       # markers (a configuration) would make the setup fail.
       - name: Set up the project

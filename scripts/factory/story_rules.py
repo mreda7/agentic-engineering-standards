@@ -203,6 +203,7 @@ def job_title(ticket):
 # The jobs of a run, in the report of its summary (report.py). The names are those of .github/workflows/factory*.yml.
 TICKET_JOB = re.compile(r"^[A-Z][A-Z0-9]*-\d+ · ")
 UPDATE_JOB = "Updating from main"  # the job of templates/github/workflows/factory-story.yml that calls factory-update
+UPDATE_FIRST = UPDATE_JOB + ", first"  # its call before the first ticket (when: start)
 STEP_LABELS = {"Running the checks": "checks", "Fixing the red checks": "fix checks",
                "Fixing the review findings": "fix findings", "Removing the refused code": "removal",
                "Choosing the reviewers": None, "Review verdict": "verdict"}

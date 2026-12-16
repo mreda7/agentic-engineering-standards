@@ -1,6 +1,7 @@
-"""The update of a story branch from the default branch, before its final pull request, in the workflow
-factory-update.yml: commands `update-inputs`, `update-finish` and `update-pr`. Another story may have merged since the
-story branch was created: its code and its migrations come in here, and the checks of the rounds run on both."""
+"""The update of a story branch from the default branch, before its first ticket and before its final pull request,
+in the workflow factory-update.yml: commands `update-inputs`, `update-merge`, `update-finish` and `update-pr`. Another
+story may have merged since the story branch was created: its code and its migrations come in here, and the checks of
+the rounds run on both."""
 import json
 import os
 import subprocess
@@ -12,20 +13,22 @@ from .github import api, auto_merge, git, label, ours, output, owner, pages
 from .story_rules import final_of
 from .stories import load
 from .text import prompt
-from .update_rules import UPDATE, migration_renames, update_branch
+from .update_rules import UPDATE, migration_renames, no_update, update_branch
 
 MESSAGE = "merge: bring {default} into the story"
 AUTHOR = ["-c", "user.name=factory", "-c", "user.email=factory@users.noreply.github.com"]
 
 
-def update_inputs(identifier, folder):
-    """Starts the update of a story branch: merges the default branch into it, on update/<head>. Prints
-    GitHub outputs: `start` (the story head; empty: nothing to do), `branch`, `base`, `conflicts` (1 when the merge
-    waits for an agent), `pr` (an update already open: its rounds go on)."""
+def update_inputs(identifier, folder, when="end"):
+    """Starts the update of a story branch: merges the default branch into it, on update/<head>. `when`: start
+    (before the first ticket of the pipeline) or end (before the final pull request). Prints GitHub outputs: `start`
+    (the story head; empty: nothing to do), `branch`, `base`, `conflicts` (1 when the merge waits for an agent), `pr`
+    (an update already open: its rounds go on)."""
     story, why, _, _, default = load(identifier)
     nothing = dict(start="", branch="", base="", conflicts="", pr="")
-    if not story or not story["branch"] or final_of(story["tickets"]) != "ready":
-        print(f"No update: {why or 'the story is not ready for its final pull request'}")
+    why = why if not story else no_update(when, story["branch"], final_of(story["tickets"]))
+    if why:
+        print(f"No update: {why}")
         return output(**nothing)
     base = story["branch"]
     found = [p for p in pages(f"pulls?state=open&per_page=100&base={base}")

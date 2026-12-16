@@ -12,6 +12,22 @@ def update_branch(head):
     return UPDATE + head[:7]
 
 
+WHEN = ("start", "end")  # the update before the first ticket of a pipeline, or before its final pull request
+
+
+def no_update(when, branch, final):
+    """Why there is no update of a story branch, or None: `when` (start|end), its branch, and `final`, the state of
+    its tickets for the final pull request. At the start, a story branch is brought up to date before its tickets, so
+    that they build on the default branch of today; at the end, only a story ready for its final pull request."""
+    if when not in WHEN:
+        return f"unknown moment {when!r}: {' or '.join(WHEN)}"
+    if not branch:
+        return "the story has no branch yet: it starts from the default branch"
+    if when == "end" and final != "ready":
+        return "the story is not ready for its final pull request"
+    return None
+
+
 def version(path):
     """The version of a migration: the digits that start its file name (20261217120000_name.sql), or None."""
     m = re.match(r"\d+", posixpath.basename(path))

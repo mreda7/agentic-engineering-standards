@@ -2,6 +2,21 @@
 
 Versions follow semantic versioning. Projects pin a tag and upgrade when they choose.
 
+## 0.14.0 - 2026-12-16
+
+- A story that resumes takes in the default branch before its first ticket (job Update-first, `factory-update.yml`
+  with `when: start`), not only before its final pull request. Its tickets build on the default branch of today, and a
+  conflict comes up early and small; the update at the end then usually has nothing to do. The tickets wait for it,
+  and none starts if it fails.
+- The agent of a ticket runs what the round runs before it finishes: every check, and the whole integration and
+  end-to-end suites, locked tests included (cut to the tests of what changed only past about 10 minutes). Before, it
+  ran the tests it judged needed, and a red end-to-end test cost a round of fixes. A fix runs the end-to-end tests of
+  what it changed and every locked test.
+
+Upgrade: copy `templates/github/workflows/factory-story.yml` again (a job Update-first, which the tickets need), with
+its 10 references at the commit of `v0.14.0`; point `factory.yml` at it too, and `ref` in `.claude/settings.json` at
+`v0.14.0`.
+
 ## 0.13.1 - 2026-12-16
 
 - Ticket splitting rules (`delivery.md` § Splitting), applied by `/plan-prd` when it creates the tickets and by
