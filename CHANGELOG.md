@@ -4,6 +4,13 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.11.1 - 2026-12-16
+
+- Each ticket of a run is one box of the graph again, with all its jobs inside, one box after the other: GitHub draws
+  the jobs of a matrix in a box and flattens the other calls of reusable workflows into one long line, so each ticket
+  is now a matrix of one entry. To upgrade: change the tag to `v0.11.1` in `factory.yml`, `factory-story.yml` and
+  `.claude/settings.json`.
+
 ## 0.11.0 - 2026-12-16
 
 - The jobs of a story pipeline say what they do: "Planning the tickets", "BON-209 · Login form",

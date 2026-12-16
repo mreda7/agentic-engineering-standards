@@ -84,11 +84,15 @@ jobs:
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
         run: ../standards/scripts/factory.py story-plan "$STORY"
 
-  # The tickets one after the other, each a node of the graph named after it: at most 6 per run.
+  # The tickets one after the other, each a box of the graph with its jobs: at most 6 per run.
   ticket-1:
     name: ${{ needs.plan.outputs.name1 || 'Ticket 1' }}
     needs: plan
     if: needs.plan.outputs.ticket1 != ''
+    # A matrix of one entry: GitHub draws the jobs of a matrix in one box, and flattens the others into the graph.
+    strategy:
+      matrix:
+        ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket1)) }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -96,7 +100,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ needs.plan.outputs.ticket1 }}
+      ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -108,6 +112,10 @@ jobs:
     name: ${{ needs.plan.outputs.name2 || 'Ticket 2' }}
     needs: [plan, ticket-1]
     if: ${{ !cancelled() && needs.plan.outputs.ticket2 != '' }}
+    # A matrix of one entry: GitHub draws the jobs of a matrix in one box, and flattens the others into the graph.
+    strategy:
+      matrix:
+        ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket2)) }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -115,7 +123,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ needs.plan.outputs.ticket2 }}
+      ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -127,6 +135,10 @@ jobs:
     name: ${{ needs.plan.outputs.name3 || 'Ticket 3' }}
     needs: [plan, ticket-2]
     if: ${{ !cancelled() && needs.plan.outputs.ticket3 != '' }}
+    # A matrix of one entry: GitHub draws the jobs of a matrix in one box, and flattens the others into the graph.
+    strategy:
+      matrix:
+        ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket3)) }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -134,7 +146,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ needs.plan.outputs.ticket3 }}
+      ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -146,6 +158,10 @@ jobs:
     name: ${{ needs.plan.outputs.name4 || 'Ticket 4' }}
     needs: [plan, ticket-3]
     if: ${{ !cancelled() && needs.plan.outputs.ticket4 != '' }}
+    # A matrix of one entry: GitHub draws the jobs of a matrix in one box, and flattens the others into the graph.
+    strategy:
+      matrix:
+        ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket4)) }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -153,7 +169,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ needs.plan.outputs.ticket4 }}
+      ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -165,6 +181,10 @@ jobs:
     name: ${{ needs.plan.outputs.name5 || 'Ticket 5' }}
     needs: [plan, ticket-4]
     if: ${{ !cancelled() && needs.plan.outputs.ticket5 != '' }}
+    # A matrix of one entry: GitHub draws the jobs of a matrix in one box, and flattens the others into the graph.
+    strategy:
+      matrix:
+        ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket5)) }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -172,7 +192,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ needs.plan.outputs.ticket5 }}
+      ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:
@@ -184,6 +204,10 @@ jobs:
     name: ${{ needs.plan.outputs.name6 || 'Ticket 6' }}
     needs: [plan, ticket-5]
     if: ${{ !cancelled() && needs.plan.outputs.ticket6 != '' }}
+    # A matrix of one entry: GitHub draws the jobs of a matrix in one box, and flattens the others into the graph.
+    strategy:
+      matrix:
+        ticket: ${{ fromJSON(format('["{0}"]', needs.plan.outputs.ticket6)) }}
     uses: $/.github/workflows/factory-story-ticket.yml
     permissions:
       contents: read
@@ -191,7 +215,7 @@ jobs:
       statuses: write
       actions: read
     with:
-      ticket: ${{ needs.plan.outputs.ticket6 }}
+      ticket: ${{ matrix.ticket }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:

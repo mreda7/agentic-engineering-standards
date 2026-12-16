@@ -80,16 +80,17 @@ The jobs of a pipeline:
 | Merging into the story branch | waits for the auto-merge of the pull request |
 | Final pull request | opens or refreshes it, the decisions in its description, turns on its auto-merge, and waits for its merge |
 
-**Following a run.** In the graph, each ticket is one node, named by its identifier and its title; open it for its
-rounds. The summary of the run ends with a table: one row per ticket, its steps round by round (✅ ❌ ⏳), each a link
-to the log of its job. GitHub shows it once the run ends.
+**Following a run.** In the graph, each ticket is one box, with all its jobs inside: GitHub draws the jobs of a
+matrix in a box, and flattens the other calls into one line, so each ticket is a matrix of one entry. The summary of
+the run ends with a table: one row per ticket, its steps round by round (✅ ❌ ⏳), each a link to the log of its
+job. GitHub shows it once the run ends.
 
 **One run per story, nothing else.** The checks of the tickets run in the run of their story, and the launcher
 deletes its earlier runs that started nothing: the list of runs of the project shows the pipelines, the runs that
 started them, and the CI of the final pull requests and of the humans.
 
 **One ticket at a time.** The tickets run one after the other, each after the tickets that block it, 6 at most per
-run: the graph reads from left to right, one node per ticket, and each ticket starts from a story branch that already
+run: the graph reads from left to right, one box per ticket, and each ticket starts from a story branch that already
 has the tickets before it, so tickets do not conflict with each other. The price is time: a run lasts the sum of its
 tickets. A ticket that waits for something outside the pipeline (a human ticket, another story), or the seventh, is
 left out: the launcher starts a new pipeline once it is free.
@@ -251,7 +252,7 @@ rulesets, Linear, relay): only the workflows change.
 ## To test in the pilot
 
 - `$/.github/workflows/…` calls the reusable workflows of these standards at the same commit, at every level.
-- The graph of a run shows one node per ticket, in order, named by its identifier and title, with its jobs inside;
+- The graph of a run shows one box per ticket, in order, named by its identifier and title, with its jobs inside;
   an unused slot shows as a skipped job, Ticket n.
 - The checks of a ticket run in its round: `factory-ci` fails on a red check, the round fixes it, the run ends green;
   the UI and UX reviewers get the screenshots; no CI or Agentic PR checks run appears for a ticket pull request.

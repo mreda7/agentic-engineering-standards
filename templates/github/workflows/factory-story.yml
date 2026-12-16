@@ -30,7 +30,7 @@ concurrency:
 jobs:
   pipeline:
     name: Story ${{ inputs.story }}
-    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story.yml@v0.11.0
+    uses: mreda7/agentic-engineering-standards/.github/workflows/factory-story.yml@v0.11.1
     permissions:
       contents: read
       pull-requests: write

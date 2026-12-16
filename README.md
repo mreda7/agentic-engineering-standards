@@ -95,7 +95,9 @@ commands, reusing workflows, events, REST API workflow jobs and runs): the name 
 only once its job ends; `./` and `$/` in `uses` name the repository of the file that writes them, so a reusable
 workflow of these standards cannot call the CI of a project; `branches-ignore` of `pull_request` filters on the base
 branch; deleting a run needs write access. Unverified until the pilot: that the API names the job of a called workflow
-"caller / called", which the table needs; that the `check_run_url` of a job ends with its `check_run_id`.
+"caller / called", which the table needs; that the `check_run_url` of a job ends with its `check_run_id`. Seen in
+the pilot on 2026-12-16: the graph draws the jobs of a matrix in one box, and flattens the other calls of reusable
+workflows into the line of the run.
 
 Linear relay, checked on 2026-12-15 (Linear webhooks and Supabase Edge Functions docs): a Linear webhook is a POST
 with no custom header, signed in `Linear-Signature` (HMAC-SHA256 of the body), with `webhookTimestamp`; an Edge
