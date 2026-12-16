@@ -195,14 +195,18 @@ branch stops it too: resolve it on the branch of its pull request, then start th
 Linear cannot start a GitHub workflow: its webhook sends no token. A Supabase Edge Function receives it, checks its
 signature, and starts the launcher (`factory.yml`) when an issue moves to `Todo` (a go), or to `Done` or `Canceled`
 (a blocker lifted). It ignores the other moves, such as those of a running pipeline to `In Progress` or `In Review`.
+With a Linear key, a move to `Done` or `Canceled` starts the launcher only if it can start work: the issue blocks an
+open issue, or it is a ticket of an open story whose pipeline is not running (a stopped ticket merged by a human). A
+ticket of a running pipeline is followed by that pipeline.
 
 1. Copy [`linear-to-factory`](../templates/supabase/functions/linear-to-factory/) (without `relay.test.ts`) to
    `supabase/functions/`, and set `verify_jwt` to `false` for it in the Supabase config: Linear sends no Supabase key.
 2. Create a fine-grained GitHub token for the project only, with Actions: read and write.
 3. In Linear, Settings > API > New webhook: the URL `https://<project>.supabase.co/functions/v1/linear-to-factory`,
    the team of the project, the events on issues. Keep its signing secret.
-4. `supabase secrets set LINEAR_WEBHOOK_SECRET=… GITHUB_TOKEN=… GITHUB_REPO=owner/name`, then
-   `supabase functions deploy linear-to-factory`.
+4. `supabase secrets set LINEAR_WEBHOOK_SECRET=… GITHUB_TOKEN=… GITHUB_REPO=owner/name LINEAR_API_KEY=…` (a Linear
+   key with Read; optional, it saves a launcher run per ticket merged), then `supabase functions deploy
+   linear-to-factory`.
 
 A free Supabase project is paused after a week of inactivity: the hourly schedule then still starts the launcher.
 

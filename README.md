@@ -104,6 +104,12 @@ Report of a run, checked on 2026-12-16 (source code of `claude-code-action` v1.0
 `pattern` and `merge-multiple`, `upload-artifact` takes `if-no-files-found`. Unverified until the next run: the
 report on a real story.
 
+Less noise, checked on 2026-12-16: Vitest 5 writes its job summary to `GITHUB_STEP_SUMMARY` and skips it when the
+variable is empty (its source); a setting `env` of Claude Code reaches the commands of its sessions (run of
+Claude Code with `--settings`); the input `settings` of `claude-code-action` v1.0.298 writes `~/.claude/settings.json`
+(its source); in Linear, `Issue.relations` lists the relations whose source is the issue, a `blocks` relation
+blocking its `relatedIssue`, and `Issue.parent` its parent (public schema).
+
 Seen on GitHub on 2026-12-16, in the pilot and in throwaway runs: the API names the job of a called workflow
 "caller / called"; the graph draws the jobs of a matrix in one box and flattens the other calls of reusable workflows
 into the line of the run; a box is titled by the name of its job only when that name is fixed, else by its job id;
