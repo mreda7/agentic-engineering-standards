@@ -32,6 +32,10 @@ human).
    and give AI components their evaluation tests. End with `## Assumptions` (table of
    `autonomy.md`).
 
+   A project that starts from a UI prototype (`existingUi` in `agentic.config.json`) has a first milestone,
+   `Foundation`, which brings its code to the standards before any story (`/plan-prd`,
+   `references/existing-ui.md`).
+
    What only the hosted environments or the launch need goes to the **launch milestone**, the last
    one: accounts with a provider, hosted secrets, domain and email sending, production settings,
    live payments, checks on preview, production or real devices. Its name is

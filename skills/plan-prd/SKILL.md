@@ -68,6 +68,9 @@ committed, and says to remove the line when the effect is no longer wanted:
 
 ### Inputs
 
+With `existingUi` in `agentic.config.json`, apply also
+`${CLAUDE_PLUGIN_ROOT}/skills/plan-prd/references/existing-ui.md`: screens from the code, and the Foundation milestone.
+
 Some search tools skip ignored files: find these files with `ls` or `find`.
 
 1. Source PRD: the file given, otherwise `docs/prd.md`. It does not exist: blocking case 3
