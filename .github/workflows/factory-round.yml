@@ -1,5 +1,5 @@
-# One round of a pull request to a story branch (docs/factory.md): the checks of its head, then the reviewers, then a fix
-# if something is red. The output `next` is `continue` when a fix was pushed. Called by factory-story-ticket.yml.
+# One round of a pull request to a story branch (docs/factory.md): the checks of its head, then the reviewers, then
+# a fix if something is red. The output `next` is `continue` when a fix was pushed. Called by factory-story-ticket.yml.
 name: Software factory round
 
 on:
@@ -27,14 +27,14 @@ on:
     outputs:
       next:
         description: continue when a fix was pushed, so another round is due; end otherwise
-        value: ${{ jobs.review.outputs.fix != '' && 'continue' || 'end' }}
+        value: ${{ jobs.s2-review.outputs.fix != '' && 'continue' || 'end' }}
 
 permissions: {}
 
 jobs:
   # The checks of the project run here, in the run of the story, not in a CI run of their own per pull request: its CI
   # ignores the pull requests into story branches (docs/factory.md § Set up a project).
-  ci:
+  s1-checks:
     name: Running the checks
     runs-on: ubuntu-latest
     timeout-minutes: 130
@@ -99,10 +99,10 @@ jobs:
           echo "Checks of ${HEAD:0:7}: $OUTCOME"
           { echo "conclusion=$OUTCOME"; echo "check=$CHECK"; } >>"$GITHUB_OUTPUT"
 
-  review:
+  s2-review:
     name: Reviews
-    needs: ci
-    if: ${{ !cancelled() && needs.ci.outputs.head != '' }}
+    needs: s1-checks
+    if: ${{ !cancelled() && needs.s1-checks.outputs.head != '' }}
     uses: $/.github/workflows/factory-review.yml
     permissions:
       contents: read
@@ -110,31 +110,31 @@ jobs:
       pull-requests: write
       statuses: write
     with:
-      head: ${{ needs.ci.outputs.head }}
-      conclusion: ${{ needs.ci.outputs.conclusion }}
+      head: ${{ needs.s1-checks.outputs.head }}
+      conclusion: ${{ needs.s1-checks.outputs.conclusion }}
       bot: ${{ inputs.bot }}
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
 
-  fix:
+  s3-fix:
     # The names are those of scripts/factory/story_rules.py (STEP_LABELS), for the table of the summary.
     name: >-
-      ${{ needs.review.outputs.fix == 'ci' && 'Fixing the red checks'
-      || needs.review.outputs.fix == 'remove' && 'Removing the refused code'
-      || needs.review.outputs.fix == 'review' && 'Fixing the review findings' || 'Fix' }}
-    needs: [ci, review]
-    if: needs.review.outputs.fix != ''
+      ${{ needs.s2-review.outputs.fix == 'ci' && 'Fixing the red checks'
+      || needs.s2-review.outputs.fix == 'remove' && 'Removing the refused code'
+      || needs.s2-review.outputs.fix == 'review' && 'Fixing the review findings' || 'Fix' }}
+    needs: [s1-checks, s2-review]
+    if: needs.s2-review.outputs.fix != ''
     uses: $/.github/workflows/factory-fix.yml
     permissions:
       contents: read
       actions: read
       pull-requests: read
     with:
-      reason: ${{ needs.review.outputs.fix }}
-      pr: ${{ needs.review.outputs.pr }}
-      head: ${{ needs.ci.outputs.head }}
-      check: ${{ needs.ci.outputs.check }}
+      reason: ${{ needs.s2-review.outputs.fix }}
+      pr: ${{ needs.s2-review.outputs.pr }}
+      head: ${{ needs.s1-checks.outputs.head }}
+      check: ${{ needs.s1-checks.outputs.check }}
       bot: ${{ inputs.bot }}
       client-id: ${{ inputs.client-id }}
     secrets:

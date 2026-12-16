@@ -6,10 +6,13 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## 0.11.1 - 2026-12-16
 
-- Each ticket of a run is one box of the graph again, with all its jobs inside, one box after the other: GitHub draws
-  the jobs of a matrix in a box and flattens the other calls of reusable workflows into one long line, so each ticket
-  is now a matrix of one entry. To upgrade: change the tag to `v0.11.1` in `factory.yml`, `factory-story.yml` and
-  `.claude/settings.json`.
+- A run reads from top to bottom. The list of jobs groups the jobs of each ticket under its name ("BON-253 · Login
+  form"), and the graph draws each ticket as one box, Ticket-1 to Ticket-6, with its jobs in the order they run. In
+  0.11.0 the graph was one long line of every job, and the list one group, Story. The jobs of the pipeline move to
+  the `factory-story.yml` of the project, which calls `factory-plan.yml`, `factory-story-ticket.yml` and
+  `factory-final.yml`; the `factory-story.yml` of these standards is gone.
+- To upgrade: copy `factory-story.yml` again, and pin its 8 references to the same version; change the tag to
+  `v0.11.1` in `factory.yml` and `.claude/settings.json`.
 
 ## 0.11.0 - 2026-12-16
 

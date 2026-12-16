@@ -80,8 +80,8 @@ class Context:
 
 
 def plan():
-    """After the checks of a head: fix, review, stop or nothing. HEAD and CONCLUSION come from the job `ci` of the
-    round. Prints GitHub outputs."""
+    """After the checks of a head: fix, review, stop or nothing. HEAD and CONCLUSION come from the job Running the
+    checks of the round. Prints GitHub outputs."""
     sha, conclusion = os.environ["HEAD"], os.environ["CONCLUSION"]
 
     def skip(why):

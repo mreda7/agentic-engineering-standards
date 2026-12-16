@@ -60,8 +60,10 @@ tickets it blocks start; if the access still fails, their session fails and says
 
 ## Workflows
 
-A project has three: `factory` (the launcher), `factory-story` (the pipeline) and `agentic-pr-checks`. The rest are
-reusable workflows of these standards, called by the pipeline at a pinned version. `factory.py` makes the decisions.
+A project has three: `factory` (the launcher), `factory-story` (the pipeline) and `agentic-pr-checks`. The jobs of
+the pipeline are in its `factory-story`, at the top of the run: each calls a reusable workflow of these standards, at
+a pinned version (`factory-plan`, `factory-story-ticket` for each ticket, `factory-final`). `factory.py` makes the
+decisions.
 
 | Workflow  | Started by                                             | Does                                        | Agent |
 | --------- | ------------------------------------------------------ | ------------------------------------------- | ----- |
@@ -80,10 +82,15 @@ The jobs of a pipeline:
 | Merging into the story branch | waits for the auto-merge of the pull request |
 | Final pull request | opens or refreshes it, the decisions in its description, turns on its auto-merge, and waits for its merge |
 
-**Following a run.** In the graph, each ticket is one box, with all its jobs inside: GitHub draws the jobs of a
-matrix in a box, and flattens the other calls into one line, so each ticket is a matrix of one entry. The summary of
-the run ends with a table: one row per ticket, its steps round by round (✅ ❌ ⏳), each a link to the log of its
-job. GitHub shows it once the run ends.
+**Following a run.** The list of jobs groups the jobs of each ticket under its name, "ABC-13 · title", in the order
+they run. In the graph, each ticket is one box, Ticket-1 to Ticket-6, with its jobs inside, from Writing tests and
+code to Merging into the story branch. The summary of the run ends with a table: one row per ticket, its steps round
+by round (✅ ❌ ⏳), each a link to the log of its job. GitHub shows it once the run ends.
+
+How GitHub draws a run decides the shape of `factory-story`: the list of jobs groups by the jobs at the top of the
+run, so the tickets are there; the graph draws the jobs of a matrix in a box and flattens the other calls, so each
+ticket is a matrix of one entry; a box is titled by a fixed name only, else by its job id, hence Ticket-1; and it lists
+its jobs by job id, so the ids are numbered in the order the jobs run.
 
 **One run per story, nothing else.** The checks of the tickets run in the run of their story, and the launcher
 deletes its earlier runs that started nothing: the list of runs of the project shows the pipelines, the runs that
@@ -254,13 +261,12 @@ rulesets, Linear, relay): only the workflows change.
 ## To test in the pilot
 
 - `$/.github/workflows/…` calls the reusable workflows of these standards at the same commit, at every level.
-- The graph of a run shows one box per ticket, in order, named by its identifier and title, with its jobs inside;
-  an unused slot shows as a skipped job, Ticket n.
+- The list of jobs groups each ticket under its name; the graph shows one box per ticket, Ticket-1 to Ticket-6, with
+  its jobs inside in the order they run; an unused slot shows as a skipped job.
 - The checks of a ticket run in its round: `factory-ci` fails on a red check, the round fixes it, the run ends green;
   the UI and UX reviewers get the screenshots; no CI or Agentic PR checks run appears for a ticket pull request.
 - The launcher deletes its earlier runs that started nothing, and keeps those with the job Pipelines started.
-- The table of the summary lists every ticket and its steps: the API names the job of a called workflow
-  "caller / called", as `step_of` in `story_rules.py` expects, and `actions: read` lets the final job list them.
+- The table of the summary lists every ticket and its steps: `actions: read` lets the final job list them.
 - A ticket starts once the one before it has merged, or stopped: a stopped ticket stops only those that wait for it.
 - A status posted by the pipeline satisfies the required check `review`, and the job Merging into the story branch sees the auto-merge.
 - The agent of `fix` can run the project's checks, its local database included.

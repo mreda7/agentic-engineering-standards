@@ -29,7 +29,7 @@ on:
     outputs:
       pr:
         description: Number of the pull request of the ticket, empty when none was opened
-        value: ${{ jobs.push.outputs.pr || jobs.agent.outputs.pr }}
+        value: ${{ jobs.s2-push.outputs.pr || jobs.s1-agent.outputs.pr }}
 
 permissions: {}
 
@@ -38,7 +38,7 @@ env:
   TICKET: ${{ inputs.ticket }}
 
 jobs:
-  agent:
+  s1-agent:
     name: Writing tests and code
     runs-on: ubuntu-latest
     timeout-minutes: 150
@@ -127,11 +127,11 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  push:
+  s2-push:
     name: Opening the pull request
-    needs: agent
+    needs: s1-agent
     # An unfinished session leaves a red job, and its work is still pushed: the next one continues from it.
-    if: ${{ !cancelled() && needs.agent.outputs.start != '' }}
+    if: ${{ !cancelled() && needs.s1-agent.outputs.start != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -156,7 +156,7 @@ jobs:
       - name: Check out the project
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.agent.outputs.start }}
+          ref: ${{ needs.s1-agent.outputs.start }}
           fetch-depth: 0
           token: ${{ steps.app.outputs.token }}
           path: repo
@@ -174,8 +174,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APP_TOKEN: ${{ steps.app.outputs.token }}
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-          BRANCH: ${{ needs.agent.outputs.branch }}
-          BASE: ${{ needs.agent.outputs.base }}
+          BRANCH: ${{ needs.s1-agent.outputs.branch }}
+          BASE: ${{ needs.s1-agent.outputs.base }}
         run: |
           if [[ -f ../out/ticket.bundle ]]; then
             git fetch --quiet ../out/ticket.bundle HEAD

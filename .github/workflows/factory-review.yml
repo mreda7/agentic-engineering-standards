@@ -25,13 +25,13 @@ on:
     outputs:
       action:
         description: none, fix, stop or review
-        value: ${{ jobs.plan.outputs.action }}
+        value: ${{ jobs.s1-plan.outputs.action }}
       fix:
         description: What to fix, ci, review or remove; empty for nothing
-        value: ${{ jobs.conclude.outputs.fix || jobs.plan.outputs.fix }}
+        value: ${{ jobs.s3-verdict.outputs.fix || jobs.s1-plan.outputs.fix }}
       pr:
         description: Number of the pull request
-        value: ${{ jobs.plan.outputs.pr }}
+        value: ${{ jobs.s1-plan.outputs.pr }}
 
 permissions: {}
 
@@ -39,7 +39,7 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
-  plan:
+  s1-plan:
     name: Choosing the reviewers
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -76,13 +76,13 @@ jobs:
           CONCLUSION: ${{ inputs.conclusion }}
         run: ../standards/scripts/factory.py plan
 
-  reviewer:
-    needs: plan
-    if: needs.plan.outputs.action == 'review' && needs.plan.outputs.reviewers != '[]'
+  s2-reviewer:
+    needs: s1-plan
+    if: needs.s1-plan.outputs.action == 'review' && needs.s1-plan.outputs.reviewers != '[]'
     strategy:
       fail-fast: false
       matrix:
-        reviewer: ${{ fromJSON(needs.plan.outputs.reviewers) }}
+        reviewer: ${{ fromJSON(needs.s1-plan.outputs.reviewers) }}
     name: ${{ matrix.reviewer.title }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -110,7 +110,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           LINEAR_API_KEY: ${{ secrets.LINEAR_API_KEY }}
-          PR: ${{ needs.plan.outputs.pr }}
+          PR: ${{ needs.s1-plan.outputs.pr }}
           REVIEWER: ${{ matrix.reviewer.name }}
         run: ../standards/scripts/factory.py inputs "$REVIEWER" ../inputs
       - name: Get the screenshots
@@ -153,10 +153,10 @@ jobs:
           overwrite: true
           retention-days: 7
 
-  conclude:
+  s3-verdict:
     name: Review verdict
-    needs: [plan, reviewer]
-    if: ${{ !cancelled() && (needs.plan.outputs.action == 'review' || needs.plan.outputs.action == 'stop') }}
+    needs: [s1-plan, s2-reviewer]
+    if: ${{ !cancelled() && (needs.s1-plan.outputs.action == 'review' || needs.s1-plan.outputs.action == 'stop') }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -190,7 +190,7 @@ jobs:
         working-directory: repo
         env:
           GH_TOKEN: ${{ github.token }}
-          PR: ${{ needs.plan.outputs.pr }}
-          ACTION: ${{ needs.plan.outputs.action }}
-          REVIEWERS: ${{ needs.plan.outputs.reviewers }}
+          PR: ${{ needs.s1-plan.outputs.pr }}
+          ACTION: ${{ needs.s1-plan.outputs.action }}
+          REVIEWERS: ${{ needs.s1-plan.outputs.reviewers }}
         run: ../standards/scripts/factory.py conclude ../results
