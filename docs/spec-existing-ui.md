@@ -62,27 +62,38 @@ limit of the skill):
 
 ### 3. The Foundation milestone
 
-Planned by `/plan-prd`, before every story, cut by `delivery.md` § Splitting. Its tickets, each
-skipped when the code already meets it:
+Planned by `/plan-prd`, before every story, cut by `delivery.md` § Splitting. Its tickets, in this
+order:
 
 1. **Checks:** the commands of `AGENTS.md` (typecheck, lint, format, unit tests) run and pass; strict
    types; the CI of the project.
-2. **Screen tour:** an end-to-end test that visits every route and takes its screenshots. It is
-   locked, so that every later ticket keeps it: the reviews take their reference images with it
-   (§ 4), in place of `docs/design/`.
+2. **Screen tour:** an end-to-end test that visits every route and takes its screenshots. It reads
+   the routes from the router, and the values of route parameters from a fixtures file, so that a
+   new screen joins the tour without a change to the test. The ticket declares it in `AGENTS.md`
+   § Locked tests, as a reference case (`delivery.md` § Locked tests): later tickets keep it, and
+   the reviews take their reference images with it (§ 4), in place of `docs/design/`. The same
+   ticket adds the **Foundation visual check** (below), outside the locked tests.
 3. **Design tokens:** raw colors, fonts and radii move to the theme file; the screens use tokens.
 4. **Mock data behind adapters:** each literal or mock data source becomes an adapter with a
    simulated implementation, so that stories replace it without touching the screen.
-5. **Accessibility:** the screens meet the accessibility rule of `AGENTS.md`.
+5. **End of the visual check:** removes the Foundation visual check. Never skipped, even when no
+   ticket before it changed anything.
+6. **Accessibility:** the screens meet the accessibility rule of `AGENTS.md`.
 
-Tickets 3 and 4 change no pixel, and a pixel comparison proves it: ticket 2 also adds a
-**Foundation-only visual check**, outside the locked tests, that compares each screen with its
-image at the start of the milestone (Playwright `toHaveScreenshot`, with dates, random data and animations frozen, and a small
-tolerance for font rendering). Deterministic and free of tokens, it catches a shifted button or a
-changed color that a reviewer can miss. Ticket 5 removes it first, since accessibility fixes may
-change pixels on purpose (contrast, focus): from there on, as in the stories, screens change on
-purpose, and regenerating its images at each change would be noise. The reviewers
-judge them from then on (§ 4).
+Tickets 1, 3, 4 and 6 are skipped when the code already meets them; tickets 2 and 5 never are.
+
+**The Foundation visual check.** Tickets 3 and 4 change no pixel, and a pixel comparison proves it:
+each screen against its image at the start of the milestone (Playwright `toHaveScreenshot`, with
+dates, random data and animations frozen, and a small tolerance for font rendering). Deterministic
+and free of tokens, it catches a shifted button or a changed color that a reviewer can miss. It
+lives only during the milestone: after it, as in the stories, screens change on purpose
+(accessibility first: contrast, focus), and regenerating its images at each change would be noise.
+The reviewers judge them from then on (§ 4).
+
+Ticket 5 deletes a test, which the factory forbids (`scripts/factory/prompts/ticket.md`, "never
+weaken, skip or delete a test"). The prompt gets a narrow exception: a ticket may delete a test that
+its criteria name as **planned for removal**; nothing else. `/plan-prd` writes that criterion only
+for this check, and the spec review (`review/spec.md`) flags it on any other test.
 
 ### 4. Reviews
 
@@ -96,8 +107,12 @@ judge them from then on (§ 4).
 - The reference images reach the reviewers through the workflow: they have no shell to fetch an
   artifact, and `factory-review.yml` gives them only the screenshots of the head
   (`screenshots-<head>`). The job Running the checks of `factory-round.yml` also runs the screen
-  tour on the base of the pull request (the merge base with its base branch, in a Git worktree, on
-  the local stack already started) and uploads `screenshots-base-<head>`. `factory-review.yml`
+  tour on the base of the pull request (the merge base with its base branch, in a Git worktree) and
+  uploads `screenshots-base-<head>`. The tour must see the base UI: the base worktree builds its
+  own app and serves it on another port, after the server of the head has stopped, so that no
+  test of the base reaches the head. The local stack, already started, keeps the migrations of the
+  head: the base code works with them, by the same rule as a deployment (a migration works with the
+  version of the app already deployed). `factory-review.yml`
   downloads it next to the others, and the prompt of the reviewers names both folders. No base
   screenshot (a base without the screen tour, a run that failed): the reviewers judge without a
   reference and say so; the round goes on.
@@ -121,7 +136,7 @@ branch.
 Four pull requests, in this order: `init-project.sh` and the config key; `/plan-prd` with its
 reference file and the Foundation milestone in `planning.md`; the screenshots of the base in
 `factory-round.yml` and `factory-review.yml`, and their place in the prompt of the reviewers; the
-review checklists. A release after the fourth. Self-tests: `init-project.sh` on a fixture
+review checklists and the exception for a test planned for removal in the ticket prompt. A release after the fourth. Self-tests: `init-project.sh` on a fixture
 repository with and without `package.json`; the prompt of the reviewers with and without base
 screenshots. Cost to measure on the first project: the screen tour on the base adds a build and one
 test to each round.
