@@ -10,6 +10,8 @@ its own. Finding format: `format.md` § Spec review.
 - The root `AGENTS.md` and the `AGENTS.md` of the directories the tickets will touch.
 - `delivery.md` (units of work, size, tests first, locked tests) and `autonomy.md`.
 - The code the tickets will change or extend: the closest existing feature is the reference.
+- The locked tests already in the repository (`delivery.md` § Locked tests), and the specs of the
+  stories that wrote them.
 
 ## Check
 
@@ -36,6 +38,12 @@ its own. Finding format: `format.md` § Spec review.
    API has its source (link) and date of verification.
 10. **Human-written criteria:** never removed or contradicted. The spec completes, clarifies and
     marks its additions.
+11. **Locked tests of earlier stories:** no ticket changes a behavior that a locked test already in
+    the repository (or written by a story not yet merged) asserts. When the story does change it on
+    purpose, the spec names the ticket that changes the behavior and, in that ticket, the locked
+    file, the assertions to update and their new expectation. Only that ticket may update them, in
+    its own commit (`delivery.md` § Locked tests). A change left unnamed blocks the ticket at
+    implementation (`autonomy.md`, case 4): it is a gap.
 
 ## Out of this checklist
 
