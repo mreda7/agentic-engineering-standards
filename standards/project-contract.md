@@ -59,6 +59,9 @@ Machine-readable settings, read by `scripts/factory.py` and the skills:
 - `reviewChecklists`: optional directory of project checklists (`review-*.md`), added to the
   standard ones (`review/`). Each checklist states in its first paragraph which files trigger it; for the
   factory, also as globs in its front matter, a JSON array on one line: `paths: ["src/billing/*"]`.
+- `existingUi`: optional; the project starts from a UI prototype already in the repository (`init-project.sh
+  --existing-ui`, [spec](../docs/spec-existing-ui.md)). `origin`: the tool it comes from (`lovable`), for reports;
+  `baseline`: the commit of the import. `/plan-prd` then reads the screens from the code.
 - `migrations`: used by the CI template to require human approval of destructive migrations, except in the final
   pull request of a factory story (`guardrails.md`).
 

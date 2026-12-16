@@ -2,6 +2,13 @@
 
 Versions follow semantic versioning. Projects pin a tag and upgrade when they choose.
 
+## Unreleased
+
+- `init-project.sh --existing-ui <tool>`: sets up a project from the repository of a UI prototype (Lovable…). It
+  requires a Git repository with a `package.json`, records `existingUi` (`origin`, `baseline` commit) in
+  `agentic.config.json` without overwriting it, scans the whole history for secrets with gitleaks when installed,
+  and prints the next steps of the mode. First step of [the existing UI mode](docs/spec-existing-ui.md).
+
 ## 0.14.0 - 2026-12-16
 
 - A story that resumes takes in the default branch before its first ticket (job Update-first, `factory-update.yml`
