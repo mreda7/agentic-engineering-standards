@@ -2,7 +2,10 @@
 
 Versions follow semantic versioning. Projects pin a tag and upgrade when they choose.
 
-## Unreleased
+## 0.15.0 - 2026-12-17
+
+The existing UI mode: a project starts from the repository of a UI prototype (Lovable…) instead of rebuilding
+its screens from images ([spec](docs/spec-existing-ui.md)).
 
 - `init-project.sh --existing-ui <tool>`: sets up a project from the repository of a UI prototype (Lovable…). It
   requires a Git repository with a `package.json`, records `existingUi` (`origin`, `baseline` commit) in
@@ -20,6 +23,10 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
   changes, and allows a test **planned for removal** only for the Foundation visual check (`review/spec.md`, item 12);
   UI and UX check the screens against those of the base (`review/ui.md` item 7, `review/ux.md` item 7). The ticket
   prompt deletes a test its criteria name as planned for removal, and no other.
+
+Upgrade: point the `uses:` lines of `factory.yml` and `factory-story.yml` at the commit of `v0.15.0`, and `ref` in
+`.claude/settings.json` at `v0.15.0`. No other change for a project without `existingUi`. A new project from a
+prototype: `init-project.sh --existing-ui <tool> <dir>`, then `/agentic:plan-prd`.
 
 ## 0.14.0 - 2026-12-16
 
