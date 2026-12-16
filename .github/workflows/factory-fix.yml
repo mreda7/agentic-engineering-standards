@@ -66,12 +66,40 @@ jobs:
           ref: ${{ job.workflow_sha }}
           path: .factory
           persist-credentials: false
+      - name: Bring in the story branch
+        id: story
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          REASON: ${{ inputs.reason }}
+          BOT: ${{ inputs.bot }}
+        run: |
+          # A ticket merged since may have repaired the same check: start from the story branch as it is, so that
+          # two tickets do not repair one thing twice, in two ways that then conflict. The job `push` makes the
+          # same merge again. After a conflict, the fix starts from the branch alone, as before.
+          merged=""
+          if [[ "$REASON" == ci ]]; then
+            base="$(gh pr view "$PR" --json baseRefName --jq .baseRefName)"
+            tip="$(git rev-parse "origin/$base")"
+            if ! git merge-base --is-ancestor "$tip" HEAD; then
+              if git -c user.name="${BOT}[bot]" -c user.email="${BOT}[bot]@users.noreply.github.com" \
+                merge --quiet --no-ff -m "merge: bring in the story branch before the fix" "$tip"; then
+                merged="$tip"
+              else
+                git merge --abort
+                echo "This branch conflicts with the story branch: the fix starts from the branch alone."
+              fi
+            fi
+          fi
+          echo "merged=$merged" >>"$GITHUB_OUTPUT"
+          echo "start=$(git rev-parse HEAD)" >>"$GITHUB_OUTPUT"
       - name: Prepare the inputs
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ inputs.pr }}
           REASON: ${{ inputs.reason }}
           CI_RUN: ${{ inputs.ci-run }}
+          MERGED: ${{ steps.story.outputs.merged }}
         run: |
           # Out of the project: its own tools must not see these files.
           mv .factory "$RUNNER_TEMP/standards"
@@ -110,10 +138,13 @@ jobs:
         if: ${{ !cancelled() }}
         env:
           RESULT: ${{ steps.claude.outputs.structured_output }}
+          START: ${{ steps.story.outputs.start }}
+          MERGED: ${{ steps.story.outputs.merged }}
         run: |
           mkdir "$RUNNER_TEMP/out"
+          printf '%s' "$MERGED" >"$RUNNER_TEMP/out/merged.txt"
           git add --all
-          git diff --cached --binary "$HEAD" >"$RUNNER_TEMP/out/fix.patch"
+          git diff --cached --binary "${START:-$HEAD}" >"$RUNNER_TEMP/out/fix.patch"
           if jq -e 'has("answers")' <<<"$RESULT" >/dev/null 2>&1; then
             printf '%s' "$RESULT" >"$RUNNER_TEMP/out/fix.json"
           elif [[ ! -s "$RUNNER_TEMP/out/fix.patch" ]]; then
@@ -156,6 +187,8 @@ jobs:
           ref: ${{ inputs.head }}
           token: ${{ steps.app.outputs.token }}
           path: repo
+          # The merge of the story branch needs the history of both.
+          fetch-depth: 0
       - name: Check out the standards
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -172,6 +205,12 @@ jobs:
           BOT: ${{ inputs.bot }}
         run: |
           BRANCH="$(gh pr view "$PR" --json headRefName --jq .headRefName)"
+          # The same merge as the session, of the same commit: the patch applies to that tree.
+          merged="$(cat ../fix/merged.txt 2>/dev/null || true)"
+          if [[ -n "$merged" ]]; then
+            git -c user.name="${BOT}[bot]" -c user.email="${BOT}[bot]@users.noreply.github.com" \
+              merge --quiet --no-ff -m "merge: bring in the story branch before the fix" "$merged"
+          fi
           [[ ! -s ../fix/fix.patch ]] || git apply --index ../fix/fix.patch
           ../standards/scripts/factory.py fix-message "$REASON" ../fix/fix.json >../message.txt
           # Empty when every finding is declined: the commit still starts the CI, then the reviewers.

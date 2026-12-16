@@ -4,6 +4,13 @@ Versions follow semantic versioning. Projects pin a tag and upgrade when they ch
 
 ## Unreleased
 
+## 0.10.1 - 2026-12-16
+
+- A fix of red checks first merges the story branch, as it is, into the branch of the pull request, unless they
+  conflict. Tickets of one wave no longer each repair the same check, in ways that then conflict: the fix sees the
+  repairs already merged. After that merge, the next review reads the whole diff again. To upgrade: change the tag
+  to `v0.10.1` in `factory.yml`, `factory-story.yml` and `.claude/settings.json`.
+
 ## 0.10.0 - 2026-12-16
 
 - The pipeline of a story ends when its final pull request merges into the default branch, not when it opens: a

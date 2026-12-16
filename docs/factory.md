@@ -118,6 +118,10 @@ comment of the pull request.
 | Blocking or must-fix finding | 2             | the reviewer decides, records it, and the ticket is merged    |
 | Suggestion                   | 0             | recorded                                                     |
 
+**A fix of red checks starts from the story branch as it is.** The pipeline first merges the story branch into the
+branch of the pull request, unless they conflict. A check that a ticket merged since has repaired is not repaired a
+second time, in another way, which would then conflict. After that merge, the next review reads the whole diff again.
+
 **The reviewer decides**, never the author of the code: **keep** the code and record the risk, or **remove** the part
 concerned, through `fix`. The final pull request lists what to redo in a new ticket.
 
